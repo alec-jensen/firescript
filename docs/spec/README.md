@@ -86,8 +86,8 @@ Out of the draft (deferred past 1.0): generic enums, async, macros.
 | 3 | Types | reference/type_system, arrays | not started |
 | 4 | Expressions, operators, conversions, traps | reference/operators; redesign §8, §9 | not started |
 | 5 | Statements and control flow | reference/control_flow, match | not started |
-| 6 | Declarations and visibility | functions, classes, enums, variables; redesign §4, §5 | not started |
-| 7 | Values, copy, move, borrow, const | redesign §1–§3 | not started |
+| 6 | Declarations and visibility | functions, classes, enums, variables; redesign §4, §5 | drafted, unverified |
+| 7 | Values, copy, move, borrow, const | redesign §1–§3 | drafted, unverified |
 | 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | not started |
 | 9 | Modules, imports, exports | reference/modules, imports | not started |
 | 10 | Compilation model and diagnostics | — | not started |

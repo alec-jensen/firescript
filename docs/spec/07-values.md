@@ -204,13 +204,6 @@ unique class Token {
 }
 ```
 
-r[value.unique.5]
-The `unique` modifier MUST NOT be applied to an interface or an enum (FS-VAL-0013).
-
-```firescript invalid FS-VAL-0013
-unique enum Color { Red, Green }
-```
-
 #### Notes
 
 Few classes have a [[drop hook]]: it is needed only where a class owns something the language
@@ -345,7 +338,7 @@ that created it.
 
 r[value.drop.10]
 Module-level variables are [[drop|dropped]] at normal program end, in the reverse of their
-declaration order.
+initialization order ([[decl.init.1]]).
 
 r[value.drop.11]
 Leaving a scope because an exception propagates [[drop|drops]] its [[binding|bindings]] in the same
@@ -378,7 +371,7 @@ r[value.ref.1]
 [[reference]] parameter is written `name: &T` or `name: &mut T`.
 
 r[value.ref.2]
-The receiver of an instance method or constructor is written `&this` or `&mut this`.
+The receiver of an instance method or [[constructor]] is written `&this` or `&mut this`.
 
 r[value.ref.9]
 An argument for a `&mut` parameter is written `&mut` followed by a [[place]].
@@ -594,7 +587,7 @@ fn rename(d: &Doc) { d.title = "b"; }
 ```
 
 r[value.const.5]
-A final or constant field MUST NOT be assigned outside a constructor (FS-VAL-0010).
+A final or constant field MUST NOT be assigned outside a [[constructor]] (FS-VAL-0010).
 
 ```firescript invalid FS-VAL-0010
 class Config {
