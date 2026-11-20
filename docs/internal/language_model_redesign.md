@@ -512,8 +512,18 @@ There is exactly one way to signal each kind of failure:
 - **Collections.** `list.get(i)` is a function, so under the rule it returns an `Option`/`Result`.
   Indexing with `list[i]` would be an operation and would throw. That points at an indexing
   interface (`Indexable`) so collections support `[]`; open for 0.9.0.
-- **No user-written `throw` statement in the initial design.** Exceptions come from operations.
-  Whether a `catch` block can rethrow (`throw e;`) is open.
+- **A `throw` statement exists** (decided 2026-11-20, reversing the earlier "no user-written throw"):
+  user code that implements an operation-like contract (a user `Indexable`) or checks a precondition
+  must be able to throw. `throw expr;` throws an `Exception`-derived instance; `throw;` inside a
+  `catch` rethrows. `try { } catch (e: &T) { } finally { }`: the catch variable is a shared
+  reference to the in-flight exception (a variable holds exactly its class, so it cannot hold an
+  arbitrary subclass by value); clauses are tried in order and match by class or base class; a
+  later clause shadowed by an earlier base-type clause is an error; `finally` runs on every exit,
+  must not be left by `return`/`break`/`continue`, and a throw from `finally` replaces the
+  propagating exception. No checked exceptions. The operations that throw are a minimum list, not a
+  limit (overflow, division by zero, bounds, invalid float-to-int conversion; more may be added).
+  Stack exhaustion and allocation failure are fatal: immediate termination, no unwinding, not
+  catchable. The spec is the ideal design and is never bent to the current compiler.
 - **Naming.** Explicit arithmetic functions follow the same rule: `wrapping_*`/`saturating_*`
   cannot fail and return plain values, and `checked_*` can fail and returns a `Result`. Whether
   method names are camelCase (the standard library's majority) or snake_case is open.
