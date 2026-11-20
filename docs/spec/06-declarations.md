@@ -215,7 +215,7 @@ class Cache<T> {
 #### Dynamic semantics
 
 r[decl.field.5]
-A static field exists once for the whole class, shared by every instantiation of a generic class.
+A static field exists once for the whole class, shared by every [[instantiation]] of a generic class.
 
 ### Constructors
 

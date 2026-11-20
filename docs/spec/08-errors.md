@@ -209,7 +209,8 @@ r[err.op.5]
 Division or remainder by zero throws `DivisionByZeroException`.
 
 r[err.op.6]
-Indexing outside the bounds of an array throws `IndexOutOfBoundsException`.
+Indexing outside the bounds of an array or a string, or a slice whose `start` or `stop` is outside them
+(chapter 3), throws `IndexOutOfBoundsException`.
 
 r[err.op.7]
 Converting `NaN`, an infinity, or an out-of-range floating-point number to an integer throws
@@ -217,6 +218,9 @@ Converting `NaN`, an infinity, or an out-of-range floating-point number to an in
 
 r[err.op.8]
 An operation that throws does not modify its destination.
+
+r[err.op.9]
+A slice with a `step` of zero throws `InvalidArgumentException`.
 
 ## 8.4 Failure as a result
 

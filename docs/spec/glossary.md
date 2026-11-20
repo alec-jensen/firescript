@@ -34,6 +34,15 @@ An instance of the class `Exception`, or of a class derived from it, that is thr
 d[fatal error]
 A failure that ends the program immediately, without unwinding, and cannot be caught.
 
+d[widening conversion]
+An implicit conversion of a numeric value to a type that can represent every value of its own type (chapter 3).
+
+d[instantiation]
+The concrete type or function obtained by giving a generic its type arguments.
+
+d[bound]
+An interface that a type parameter must implement, written after the colon in `T: A + B`.
+
 d[place]
 An expression that designates storage: a [[binding]], a field of a place, or an element of a place.
 

@@ -37,7 +37,7 @@ k: Handle = h;
 
 r[value.copy.4]
 Generic code that copies a [[value]] of a type parameter `T` is checked separately for each concrete
-type that `T` is instantiated with, and MUST be rejected for any instantiation where `T` is
+type that `T` is instantiated with, and MUST be rejected for any [[instantiation]] where `T` is
 [[move-only]] (FS-VAL-0002).
 
 ```firescript invalid FS-VAL-0002
