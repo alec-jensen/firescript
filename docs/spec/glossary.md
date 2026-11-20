@@ -1,0 +1,62 @@
+# Glossary
+
+Each term is defined once, here. Use `[[term]]` in rules to refer to it.
+
+## Diagnostic code areas
+
+Codes have the form `FS-AREA-NNNN`. The spec owns them: each Legality rule states exactly one code,
+a code belongs to exactly one rule, and codes are never reused or renumbered (retire, don't
+recycle). Areas follow the chapters, not the compiler's phases. `FSC-*` codes are compiler-internal
+(internal errors, platform limits, directives) and never appear in the spec.
+
+areas: LEX, SYN, TYPE, EXPR, STMT, DECL, VAL, ERR, MOD, COMP, LIB
+
+## Terms
+
+d[binding]
+A name that denotes a value: a local variable, a parameter, a constant, or a module-level variable.
+
+d[place]
+An expression that designates storage: a [[binding]], a field of a place, or an element of a place.
+
+d[value]
+The contents denoted by a [[binding]], a field, or an array element. Every type is a value type; a class instance is stored inline in the place that holds it.
+
+d[copy]
+A new [[value]] equal to an existing one and independent of it (no shared storage). Also the operation that creates it.
+
+d[copy hook]
+A function a class defines to replace its memberwise [[copy]].
+
+d[move]
+The operation that transfers a [[value]] out of its source, which is then unusable until it is assigned again.
+
+d[move-only]
+Describes a type whose values cannot be [[copy|copied]] and can only be [[move|moved]].
+
+d[drop hook]
+A function a class defines that runs when an instance is [[drop|dropped]], before its fields are dropped. It is called by the language, never by user code.
+
+d[drop]
+The destruction of a [[value]]: running its cleanup, then dropping its fields.
+
+d[unique]
+Describes a class declared with the `unique` modifier, or derived from one. Such a class is [[move-only]] and has no [[copy hook]].
+
+d[reference]
+A non-owning access to a [[value]] held elsewhere, either a [[shared reference]] or a [[mutable reference]].
+
+d[shared reference]
+A [[reference]] written `&T`; it gives read-only access, transitively.
+
+d[mutable reference]
+A [[reference]] written `&mut T`; it gives read-write access and is [[exclusive]].
+
+d[reference-carrying]
+Describes a type that is a [[reference]] or contains one, directly or through type arguments. Its values are subject to the same escape rules as [[reference|references]].
+
+d[exclusive]
+Describes a [[mutable reference]] while it is [[live]]: no other [[reference]] to the same [[value]] is live.
+
+d[live]
+Describes a [[reference]] that may still be used later within its enclosing lexical scope.
