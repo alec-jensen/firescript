@@ -807,3 +807,30 @@ Decided 2026-11-20 (spec chapter 4, batch 1).
   takes only by-value parameters), because `generator<T>` does not name its state and the escape
   rules could not see a held reference; allowing it later is compatible.
 
+## 19. Statements and control flow [PLANNED]
+
+Decided 2026-11-20 (spec chapter 5).
+
+- **Conditions keep their parentheses** (`if (c) { }`, `while (c) { }`, `for (...) { }`) and braces are
+  mandatory; `else if` is the only form after `else` without its own brace. The `for-in` form is
+  consistent with them: `for (s in names)` and `for (s: string in names)` (annotation optional,
+  §18).
+- **Loops**: `while (c) { }`, **`do { } while (c);`** (the body runs at least once; names declared in
+  the body are not visible in the condition), the C-style `for (init; cond; step)`, and `for-in`.
+  No labeled `break`/`continue` in 1.0 (a label would resemble a declaration; addable later).
+- **Shadowing is not allowed**: a declaration may not reuse a name already visible from an
+  enclosing scope (a local, a parameter, or a module-level name), so one rule covers it.
+- **Results must be handled**: an expression statement whose type is `Result` is an error unless it
+  is explicitly discarded with `_ = f();`. Only `Result` is special-cased.
+- Unreachable code after `return`, `break`, `continue`, or `throw` is not an error (an implementation
+  may warn). A source being iterated cannot be changed in the loop body while it is borrowed (§2).
+- **`match` is the only multi-way branch; `switch` is dropped.** Patterns: variant patterns with field
+  bindings (by declared field name; `Variant(field: name)` renames), literal patterns (integers,
+  chars, bools, strings), **or-patterns** `p1 | p2` (every alternative binds the same names with the
+  same types), a catch-all binding `name`, the wildcard `_`, and **guards** `pattern if condition ->`
+  (a guarded arm does not count toward exhaustiveness). No nested patterns and no range patterns in
+  1.0 (addable later; ranges are written with a guard). A statement `match` has block arms; an
+  expression `match` has expression arms of one common type. The scrutinee follows the uniform rule
+  (plain place borrows, `&mut place` mutable, `move place` consumes); a pattern may not be
+  unreachable.
+
