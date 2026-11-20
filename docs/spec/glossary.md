@@ -43,6 +43,9 @@ The concrete type or function obtained by giving a generic its type arguments.
 d[bound]
 An interface that a type parameter must implement, written after the colon in `T: A + B`.
 
+d[expected type]
+The type that the context of an expression requires, if it requires one (chapter 4).
+
 d[place]
 An expression that designates storage: a [[binding]], a field of a place, or an element of a place.
 

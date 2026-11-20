@@ -373,7 +373,7 @@ r[value.ref.2]
 The receiver of an instance method or [[constructor]] is written `&this` or `&mut this`.
 
 r[value.ref.9]
-An argument for a `&mut` parameter is written `&mut` followed by a [[place]].
+An argument for a `&mut` parameter is written `&mut` followed by a [[place]] or a temporary.
 
 r[value.ref.10]
 An argument for a `&T` parameter is written as a plain expression; the borrow is implicit. (The explicit

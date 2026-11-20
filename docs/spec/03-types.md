@@ -201,7 +201,7 @@ An array is created with `[e1, e2, ...]`, with `[value; N]`, or with `[]`.
 
 r[type.arr.3]
 `[e1, ..., en]` has type `T[n]`, where `T` is the type that every `ei` converts to. `[]` is the empty
-array `T[0]`, with `T` taken from the expected type.
+array `T[0]`, with `T` taken from the [[expected type]].
 
 r[type.arr.4]
 `T[]` as the type of a declaration with an initializer is shorthand for `T[N]`, where `N` is the size
@@ -400,7 +400,7 @@ Giving type arguments to a generic function or type produces an
 
 r[type.gen.3]
 Type arguments are written explicitly (`largest<float32>(a, b)`) or inferred from the arguments and from
-the expected type. In this draft the type parameters are types only; there are no constant parameters.
+the [[expected type]]. In this draft the type parameters are types only; there are no constant parameters.
 
 r[type.gen.5]
 Whether a type argument may be [[copy|copied]], is [[move-only]], needs a [[drop hook]] to run, or

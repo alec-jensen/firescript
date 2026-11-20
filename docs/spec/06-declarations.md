@@ -555,7 +555,7 @@ abstract class Shape {
 
 r[decl.abs.7]
 A [[binding]], field, array element, or by-value parameter MUST NOT have an abstract class type or an
-interface type (FS-DECL-0033).
+interface type, other than a function interface type ([[type.fn.1]], [[expr.lam.5]]) (FS-DECL-0033).
 
 ```firescript invalid FS-DECL-0033
 abstract class Shape { }
@@ -773,6 +773,13 @@ fn f() -> generator<int32> {
 }
 ```
 
+r[decl.gen.5]
+A generator function MUST NOT have a parameter whose type is [[reference-carrying]] (FS-DECL-0052).
+
+```firescript invalid FS-DECL-0052
+fn evens(nums: &int32[]) -> generator<int32> { }
+```
+
 #### Dynamic semantics
 
 r[decl.gen.4]
@@ -830,18 +837,13 @@ A function interface is declared as `interface fn Name(parameters) -> Type;`.
 interface fn Callback(a: int32, b: float64) -> void;
 ```
 
-r[decl.fi.2]
-**TBD:** the syntax of a lambda expression.
-
-#### Static semantics
-
 r[decl.fi.3]
 A function interface is an interface with exactly one prototype. A function or lambda whose signature
 matches it converts to it; matching is structural, with no `implements`.
 
-r[decl.fi.4]
-**TBD:** what a lambda may capture, and how. The first version allows non-capturing lambdas and
-non-escaping closures that borrow from the enclosing scope; a closure that escapes needs `Box`.
+#### Notes
+
+The syntax of a lambda and what it may capture are in chapter 4 ([[expr.lam.1]], [[expr.lam.4]]).
 
 ## 6.7 Module-level variables and the entry point
 
