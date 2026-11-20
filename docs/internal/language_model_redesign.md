@@ -197,9 +197,28 @@ live until dropped.
 
 ## 4. Visibility [PLANNED]
 
-Class members get `private`, `protected`, and `public`, modeled on C++ (default and exact
-semantics to be decided; module-level `export` is unchanged). Today there is no member
-visibility. This is a semantic-analyzer check with no backend impact.
+Class members get `private`, `protected`, and `public`, modeled on C++. Module-level `export` is
+unchanged. Today there is no member visibility; this is a semantic-analyzer check with no backend
+impact. Decided 2026-11-20:
+
+- **Syntax and default.** A per-member modifier (Rust/Java style); every member (fields, methods,
+  constructors, static members) is **private by default**. No C++-style `public:` sections.
+- **No implicit all-fields constructor** (supersedes today's one); the only implicit constructor is a
+  parameterless one (§5.4). Migration: many std and test classes rely on the old behavior.
+- **`private`**: the methods of that class, on any instance of it; not subclasses, not other classes
+  in the same file or module. **`protected`**: also the methods of derived classes, but only through
+  an expression of the derived type (or a subclass of it), never through a base-typed reference.
+  **`public`**: wherever the class is visible.
+- **Inheritance is public only** (`from`): it never changes a member's visibility (private stays
+  private and is inaccessible in the derived class, protected stays protected, public stays public).
+- **Hooks (`copy`, `drop`) take no visibility specifier**; writing one is an error. The language
+  invokes them regardless of visibility; `drop` cannot be called by user code, and `copy` may be
+  called explicitly as an implicitly public method.
+- **No `friend`.** Tight coupling (a collection and its iterator) is handled by a **fourth,
+  module-level visibility** (`internal`): accessible from code in the same module, and
+  independent of inheritance (no combined `protected internal`). Name and scope confirmed 2026-11-20.
+- **An override must have exactly the same visibility** as what it overrides (never wider, never
+  narrower). A private method is never overridden; a same-named method in a subclass is unrelated.
 
 ## 5. Classes, abstract classes, interfaces, Object [PLANNED]
 
@@ -209,7 +228,9 @@ Java-style, not C++-style.
   subclassed); a `final` modifier closes one (decided 2026-11-20).
 - **abstract class** — may have fields, concrete methods, and abstract methods; not
   instantiable.
-- **interface** — methods only (abstract, plus defaults), no fields; a class implements many.
+- **interface** — method prototypes only: no bodies (no default methods; shared behavior goes in an
+  abstract class), no fields, no static members; a class implements many and an interface may
+  extend several (decided 2026-11-20).
 - **`Object`** — every class derives from `Object`; it supplies the common methods (working set:
   `toString`, `equals`, `hashCode`).
 
@@ -245,6 +266,108 @@ documents overriding as working; without dispatch it works only statically.
 A bare `int32` has no header, so it cannot be viewed as `&Object` without boxing (as in Java).
 Until `Box` exists, primitives get `Object`'s methods **statically** through bindings (§6) but
 are not dynamically `Object`s.
+
+### 5.4 Constructors and members (decided 2026-11-20)
+
+- **Everything overloads the same way**: constructors, methods, and functions may share a name when
+  their parameter lists differ. A call resolves to the unique candidate that accepts its arguments
+  (an unsuffixed literal accepts any type it fits; `&mut x` only matches a `&mut` parameter). If
+  several candidates accept, the call is an ambiguity error that tells the user to suffix the
+  literal (for example `fun(1i8)` or `fun(1i64)`) or use a typed variable; there is no "prefer the
+  default type" tie-breaker. Overload sets and `override` apply per signature.
+- **`new` is removed**: construction is always `Person(...)` (classes are inline values; `new`
+  suggested a heap allocation).
+- **Definite assignment.** Every field is assigned on every path before a constructor finishes;
+  reading an unassigned field is an error; `this` cannot be used as a whole (method call, passed,
+  moved, copied) until every field is assigned. A derived constructor starts with `this.super(...)`,
+  unless the base class has a parameterless constructor, in which case the call may be omitted.
+- **Field initializers** (`name: string = "x";`) are allowed: evaluated in declaration order after
+  the base is built and before the constructor body, without using `this`.
+- **Implicit empty constructor.** A class that declares no constructor gets an implicit public
+  parameterless one, but only if every field has an initializer (or there are no fields) and the base
+  class has an accessible parameterless constructor; otherwise the class has no constructor and
+  cannot be instantiated (it can still be a base class of constructors that call `this.super`).
+- **Partial construction.** If a constructor exits abnormally, the fields assigned so far are dropped
+  in reverse order and the class's own drop hook does not run.
+- **Static methods and static fields** are both supported (`static fn`, `static` fields), with the
+  usual visibility modifiers and `const`/`final`. Static fields are variables with class scope: they
+  follow the same initialization, drop, and "may access" rules as module-level variables. A static
+  field exists once for the whole class, shared by every instantiation of a generic class, so static
+  members cannot use the class's type parameters.
+
+### 5.5 Inheritance, abstract classes, interfaces (decided 2026-11-20)
+
+- Syntax: `class D from B implements I, J`, `interface A from B, C`, `abstract class`, `abstract fn`.
+- **`override` is required** on a method that overrides, and is an error if nothing is overridden.
+  An override matches parameter types, return type, receiver mode, and visibility exactly (no
+  covariant returns). Static methods are never overridden.
+- Methods are **overridable by default** (classes are open by default), unless `final fn`. A call
+  through a base reference dispatches on the object's actual class.
+- **`this.super.method(...)`** calls the base implementation (a direct call). `this.super(...)`
+  remains the base constructor call.
+- **Abstract classes** cannot be instantiated; they may have fields, constructors (called via
+  `super`), concrete methods, and `abstract fn` prototypes. A concrete subclass must implement every
+  abstract method. `abstract` with `final` is an error; an abstract method cannot be `private` or
+  `static`. Interface methods are public, and an implementing method must be written `public`.
+- **No by-value abstract or interface types**: a binding, field, element, or by-value parameter
+  cannot have an abstract class or interface type; only references (or `Box`) can.
+- **During a constructor or drop hook**, calls on `this` resolve as if the object were of the class
+  whose constructor or hook is running (so a base constructor never runs a subclass override on
+  uninitialized fields; drop order is derived part first, then base).
+- **`Self`** is the type of the implementing class (in a class body, simply that class: a fixed name,
+  not a dynamic type). An interface that mentions `Self` in a parameter or return type can be used
+  only as a generic bound (`T: Number`), never as a reference type (`&Number`). Interface methods
+  like `fn compare(&this, other: &Self) -> int32` are then checked at compile time, and the
+  primitive-binding interfaces (`Number`, `Integer`) rely on it.
+- Every class implicitly derives from `Object`; its contents are specified with the core library
+  contract (chapter 11).
+
+### 5.6 Enums (decided 2026-11-20)
+
+An enum is a sum type: a value is exactly one of a fixed set of variants, each with its own named
+payload fields. It differs from a class in the shape of its data (a class holds all its fields at
+once), not in what it can do.
+
+- Enums have **methods**: variants first, then `;`, then members (methods, static methods and
+  fields). No custom constructors: the variants are the constructors.
+- **Generic enums** (`enum Option<T>`) are in the 1.0 draft (needed for `Option` and `Result`).
+- Enums may `implements` interfaces, cannot be subclassed (implicitly final), and cannot be
+  `unique`. They are move-only if any payload is (§1).
+- Variants and payload fields are public; the only way to read a payload is `match`.
+- Out of the draft: an ordinal or `values()` list for tag-only variants, and enum-to-integer
+  conversion.
+
+### 5.7 Functions (decided 2026-11-20)
+
+- **No default parameter values** in 1.0 (overloading covers the need and defaults would interact
+  with the overload ambiguity rule).
+- **Declaration order does not matter** for module-level functions, classes, and enums: all are
+  visible throughout their module. Only variable initializers are order-sensitive.
+- **`-> void` stays required** on a function that returns nothing.
+- **Generator functions** (`generator<T>`, `yield`) are in the draft; `generator<T>` is move-only.
+- **Function interfaces and lambdas (§7) are in the 1.0 draft**, starting with non-capturing
+  lambdas and non-escaping closures; escaping closures need `Box`.
+
+### 5.8 Module-level variables and the program entry point (decided 2026-11-20)
+
+- A module-level variable is `name: T = init;` with a required initializer; mutable by default, or
+  `final` / `const`; private to its module unless exported. A `const` initializer may be any
+  expression (fixed-array sizes need a compile-time constant, defined with the types chapter).
+- **Initialization order**: the depth-first postorder of the import graph from the entry module
+  (**import cycles are allowed**: an edge back to a module already in progress is skipped), source
+  order within a module, all before `main`.
+  An initializer must not read a variable initialized later, directly or through a call that may
+  access it (the "may access" rule of §2.5), so a cycle can never produce an uninitialized read.
+  Module-level variables are dropped at program end in the reverse of initialization order. Cyclic
+  package dependencies (kiln) are a separate matter, expected to be forbidden.
+- **There is no script mode.** The entry point is always `fn main() -> void` in the entry module, with
+  no arguments (command-line arguments are a library concern, `std.cli.args`). Top-level statements
+  are never allowed in any module: only declarations and variable initializers. Supersedes today's
+  behavior (top-level statements run when there is no `main`; ignored with a warning when there is).
+  Migration: 591 of 617 test and example programs are script-style, and the README and getting-started
+  examples too.
+- A normal return from `main` exits with status 0; an uncaught exception exits with a nonzero status
+  (fsc documents the number, 101 today). Exiting with a chosen code is a library function.
 
 ## 6. Primitive bindings [PLANNED]
 
