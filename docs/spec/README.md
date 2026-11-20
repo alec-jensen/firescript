@@ -85,7 +85,7 @@ Out of the draft (deferred past 1.0): generic enums, async, macros.
 | 2 | Grammar (EBNF) | the hand-written parser | not started |
 | 3 | Types | reference/type_system, arrays; redesign §14–§17 | drafted, unverified |
 | 4 | Expressions, operators, conversions, traps | reference/operators; redesign §14–§18 | drafted, unverified |
-| 5 | Statements and control flow | reference/control_flow, match | not started |
+| 5 | Statements and control flow | reference/control_flow, match, scoping; redesign §19 | drafted, unverified |
 | 6 | Declarations and visibility | functions, classes, enums, variables; redesign §4, §5 | drafted, unverified |
 | 7 | Values, copy, move, borrow, const | redesign §1–§3 | drafted, unverified |
 | 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | drafted, unverified |

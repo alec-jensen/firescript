@@ -867,13 +867,6 @@ A module-level variable is private to its [[module]] unless it is exported (chap
 
 #### Legality
 
-r[decl.var.3]
-A module-level variable MUST have an initializer (FS-DECL-0048).
-
-```firescript invalid FS-DECL-0048
-counter: int32;
-```
-
 ### Initialization
 
 #### Static semantics
