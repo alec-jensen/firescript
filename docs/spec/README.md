@@ -12,8 +12,8 @@ implementation-independent. **fsc** (the firescript Compiler) is an implementati
 fsc and the fls disagree, the fls is the intent and fsc has a bug or is not there yet. How much of
 the draft fsc implements is tracked in the implementation-status table, never in the spec text.
 
-The draft describes the language the roadmap builds toward, not the behavior of the current
-compiler. The user guide under [docs/reference](../reference) describes the current compiler.
+The draft describes the best design of the language, not the behavior of the current compiler:
+it is never bent to what fsc does today, and where they differ, fsc is changed. The user guide under [docs/reference](../reference) describes the current compiler.
 
 ## Conventions
 
@@ -88,7 +88,7 @@ Out of the draft (deferred past 1.0): generic enums, async, macros.
 | 5 | Statements and control flow | reference/control_flow, match | not started |
 | 6 | Declarations and visibility | functions, classes, enums, variables; redesign §4, §5 | drafted, unverified |
 | 7 | Values, copy, move, borrow, const | redesign §1–§3 | drafted, unverified |
-| 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | not started |
+| 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | drafted, unverified |
 | 9 | Modules, imports, exports | reference/modules, imports | not started |
 | 10 | Compilation model and diagnostics | — | not started |
 | 11 | Core library contract | redesign §5, §6, §7 | not started |

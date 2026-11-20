@@ -341,12 +341,11 @@ Module-level variables are [[drop|dropped]] at normal program end, in the revers
 initialization order ([[decl.init.1]]).
 
 r[value.drop.11]
-Leaving a scope because an exception propagates [[drop|drops]] its [[binding|bindings]] in the same
-order as an early exit ([[value.drop.5]]). This includes an exception that is never caught: it propagates
-out of the program's entry point, running every [[drop]] on the way, before the program terminates.
+Leaving a scope because an [[exception]] propagates [[drop|drops]] its [[binding|bindings]] in the same
+order as an early exit ([[value.drop.5]]).
 
 r[value.drop.15]
-An exception thrown by a [[drop hook]] while another exception is propagating terminates the program
+An [[exception]] thrown by a [[drop hook]] while another [[exception]] is propagating terminates the program
 immediately, without further drops.
 
 #### Notes

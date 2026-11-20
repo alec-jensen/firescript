@@ -938,9 +938,6 @@ A program runs by initializing its variables ([[decl.init.3]]) and then calling 
 returns, the module-level variables are [[drop|dropped]] ([[value.drop.10]]) and the program ends with
 status zero.
 
-r[decl.main.5]
-A program in which an exception is never caught ends with a nonzero status ([[value.drop.11]]).
-
 #### Notes
 
 The exact nonzero status is documented by the implementation. Exiting with a chosen status is a

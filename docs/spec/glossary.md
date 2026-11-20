@@ -28,6 +28,12 @@ A source file, or a directory with an `init.fire`, that can be imported (chapter
 d[overload set]
 The functions, methods, or [[constructor|constructors]] that share one name in one scope.
 
+d[exception]
+An instance of the class `Exception`, or of a class derived from it, that is thrown to signal a failure and propagates until a `catch` clause handles it.
+
+d[fatal error]
+A failure that ends the program immediately, without unwinding, and cannot be caught.
+
 d[place]
 An expression that designates storage: a [[binding]], a field of a place, or an element of a place.
 
