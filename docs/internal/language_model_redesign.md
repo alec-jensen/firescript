@@ -745,3 +745,65 @@ Decided 2026-11-20 (spec chapter 3, batch 4).
   empty constructor). Chosen over `Unit` (jargon) and `None` (the `Option` variant), after Java's
   `Void`.
 
+## 18. Expressions [PLANNED]
+
+Decided 2026-11-20 (spec chapter 4, batch 1).
+
+- **Assignment is a statement, not an expression** (no `if (x = 5)`, no `a = b = c`). Compound
+  assignment: `x += e` means `x = x + e` with the place of `x` evaluated once.
+- **Evaluation order is strictly left to right**: operands, arguments, and in `place = value` the place's
+  subexpressions before the value. `&&` and `||` short-circuit. No order is left unspecified.
+- **Conditional expression**: Python's `a if c else b` (replaces the reserved `ternary ... then ...
+  else`; `?` stays free for possible later propagation operators). The condition is `bool`; both
+  branches convert to a common type, using the expected type.
+- **Chained comparison** for the ordering operators only: `0 <= i < n` means `0 <= i && i < n` with `i`
+  evaluated once. Not for `==` or `!=`.
+- **Constant expressions**: literals; operators and parentheses on constant expressions; `const`
+  variables whose initializers are constant expressions; `.length()` of a fixed-size array. They are
+  evaluated at compile time with the usual semantics (overflow or division by zero is a compile
+  error). Needed for array sizes, constant indices, and constant overflow checks.
+- **`++` and `--` are expressions**, prefix and postfix: `x++` yields the old value then increments,
+  `++x` increments then yields the new value; the operand is an integer place; overflow throws.
+- **A literal with no context** defaults to `int32` (integer) or `float64` (float), with the usual fit
+  check (`println(3000000000)` is an error; add a suffix). An implementation may warn.
+- **List comprehensions** `[e for x in xs (for y in ys | if c)*]` (clauses nest left to right) produce an
+  `ArrayList<T>`; the elements are copies; the variable is scoped to the comprehension. The loop
+  variable of a comprehension or a `for-in` has an **optional annotation**: unannotated, it is a
+  shared reference to each element (the uniform rule: plain place borrows); `x: T` is a binding of
+  type `T` initialized by the implicit conversions (so `s: string` copies, `s: &string` borrows,
+  `n: int64` widens).
+- **Generator expressions** `(e for x in xs)` are out of the 1.0 draft (addable later, compatibly).
+
+- **Operators (batch 2).** Arithmetic `+ - * / %` as in §14; integer `**` with a negative exponent
+  throws; `0 ** 0` is 1. Unary `-` works on signed integers and floats (the minimum value throws) and is
+  an error on unsigned types; `+` is a no-op; `!` is for `bool`; `~` for integers. **Bitwise operators**
+  `& | ^ ~ << >>` are in the draft, on integers only; a shift count is any integer type and must be
+  from 0 to just under the width or the shift throws; `>>` is arithmetic for signed and logical for
+  unsigned; `<<` discards the bits shifted out. `&`, `|`, `^` are not defined for `bool`.
+- **Precedence, highest to lowest**: postfix (call, index and slice, `.`, `x++`, `x--`); `**`
+  (right-associative; binds tighter than a unary minus on its left, so `-2 ** 2` is `-4`, and the
+  exponent may be unary); prefix (`+ - ! ~ ++ -- move &mut`); `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`;
+  ordering comparisons (chained); `== !=`; `&&`; `||`; `a if c else b` (right-associative).
+- **Operators map to core interfaces** (`Equatable` for `==`, `Comparable` for ordering, `Number` and
+  friends for arithmetic), implemented by the primitive types and by user classes, so generic code can
+  use operators through bounds and a user class can define them. In 1.0 only same-type operations
+  (`Self op Self -> Self`); operators between different types come later.
+- `+` joins two strings only. `==` is defined for numeric types (after widening), `bool`, `char`,
+  `string`, arrays of such, and `Equatable` types; ordering for numeric types, `char`, `string`, and
+  `Comparable` types. Classes and enums have no automatic equality.
+
+- **Lambdas and closures (batch 3).** A lambda is the named-function form without a name: `fn(x) -> T
+  { body }`, with parameter types and `-> T` optional when the expected function type provides
+  them; `move fn(x) { ... }` owns its captures. Capture model: a non-capturing lambda is a plain
+  function value; a borrowing lambda (the default) captures by reference (shared if only read,
+  exclusive if it mutates), is reference-carrying, and cannot escape its scope; a `move` lambda
+  copies what it captures (moves it if move-only) and may escape inside a `Box<fn(...)>`.
+  `fn(A) -> R` as a *parameter* type is implicitly generic over the concrete closure; as a variable,
+  field, or element type it holds only a non-capturing function; `&fn`, `&mut fn`, and `Box<fn>`
+  hold any closure. A closure that only reads is callable through `&`; one that mutates needs
+  `&mut`; one that moves a captured value out is callable once. `&mut` may be applied to a
+  temporary. Calling a function value uses `f(x)`.
+- Open: whether a generator function may hold references. Proposed: no, in 1.0 (a generator function
+  takes only by-value parameters), because `generator<T>` does not name its state and the escape
+  rules could not see a held reference; allowing it later is compatible.
+
