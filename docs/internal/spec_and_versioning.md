@@ -131,11 +131,28 @@ platform API.
 - The terminology (fls, fsc) is added to `CLAUDE.md` and used across the docs once the project
   starts changing the terminology everywhere, not before.
 
+## Decisions (continued, 2026-11-19)
+
+- **One fls major per fsc major.** An fsc is pinned to a single fls major and implements *every*
+  minor and patch of it up to its newest, for example an fsc implementing fls 1.11.4 supports
+  fls 1.0.0 through 1.11.4. There is no multi-major compatibility mode; dropping or adding an fls
+  major is a reason to bump the fsc major. (This is what makes feature gating necessary: fsc must
+  be able to behave as any older minor of its major.)
+- **Standard library.** The std library is bundled with fsc until there is a package manager with
+  a server, so the fls target and the std version do not interact yet. Revisit when kiln gains a
+  registry.
+- **Reference split.** The spec text carries no status markers; implementation status lives in a
+  table generated from the feature registry.
+- **Diagnostic codes.** The spec owns the `FS-AREA-NNNN` codes: each Legality rule states exactly
+  one code and a code belongs to exactly one rule, so a code identifies the violated rule. Areas
+  follow the spec chapters, not compiler phases. Codes are never reused. Diagnostics that are not
+  language-rule violations (internal errors, platform limits, directives) use a separate `FSC-*`
+  prefix and are not in the spec. The existing phase-named codes (`FS-PARSE-0001`, ...) must be
+  migrated; tests that annotate `//~ ERROR <CODE>` follow.
+- **Conformance suite.** Each `.fire` test records the spec section it covers, via a test-harness
+  directive (to be designed when the spec work starts).
+
 ## Open questions
 
-- How an fsc that implements several fls major versions (a compatibility mode) is expressed, if
-  that is ever wanted.
-- How the target version interacts with the versions of the separately versioned standard library
-  that kiln pulls.
 - How the existing `docs/reference` pages are split into normative specification text and the
-  implementation-status table.
+  implementation-status table (mechanics; the principle is decided above).

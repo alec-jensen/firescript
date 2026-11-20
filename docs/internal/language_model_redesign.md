@@ -22,15 +22,26 @@ Where this document says "today", it describes the compiler as audited in Novemb
 There is no Owned/Copyable split visible to users. Every type is a value; classes are stored
 inline (like C++ objects), not behind an implicit heap pointer.
 
-- `a = b` and passing an argument by value **copy** the value, memberwise.
+- `a = b` and passing an argument by value **copy** the value. A copy is always a **deep copy**:
+  the copy and the original share no storage, so a change to one is never visible through the other.
+  (Decided 2026-11-19: copying is implicit; an explicit `copy` keyword was considered and rejected
+  as too explicit. Cost is controlled by taking `&T` for reads and `move` to transfer.)
 - A copy of a trivially copyable type (primitives, classes whose fields are all trivially
   copyable) is a bitwise copy and has no cleanup.
 - A class's copy copies each field using that field's own copy. Types that manage a buffer
   (`string`, `Vec<T>`, fixed arrays of such) define their copy as a deep copy.
-- A class may define its own deep-copy hook (first-party, like a C++ copy constructor). Name and
-  syntax are open (`copy(&this) -> T` is the working assumption).
-- A class with a field that cannot be copied is **move-only** unless it defines a copy. Example:
-  a `File` handle. This is derived by the compiler; users never write a category.
+- A class may define its own deep-copy hook (first-party, like a C++ copy constructor). The hook is a method
+  `copy(&this) -> T` (T is the class); it may also be called explicitly. A method named `copy` with
+  any other signature is an error. The drop hook is `drop(&mut this)`, called only by the language.
+  (Decided 2026-11-19.)
+- A class with a move-only field or base class is **move-only** unless it defines a copy hook.
+  Example: a class holding a `File`.
+- What makes a leaf type (such as `File`) move-only: a class that defines a drop hook MUST either be
+  declared `unique` or define a copy hook (otherwise a deep copy of, say, an integer handle would
+  release the resource twice). `unique class X { ... }` declares a class move-only explicitly; it is
+  inherited by subclasses, cannot be combined with a copy hook, and is not allowed on interfaces
+  or enums. An enum is move-only if any variant payload is; an array is move-only if its element
+  type is; `generator<T>` is move-only (its type does not name its state). Decided 2026-11-19.
 
 ```firescript
 class Point { x: int32; y: int32; }          // trivially copyable (derived)
@@ -49,14 +60,27 @@ k: Handle = move h;      // ok
 ### 1.2 Move is explicit
 
 `move x` transfers the value out of `x`; `x` is unusable afterward (use-after-move is still a
-compile error, via the existing move-state analysis). The exact spelling (`move x` vs `move(x)`)
-is open. Returning a local by value is an implicit move.
+compile error, via the existing move-state analysis). The spelling is the prefix keyword `move x`
+(no parentheses). The operand must be a whole local binding or by-value parameter (not a global,
+field, array element, or anything reached through a reference), so there are no partial moves in
+1.0. A `const` binding may be moved from. The only implicit move is `return x;` where `x` is
+exactly a local or by-value parameter; `yield x`, ternaries, and other expressions copy unless
+written with `move`. Decided 2026-11-19. Parameters are by value, by `&T`, or by `&mut T`; there is no
+sink (`move T`) parameter mode in 1.0, so callers always choose copy or `move` (candidate for later,
+non-breaking).
 
 ### 1.3 Drops
 
 Deterministic, compiler-inserted destruction is unchanged in spirit. A type needs a destructor
 if it, or any field, manages a resource; the compiler derives this. The `@owns_elements` class
 decorator used by `Vec` today becomes derivable from field types.
+
+Decided 2026-11-19: a value is dropped at the **end of its scope** (reverse declaration order, on
+every early exit), not after its last use, so guard-style types (lock guards, timers) work. The
+compiler may still release the memory of hook-less values earlier as an unobservable optimization.
+Temporaries drop at the end of the full statement; module-level variables at normal program end in
+reverse declaration order; a trap terminates without running drops until exceptions exist (with
+exceptions, unwinding runs them).
 
 ### 1.4 Internal predicates
 
@@ -96,7 +120,13 @@ exclusivity check at all.
 - A reference may be **returned** only if it is derived from a reference parameter or `this`
   (elision: with one reference input the output borrows from it; `&this` methods may return
   borrows of their fields). No lifetime annotations.
-- References **cannot be stored in fields** for now. Never returning or storing a reference to a
+- A type that contains a reference (a field or variant payload, directly or through type
+  arguments, e.g. `Option<&T>`, a generator over `&T`, an iterator holding `&List<T>`) is
+  **reference-carrying** and is second-class: it follows the same escape rules as a plain reference
+  (parameter or local; returnable only when derived from reference parameters; never a module-level
+  variable; never outliving what it refers to; a held `&mut` is exclusive while the value is live).
+  Decided 2026-11-19; replaces the earlier blanket "no reference fields". Copying a `&T` copies the
+  reference, and `&mut T` cannot be copied. Never returning or storing a reference to a
   local is what makes dangling references impossible.
 
 Returning a value by value is always fine and is a move: the caller receives ownership.
@@ -104,9 +134,37 @@ Returning a value by value is always fine and is a move: the caller receives own
 ### 2.4 Deferred pointer-like types
 
 `Box<T>` (unique heap ownership, needed for recursive types and owned polymorphism) and
-`Shared<T>` (reference counted, the explicit opt-in to dynamic lifetime) are planned stdlib
-types but are **not part of the first cut**. There are no raw pointers. Until `Box` exists,
+`Shared<T>` (reference counted, the explicit opt-in to dynamic lifetime) are
+stdlib types. `Box<T>` is in the 1.0 draft and the core library contract (exceptions, recursive types,
+owned polymorphism and escaping closures need it); `Shared<T>` is out of the draft. `Box<T>` is
+always move-only: a pointer-like unique owner that is moved or borrowed, never implicitly copied (any
+number of references may point at it; a class that contains one is move-only unless it defines a
+copy hook that builds new boxes). Decided 2026-11-20; supersedes "move-only when `T` is
+polymorphic". There are no raw pointers. Until `Box` exists,
 recursive types (lists, trees) and owned polymorphic values are not expressible.
+
+### 2.5 Transparency, globals, and iteration (decided 2026-11-20)
+
+- **References are transparent** (as in C++): there is no dereference operator; a reference used
+  where a value is expected designates the referent, and assigning through a `&mut` assigns the
+  referent.
+- **References into module-level variables.** A function may return a reference derived from a
+  constant module-level variable. Mutable module-level variables are a hole in function-local
+  exclusivity checking (another function can change the global while a reference into it is live),
+  so: while a reference into a non-constant module-level variable is live (a reference passed to a
+  call, including a receiver, is live during the call), the program may not call a function that
+  may access that variable (it names it, or may call something that does; an interface or base
+  class call may reach any implementation). fsc is whole-program, so it can check this.
+- **`&x`** creates a shared reference explicitly; it is optional where a shared borrow is implicit
+  and required to make an inferred generic type argument a reference (`g(&d)`). `&mut x` remains
+  required for mutable borrows.
+- **`for-in` and `match` follow one rule** (chapter 5): a plain place gives a shared reference to
+  each element or payload, `&mut place` gives a mutable reference, and `move place` consumes.
+- Copy hooks belong to their class: not inherited, not overriding, not virtual. Dropping a
+  `Box<T>` that holds a subclass instance drops that instance (virtual drop, like a C++ virtual
+  destructor).
+- Modifiers (`unique`, `final`, `abstract`, visibility) may appear in any order, no repeats;
+  contradictory combinations are defined in the declarations chapter.
 
 ## 3. Const [PLANNED]
 
@@ -125,6 +183,18 @@ do not parse. (Top-level literal constants work.) The redesign:
 
 Const and exclusivity are one mechanism (shared vs mutable access) and are implemented together.
 
+Decided 2026-11-20 (supersedes the "Binding const" bullet above): two binding modifiers. `final` means
+no reassignment (Java's meaning; on a class it means no subclassing, later on a method no override).
+`const` implies `final` and makes the value deeply immutable: no field assignment, no `&mut` borrow,
+no `&mut this` call. Both may be moved from. A `final` field is assigned only in the constructor; a
+`const` field is the same plus immutable. A `const` binding of reference type does not make the
+referent const (that is `&` vs `&mut`). A call site writes `&mut x` for a `&mut` parameter
+(explicit, to be revisited); shared borrows are implicit. A parameter is `name: &T`. A returned
+reference borrows from `this` in a method (the body must derive it from `this`) and from all
+reference parameters in a free function. A reference is live from creation to its last use in its
+block (the whole loop if used inside one); a reference-carrying value whose type has a drop hook is
+live until dropped.
+
 ## 4. Visibility [PLANNED]
 
 Class members get `private`, `protected`, and `public`, modeled on C++ (default and exact
@@ -135,7 +205,8 @@ visibility. This is a semantic-analyzer check with no backend impact.
 
 Java-style, not C++-style.
 
-- **class** — concrete; single inheritance.
+- **class** — concrete; single inheritance. Classes are **open by default** (they may be
+  subclassed); a `final` modifier closes one (decided 2026-11-20).
 - **abstract class** — may have fields, concrete methods, and abstract methods; not
   instantiable.
 - **interface** — methods only (abstract, plus defaults), no fields; a class implements many.
@@ -152,8 +223,14 @@ Java-style, not C++-style.
   mostly a type-system relationship, not a per-object tax.
 - Interfaces default to **static dispatch**: `fn f<T: Comparable>(x: T)` is monomorphized.
   Dynamic dispatch goes through `&Interface` (a fat reference: data pointer plus vtable pointer).
-- Polymorphism is through references (and later `Box`), never by value, so there is no slicing.
-  Consequence: a bare `Shape s = Circle(...)` for an abstract `Shape` is an error; use `&Shape`.
+- Polymorphism is through references (and later `Box`), never by value, so a variable never holds a subclass instance. Slicing exists only on copy or
+  assignment through a reference to an open class: it copies (or overwrites) exactly the static
+  type's part, which is well-defined and safe because anything that owns a resource must be
+  `unique` or have a copy hook. fsc may warn when the class has subclasses (decided 2026-11-20).
+  Consequence: a bare `Shape s = Circle(...)` for an abstract `Shape` is an error; use `&Shape`. The spec says nothing about how values are laid out in memory:
+  inline storage is an implementation choice, and the only language-level fact is that a variable
+  of a class type holds exactly that class (owned polymorphism is `Box<T>`). Allowing implicit
+  indirection later would be a backward-compatible addition (decided 2026-11-19).
 - Single inheritance with the base laid out as a prefix.
 
 ### 5.2 Today
@@ -252,8 +329,7 @@ Library methods on `Object`, not keywords:
 - `x.isExactly<T>()` — true only if the concrete type is exactly `T`; rejected at compile time
   for an interface or abstract class `T`. Needed for symmetric `equals()` implementations.
 - `x.downcast<T>()` — returns `Option<&T>` using the `isInstance` rule (there is no nullable
-  reference; see §12). This requires an `Option` that can hold a reference; whether it can is an
-  open question for the `&T` work.
+  reference; see §12). `Option<&T>` is legal because of reference-carrying types (§2.3).
 
 Cost: exact check compares a type ID; the class is-a check is an O(1) range test over a
 depth-first numbering of the single-inheritance hierarchy (the whole program is known);
@@ -319,6 +395,11 @@ There is exactly one way to signal each kind of failure:
   cannot fail and return plain values, and `checked_*` can fail and returns a `Result`. Whether
   method names are camelCase (the standard library's majority) or snake_case is open.
 
+Decided 2026-11-20: an exception that is never caught unwinds out of the program's entry point,
+running every drop on the way (so a buffered writer flushes), and then the program prints its
+traceback and exits non-zero (101). An exception thrown by a drop hook while another exception is
+propagating terminates the program immediately.
+
 ### 9.3 Stack traces
 
 Debug builds produce Python-quality tracebacks (`Traceback (most recent call last):`, file, line,
@@ -364,11 +445,9 @@ Work implied by this design, from the November 2026 audit:
 
 ## 11. Open questions
 
-- Spelling of move (`move x` vs `move(x)`) and of the deep-copy hook.
-- Whether `&` moves into the type position for parameters.
 - Default member visibility and the exact meaning of `protected`.
 - How `Object`'s common methods are declared and overridden.
-- Whether `Option` can hold a reference (needed by `downcast`); whether lossless numeric widening is implicit.
+- Whether lossless numeric widening is implicit.
 - Exact `std.fs` split between `Result` and thrown `IOException`s; whether a lint should warn on blanket `catch (Exception e)` by default.
 - Whether and when `Box` / `Shared` land relative to capturing closures.
 
@@ -396,3 +475,27 @@ Decided 2026-11-19.
   0.6.0. Removal is scheduled with the object model in 0.9.0.
 - **Not decided here.** An optional-chaining operator and `?`-style propagation are deferred;
   they are tied to operator overloading and the error design (§9.2).
+
+## 13. Numeric literals [PLANNED]
+
+Decided 2026-11-20 (owner proposal; the three details below were recommendations the owner did not
+object to).
+
+Today an unsuffixed literal takes the expected type in a few leaf positions (initializer, argument,
+return, array element) but not as an operand of an operator, so `n <= 1` with `n: int8` is an error
+(the literal defaults to `int32`) and the README example needs `1i8`.
+
+- **Rule.** An unsuffixed numeric literal has no type of its own; context gives it one: (1) the
+  expected type where one exists; (2) as an operand of an arithmetic, comparison, or bitwise
+  operator whose other operand has a type, it takes that type; (3) the expected type flows through
+  operators into literal operands (`b: int64 = 1 + 2`); (4) with no context, `int32` / `float64`.
+  A literal that does not fit its type is a compile error (so `n <= 1000` with an `int8` `n` is an
+  error). Suffixes still work and must match.
+- **Not a conversion.** No typed value ever changes type; `int8 + int32` is still an error. The
+  change only accepts programs that were errors, so it is backward compatible.
+- **Literal-only subexpressions** are typed by context and each operation is checked in that type
+  (`(100 + 100) - 100` in `int8` is a compile-time overflow), matching run-time trap behavior.
+- **Integer literal in a float context** stays an error (`f * 2` needs `2.0`); this can be relaxed
+  later without breaking anything.
+- **Generics.** A literal in generic code is checked for each instantiation.
+- Open for chapter 4: shift counts and `**` exponents.
