@@ -580,7 +580,6 @@ Work implied by this design, from the November 2026 audit:
 
 - Default member visibility and the exact meaning of `protected`.
 - How `Object`'s common methods are declared and overridden.
-- Whether lossless numeric widening is implicit.
 - Exact `std.fs` split between `Result` and thrown `IOException`s; whether a lint should warn on blanket `catch (Exception e)` by default.
 - Whether and when `Box` / `Shared` land relative to capturing closures.
 
@@ -632,3 +631,117 @@ return, array element) but not as an operand of an operator, so `n <= 1` with `n
   later without breaking anything.
 - **Generics.** A literal in generic code is checked for each instantiation.
 - Open for chapter 4: shift counts and `**` exponents.
+
+## 14. Numeric types and conversions [PLANNED]
+
+Decided 2026-11-20 (spec chapter 3, batch 1). The spec is the ideal design, not bent to fsc.
+
+- **Types**: `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `float128`. Overflow throws (§9).
+- **Implicit lossless widening.** A value converts implicitly to a type that can represent every
+  value of its own: within the integer family (`int8` to `int16/32/64`; `uint8` to `uint16..64` or
+  `int16..64`, and so on) and within the float family (`float32` to `float64` to `float128`). Never
+  narrowing, never signed/unsigned of the same width, never integer to float. A binary operator
+  whose operands differ converts the narrower operand to the other's type; the result and overflow
+  check use that type (`int8 + int8` stays `int8`; no promotion to `int`). In overload resolution a
+  candidate that needs no widening beats one that does; several needing widening is an ambiguity
+  error.
+- **There is no `as`.** Conversions beyond widening are methods of the primitive bindings in the core
+  library (`x.toInt32()`, throwing if not representable, with explicit truncating and wrapping
+  variants); `toString()` and a parse returning a `Result` are library functions. Supersedes the
+  "`as` stays until bindings ship" line of §8.1.
+- **`length()` returns `int64`**, and any integer type is a valid index (bounds-checked over its full
+  range).
+- **Floating point** follows IEEE 754 (binary32/64/128) fully: `+ - * /` correctly rounded (round to
+  nearest, ties to even), no extended precision or implicit fused multiply-add, NaN and infinity and
+  comparisons per IEEE.
+- **Division.** `/` and `%` keep the operand type. Integer `/` truncates toward zero and `%` takes the
+  sign of the dividend, so `(a / b) * b + a % b == a`. True (float) division is an explicit
+  conversion (`a.toFloat64() / b.toFloat64()`); floor variants (`floorDiv`, `floorMod`) live in the
+  primitive bindings. There is no `//` operator (it is the comment delimiter, and a float-returning
+  `/` would break "result type follows operand type"). Float `/` is IEEE division; float `%` is the
+  exact truncated remainder with the sign of the dividend.
+- **`**` is integer-only** (exact, overflow throws). Float `pow`, `exp`, `log` and the like are library
+  functions with a stated accuracy, so the core operators stay exactly specified.
+
+## 15. `bool`, `char`, `string` [PLANNED]
+
+Decided 2026-11-20 (spec chapter 3, batch 2).
+
+- **`char`** is a Unicode scalar value (U+0000..U+10FFFF without the surrogates), not an integer type
+  (no arithmetic); conversion to and from a code point is a library method (`fromCodePoint` returns
+  a `Result`). Ordering by code point.
+- **`string`** is its own type: an immutable sequence of `char`s, handled like an array. `length()`
+  (number of chars, `int64`) is O(1) and `s[i]` (a `char`, read-only) is O(1); an out-of-range index
+  throws. The spec says nothing about storage (an implementation may use fixed or flexible width);
+  UTF-8 is an encoding at the I/O boundary (library `toUtf8`/`fromUtf8` returning a `Result`), and a
+  string can never hold invalid data. Negative indexing follows whatever arrays get (chapter 3
+  batch 3).
+- `==` compares the char sequences; `<` and the other orderings are lexicographic by code point
+  (no locale, no normalization; locale-aware collation is a library concern).
+- No operation modifies a string in place. `+` concatenates two strings only (no implicit
+  conversion; `toString()`). Strings have only the methods the core library gives them (chapter 11).
+- **`bool`**: only `true` and `false`; conditions must be `bool`; no conversion to or from integers;
+  `&&` and `||` short-circuit; `==` and `!=` only.
+- **Python-style f-strings are in the draft** (`f"...{expr}..."`, opt-in prefix so ordinary literals
+  are unchanged). **Multi-line literals** are `"""..."""`; a raw newline inside a plain `"..."` is
+  an error.
+- **Slicing**, Python-like, on strings and arrays: `x[a:b]` and `x[a:b:step]`, with omitted bounds
+  (`x[2:]`, `x[:-1]`, `x[::-1]`) and negative bounds counted from the end (negative indexing exists:
+  `x[-1]`). A slice is a **view**: `&string` or `&T[]` (possibly strided or reversed), not a copy.
+  Used where a value is expected it is copied (the implicit deep copy), so `t: string = s[1:3]` is
+  independent of `s`; passed to a reference parameter it copies nothing. `&mut a[1:3]` is a mutable
+  view. While a view is live the original cannot be changed (the usual exclusivity rules). Bounds
+  outside the sequence **throw** (no silent clamping; use `s[2:]` for "the rest"); a zero step
+  throws. Slice assignment (`a[1:3] = b`) is out of the draft. Strings are immutable, so their views
+  are read-only.
+
+## 16. Arrays [PLANNED]
+
+Decided 2026-11-20 (spec chapter 3, batch 3).
+
+- `T[N]` is a fixed-size inline value (`N` a constant expression). `T[]` appears only as a reference
+  target (`&T[]`, `&mut T[]`, which is also what a slice is) and as shorthand when an initializer
+  fixes the size (`xs: int32[] = [1, 2, 3]` is `int32[3]`). There are **no by-value unsized array
+  parameters** (use `&int32[]`); a growable sequence is the library `ArrayList<T>`.
+- **Creation is always explicit**: `[1, 2, 3]`, the repeat form `[value; N]` (copies of one value; the
+  element type must not be move-only), and `[]` for the empty array `T[0]`. The implicit zero fill
+  (`int32[10] = []`) is removed.
+- `length()` (`int64`) is the only core method (`size()` is removed; `index`, `count`, and the like are
+  library). Indexing takes any integer type, negative counts from the end, out of range throws; the
+  result is assignable.
+- **Nested arrays** are in the draft: `T[N][M]` is N arrays of M `T`, so `a[i][j]` reads left to right
+  (`i < N`, `j < M`), as in C. Any depth.
+- `==` and `!=` compare element by element (the element type must have them); no ordering.
+- No array covariance. An array is move-only if its element type is.
+- **f-strings**: `f"...{expr}..."` replaces `{expr}` with `expr.toString()`; `{expr:spec}` calls
+  `expr.format("spec")` (a core-library method each type defines); `{{` and `}}` are literal braces;
+  any expression, including nested string literals; `f"""..."""` works. **Triple-quoted** literals are
+  verbatim (newlines and indentation kept, escapes still work); a newline directly after the opening
+  `"""` is dropped; no automatic dedent (a library method trims indentation).
+
+## 17. Generics, absence, and implicit conversions [PLANNED]
+
+Decided 2026-11-20 (spec chapter 3, batch 4).
+
+- **Checking.** Operators and method calls on a value of type `T` must be justified by `T`'s bounds,
+  checked once at the definition. Operations whose validity depends on the concrete type (copy, drop,
+  move-only-ness, literal fit) are checked per instantiation.
+- **Bounds are interfaces only**, several written `T: A + B` (`+`, not `&`, which means reference).
+  `Union<...>` constraints and `constraint` aliases are removed; a combined requirement is an
+  interface that extends others, or the `+` form.
+- **Instantiation.** Type parameters on functions, classes, interfaces, and enums, inferred from
+  arguments and the expected type, or explicit (`max<float32>(a, b)`). Each instantiation is a
+  distinct type with no variance; a program needing unboundedly many instantiations is an error.
+  Type parameters only (no constant parameters) in 1.0.
+- **No `null` and no `T?`**: absence is `Option<T>` (§12).
+- **Implicit conversions** are exactly: numeric widening (§14); reference upcasts (`&Derived` to
+  `&Base`, `&T` to `&Interface` when `T` implements it, `&mut T` to `&T`); `&T[N]` to `&T[]` (and
+  `&mut`), including slices; a function or lambda to a matching function interface. Nothing else:
+  no `T` to `Option<T>`, no integer to float, no `bool` to integer, nothing to `string`.
+- **Inline function types**: `fn(int32, float64) -> void` is sugar for a named function interface.
+- **`void` and `Void`.** `void` is only a return-type marker (not the type of a binding, field,
+  parameter, element, or type argument). A generic type that needs "nothing" (`Result<Void, E>`,
+  `Option<Void>`) uses the core-library class **`Void`**: no fields, constructed `Void()` (the implicit
+  empty constructor). Chosen over `Unit` (jargon) and `None` (the `Option` variant), after Java's
+  `Void`.
+
