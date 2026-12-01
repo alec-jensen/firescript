@@ -44,7 +44,8 @@ fn f() -> int32 {
 r[stmt.scope.4]
 A declaration MUST NOT reuse a name that is visible from an enclosing scope, whether that name is a
 local variable, a parameter, a module-level name, or an imported name (FS-STMT-0002). The
-declarations of one [[overload set]] are exempt.
+declarations of one [[overload set]] are exempt, and so are the names the core library provides
+([[lib.scope.4]]).
 
 ```firescript invalid FS-STMT-0002
 count: int32 = 0;

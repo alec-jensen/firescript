@@ -343,11 +343,18 @@ return type, which is `-> void` when the method returns nothing.
 #### Static semantics
 
 r[decl.method.2]
-An instance method declares the receiver `&this` or `&mut this` as its first parameter; a static
-method declares no receiver.
+An instance method declares the receiver `&this`, `&mut this`, or `this` as its first parameter; a
+static method declares no receiver. A method whose receiver is `this` consumes its instance.
 
 r[decl.method.3]
 Within an instance method, `this` designates the instance the method was called on.
+
+#### Dynamic semantics
+
+r[decl.method.7]
+A call of a method whose receiver is `this` moves the receiver into the call: a [[place]] is
+[[move|moved]] from, and a temporary is consumed. Inside the method, `this` is a [[binding]] that owns
+the instance, and it is [[drop|dropped]] at the end of the method unless it was moved or returned.
 
 #### Legality
 

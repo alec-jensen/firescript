@@ -370,7 +370,8 @@ r[value.ref.1]
 [[reference]] parameter is written `name: &T` or `name: &mut T`.
 
 r[value.ref.2]
-The receiver of an instance method or [[constructor]] is written `&this` or `&mut this`.
+The receiver of an instance method is written `&this` or `&mut this`, or `this` when the method
+consumes the instance. The receiver of a [[constructor]] is `&mut this`.
 
 r[value.ref.9]
 An argument for a `&mut` parameter is written `&mut` followed by a [[place]] or a temporary.

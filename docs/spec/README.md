@@ -56,6 +56,17 @@ that are not language-rule violations (internal errors, platform limits, directi
 separate `FSC-*` prefix and are not part of the spec. An `invalid FS-CODE` example must name a
 code that some rule allocates.
 
+### Naming style (non-normative)
+Examples follow the recommended style: types and enum variants in `PascalCase`; variables, fields, and
+parameters in `snake_case`; functions and methods in `camelCase`; constants in `UPPER_SNAKE_CASE`;
+modules and files in `snake_case`. The style is not enforced by the language; an implementation may
+check it with a lint.
+
+### Referring to library items
+Prose and examples use `std.` plus the module for the standard library (`std.collections.HashMap`),
+`Type.member` for a member (`ArrayList.add`), the bare name for a core item (`Hashable`), and the full
+path of the `import` line (`@firescript/std.collections.HashMap`) where the text is meant to be copied.
+
 ### Review
 Every rule is verified by the owner. [review.json](review.json) maps each rule ID to a hash of its
 text (including its examples) and the verification date. Editing a rule changes its hash and
@@ -91,6 +102,6 @@ Out of the draft (deferred past 1.0): generic enums, async, macros.
 | 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | drafted, unverified |
 | 9 | Modules, imports, exports | reference/modules, imports | not started |
 | 10 | Compilation model and diagnostics | — | not started |
-| 11 | Core library contract | redesign §5, §6, §7 | not started |
+| 11 | Core library contract | redesign §5–§7, §20 | drafted, unverified |
 
 Each chapter lives in its own file, `NN-name.md`.

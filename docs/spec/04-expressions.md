@@ -144,7 +144,8 @@ type. Type arguments may be written before the arguments: `f<T>(x)`.
 
 r[expr.call.2]
 In `x.method(arguments)`, the receiver `x` is borrowed for the call without a marker: a shared borrow
-for a `&this` method and a mutable borrow for a `&mut this` method. The receiver may be a temporary.
+for a `&this` method and a mutable borrow for a `&mut this` method, and the receiver is moved into the call
+for a `this` method. The receiver may be a temporary.
 
 r[expr.call.3]
 Which declaration a call selects, among those with the same name, is decided by [[decl.ovl.2]].
@@ -275,7 +276,7 @@ r[expr.cmp.2]
 `>`, and `>=`. `==` and `!=` do not chain.
 
 ```firescript valid
-inRange: bool = 0 <= i < n;
+in_range: bool = 0 <= i < n;
 ```
 
 #### Dynamic semantics
@@ -572,9 +573,9 @@ returns from the lambda only.
 
 r[expr.opif.1]
 Each operator that has no meaning built into the language for a type is provided by a method of a core
-interface: `Equatable` for `==` and `!=`, `Comparable` for the ordering comparisons, and interfaces for
-the arithmetic, bitwise, and unary operators. The primitive types implement them. **TBD:** the names of
-the interfaces and their methods, specified in chapter 11.
+interface, as [[lib.num.2]] lists: `Equatable` for `==` and `!=`, `Comparable` for the ordering
+comparisons, and `Number`, `Signed`, and `Integer` for the arithmetic, bitwise, and unary operators.
+The primitive types implement them ([[lib.num.3]]).
 
 r[expr.opif.2]
 A user-defined class or enum may implement these interfaces, and then the operator applies to it. In this
