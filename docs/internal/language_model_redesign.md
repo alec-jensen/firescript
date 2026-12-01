@@ -834,3 +834,100 @@ Decided 2026-11-20 (spec chapter 5).
   (plain place borrows, `&mut place` mutable, `move place` consumes); a pattern may not be
   unreachable.
 
+## 20. The core library contract [PLANNED]
+
+Decided 2026-12-01 (spec chapter 11, batch 1).
+
+- **Scope.** The core contract is only what the language itself names: `Object`, the exception classes
+  that operations throw, `Option`, `Result`, `Void`, `Box`, `ArrayList` (comprehensions produce one),
+  the interfaces used by operators, `for-in` and f-strings, and the primitive bindings (numeric
+  conversions, since `as` is gone). Everything else (`HashMap`, `StringBuilder`, `fs`, `io`, `regex`,
+  `math`, `ranges`, `cli`) is std, versioned separately. Every core name is in scope without an
+  import (the prelude), including the bare `Some`, `None`, `Ok`, and `Err`.
+- **Consuming receivers are in the language**: a method may take `this` by value
+  (`fn unwrap(this) -> T`). Calling it moves the receiver in (a place is moved from, a temporary is
+  consumed); inside, `this` is an owned binding dropped at the end unless moved or returned. Needed to
+  extract an owned value from `Option<File>` without partial moves. Supersedes the §2 note that
+  consuming receivers were out of scope.
+- **Exceptions**: `Exception` (message, optional cause), `ArithmeticException` with
+  `OverflowException` and `DivisionByZeroException`, `IndexOutOfBoundsException`,
+  `InvalidConversionException`, `InvalidArgumentException`, `UnwrapException`; open by default.
+  `IOException` belongs to std.
+- **Operator interfaces**: `Comparable { compare(&this, other: &Self) -> int32 }` for the ordering
+  operators (a float's `compare` uses IEEE total order, so inside generic code NaN sorts last, while
+  the built-in `<` on a concrete float stays IEEE); `Number` (`add sub mul div rem`), `Signed from
+  Number` (`neg abs`; unsigned types lack it), `Integer from Number` (`pow`, bitwise operators and
+  shifts). Same-type operations only.
+- **`Object`** carries: `toString(&this) -> string` (default: the class name for a class; for an enum,
+  `Enum.Variant`, with its public payload), `format(&this, spec: string) -> string` (the f-string hook;
+  the default accepts only the empty spec), `typeName(&this) -> string`, and the type tests
+  `isInstance<T>()`, `isExactly<T>()`, `downcast<T>()`. There is no identity, so **no default equality or
+  hashing**: the typed interfaces **`Equatable { equals(&this, other: &Self) -> bool }`** (for `==` and
+  `!=`) and **`Hashable { hash(&this) -> int64 }`** (equal values have equal hashes) are opt-in, like
+  `Comparable`; a later `derive` could generate them. Java's `clone` is the copy hook and `finalize` the
+  drop hook.
+- **Iteration is by interfaces**: `Iterator<T> { next(&mut this) -> Option<T> }`;
+  `Iterable<T, I: Iterator<T>> { iter(&this) -> I }` (borrowed elements, `for (x in c)`);
+  `IterableMut<T, I>` (`iterMut(&mut this) -> I`, for `&mut c`); `IntoIterable<T, I>`
+  (`intoIter(this) -> I`, for `move c`). Arrays, strings, slices, and generators are built in.
+- **Library principle (batch 2).** A violated precondition throws (`IndexOutOfBoundsException`,
+  `InvalidArgumentException`), like `list[i]`; an expected outcome returns `Option` or `Result` (an empty
+  list on `removeLast`, a missing key, a parse failure).
+- **`Option<T>`** (`Some(value: T) | None`): `isSome`, `isNone`, `unwrap(this) -> T` (throws
+  `UnwrapException`), `unwrapOr(this, default: T) -> T`, `take(&mut this) -> Option<T>`,
+  `asRef(&this) -> Option<&T>`, `asMut(&mut this) -> Option<&mut T>`, `map<U>(this, f: fn(T) -> U)`,
+  `andThen`. **`Result<T, E>`** (`Ok(value: T) | Err(error: E)`): `isOk`, `isErr`,
+  `unwrap(this) -> T` (throws `UnwrapException` whose message includes the error's `toString()`),
+  `unwrapOr`, `map`, `mapErr`, `andThen`, `ok(this) -> Option<T>`, `err(this) -> Option<E>`. There are no
+  extension methods, so these sets are closed; additions are later fls minor versions.
+- **`Void`**: a class with no fields, `Void()`, equal to itself, `toString()` is `"void"`.
+- **`Box<T>`**: the constructor accepts any `V` for which `&V` converts to `&T` (subclasses, interface
+  implementers, closures); member access and calls auto-dereference; a new implicit conversion
+  `&Box<T>` to `&T` (and `&mut`), one step possibly followed by an upcast; `unbox(this) -> T` throws
+  `InvalidConversionException` if the contents are a strict subclass of `T`; always move-only; a drop
+  runs the contents' own drop.
+- **`ArrayList<T>`**: constructor, `length() -> int64`, `add`, `removeLast() -> Option<T>`,
+  `get(i) -> Option<&T>`, `insert(i, value)` and `removeAt(i) -> T` (both throw on a bad index), `clear`,
+  `asArray() -> &T[]`; `list[i]` and `list[a:b:s]` work through the core interfaces
+  **`Indexable<T>`** (`length`, `at`, `atMut`) and **`Sliceable<T>`** (`asArray`, `asArrayMut`), which
+  user types may implement. `Hashable` is core; `HashMap` is std.
+- **Referring to library items (documentation convention).** An import line uses the full path
+  (`import @firescript/std.collections.HashMap;`). Prose, headings, and tutorials use `std.` plus the
+  module (`std.collections.HashMap`, `std.io.println`), a member is `Type.member` (`ArrayList.add`), a
+  core item is the bare name noted as core (`Hashable`, `Option`), and a local module or other package
+  uses the same dotted path as its import. The path in the docs is the path in the `import`. There is no
+  `::`.
+- **Core has its own path, `@firescript/core`** (`@firescript/core.Option`), and **a module's own
+  declarations take precedence over prelude names**: prelude names are not "visible" for the
+  no-shadowing rule, so a module may declare its own `Result`; the core one is then reached by its path.
+- **Primitive bindings (batch 3, partly decided).** `checked*` operations return a `Result`, not an
+  `Option`. Numeric extras in the core: floats get `sqrt`, `fusedMulAdd`, `floor`, `ceil`, `round`,
+  `trunc`, `isNaN`, `isInfinite`, `isFinite`, `abs`; integers get `abs`, `floorDiv`, `floorMod`, and
+  `min`/`max`/`clamp`; trigonometry, `exp`, `log`, float `pow`, and bit-counting helpers are
+  `std.math`. `Char` has `toCodePoint() -> uint32` and `Char.fromCodePoint(cp) -> Result<char,
+  InvalidConversionException>`; `String` has `isEmpty()`, `toUtf8()`, and `String.fromUtf8(bytes) ->
+  Result<string, InvalidConversionException>`; every other string method is std, attached to `string`
+  by std's own bindings. `toString` of integers is decimal, of `bool` `true`/`false`, of `char` and
+  `string` the value itself, and of floats the shortest decimal that round-trips (`3.14`, `1.0`,
+  `1.5e-7`, `NaN`, `inf`, `-inf`; positional for decimal exponents -5 to 15, scientific otherwise).
+- **Bindings** are ordinary classes marked by the std-only directive `@bind(int8)`, named `Int8`..`Int64`,
+  `UInt8`..`UInt64`, `Float32`/`Float64`/`Float128`, `Char`, `Bool`, `String`; the class name only supplies
+  the namespace for static members (`Int8.MAX`, `Float64.NAN`, `Int32.parse(text) ->
+  Result<int32, ParseException>`). A user class that happens to be called `Int8` is unrelated. The spec
+  describes the result (the primitives have these members); `@bind` is an implementation matter.
+- **Conversions are generic methods**, the target usually inferred from the declared type:
+  `to<T>()` (checked: throws `InvalidConversionException` if the value does not fit; float to integer
+  truncates toward zero and throws on NaN, infinity, or out of range; integer to float is correctly
+  rounded), `wrappingTo<T>()` (integer to integer, keeping the low bits), and `saturatingTo<T>()`
+  (clamps; NaN becomes 0). There is no cast syntax, Java-style or otherwise.
+- **`checked*`** (`Add`, `Sub`, `Mul`, `Neg`, `Pow`, `Shl`, `Shr`) return `Result<Self,
+  OverflowException>`; `checkedDiv` and `checkedRem` return `Result<Self, DivisionError>`, where
+  `DivisionError` is a core enum `DivisionByZero | Overflow`. `wrapping*` and `saturating*` return plain
+  values.
+- **Naming convention** (recommended style, checked by an fsc lint that is on by default, not a compile
+  error): types and enum variants `PascalCase`; variables, fields, and parameters `snake_case`;
+  functions and methods `camelCase` (so a variable and a function of one name cannot clash in the single
+  namespace); constants `UPPER_SNAKE_CASE`; modules and files `snake_case`.
+- **Format specs** are Python's mini-language: `[[fill]align][sign][0][width][.precision][type]`, with
+  `type` `d x X o b` for integers, `f e g` for floats, and `s` for strings; no thousands separator in 1.0.
+
