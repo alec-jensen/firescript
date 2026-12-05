@@ -682,6 +682,10 @@ Runtime safety traps (generated, one trap per file because a trap ends the progr
 - **std_cli_args_basic.fire** - Basic `std.cli.args` usage; also the no-argument fallbacks of `has_flag`, `option_value`, `positional` (merged from the former `std_cli_args_parser.fire`)
 - **std_cli_args_with_argv.fire** / **std_cli_args_edge_with_argv.fire** - Argument handling with real argv input (`.args` sidecar supplies the process's own command-line tokens)
 
+### `std/process/`
+- **std_process_exit_basic.fire** - `std.process.exit(7)`: the program ends at once with exit status 7 (`//@ exit-code: 7`); output printed before the call appears, later statements never run
+- **std_process_exit_nested.fire** - `exit()` called from a function called from inside a `for` loop ends the whole program, not just the calling function (exit status 3)
+
 ### `std/fcl/`
 - **std_fcl_lexer.fire** - FCL (firescript config language) lexer: tokens, kinds, lexemes, positions
 

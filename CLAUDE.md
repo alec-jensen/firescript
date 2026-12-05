@@ -189,6 +189,7 @@ The table below reflects the **current implementation status** of major language
 | `@firescript/std.fs` (`File`, `FileResult`) | [IMPLEMENTED] |
 | `@firescript/std.regex` | [IMPLEMENTED] |
 | `@firescript/std.cli.args` | [IMPLEMENTED] |
+| `@firescript/std.process` (`exit`) | [IMPLEMENTED] |
 | `@firescript/std.fcl` (FCL lexer) | [IMPLEMENTED] |
 | LSP server (`firescript/lsp_server.py`) | [IMPLEMENTED] |
 | VS Code extension (syntax highlighting, LSP diagnostics) | [IMPLEMENTED] |

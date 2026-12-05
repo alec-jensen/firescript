@@ -247,3 +247,9 @@ fn fs_rt_syscall_move(&src_path: string, &dst_path: string) -> SyscallResult {
     }
     return SyscallResult(0, "");
 }
+
+// Ends the process immediately with the given status: no destructors run
+// and nothing is unwound (same as a runtime trap). Never returns.
+fn fs_rt_syscall_exit(code: int32) -> void {
+    win_exit_process(code as uint32);
+}

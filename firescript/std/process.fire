@@ -1,0 +1,9 @@
+// firescript std.process library
+
+directive enable_syscalls;
+
+// Ends the program immediately with the given exit status. No `finally`
+// block runs and nothing is dropped. Never returns.
+export fn exit(status: int32) -> void {
+    syscall_exit(status);
+}

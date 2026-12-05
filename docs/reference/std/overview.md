@@ -9,6 +9,7 @@ firescript includes a standard library under the `@firescript/std` namespace, pr
 - [Math](math.md): Mathematical functions
 - [Regex](regex.md): Regular-expression matching, anchors, and pattern validation
 - [Command-Line Arguments](cli_args.md): Argument parsing for CLI programs
+- [Process](process.md): Ending the program early with `exit`
 - [Types](types.md): Generic container types (`Pair`, `Option`, `Result`)
 - [Collections](collections.md): Dynamically-growable arrays and hash tables (`ArrayList<T>`, `HashMap<K,V>`)
 - [Text](text.md): String accumulation and splitting (`StringBuilder`, `split`)

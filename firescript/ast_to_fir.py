@@ -60,6 +60,7 @@ INTRINSIC_FUNCTIONS = frozenset(
         "syscall_remove",
         "syscall_rename",
         "syscall_move",
+        "syscall_exit",
         # Low-level runtime primitives (enable_lowlevel_runtime)
         "f64_bits",
         "f128_lo",
@@ -108,6 +109,7 @@ INTRINSIC_RETURN_TYPES: dict[str, str] = {
     "syscall_remove": "SyscallResult",
     "syscall_rename": "SyscallResult",
     "syscall_move": "SyscallResult",
+    "syscall_exit": "void",
     "f64_bits": "uint64",
     "f128_lo": "uint64",
     "f128_hi": "uint64",
@@ -179,6 +181,7 @@ DIRECTIVE_GATED_INTRINSICS: dict[str, str] = {
     "syscall_remove": "enable_syscalls",
     "syscall_rename": "enable_syscalls",
     "syscall_move": "enable_syscalls",
+    "syscall_exit": "enable_syscalls",
     **{name: "enable_lowlevel_runtime" for name in _LOWLEVEL_RUNTIME_INTRINSICS},
 }
 

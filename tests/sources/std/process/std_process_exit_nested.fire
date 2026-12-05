@@ -1,0 +1,29 @@
+//@ exit-code: 3
+// exit() from inside nested calls and a loop ends the whole program, not just
+// the calling function; output printed before it still appears.
+import @firescript/std.io.println;
+import @firescript/std.process.exit;
+
+fn stop(code: int32) -> void {
+    println("stopping");
+    exit(code);
+}
+
+fn run() -> void {
+    for (i: int32 = 0; i < 5; i++) {
+        println(i as string);
+        if (i == 2) {
+            stop(3);
+        }
+    }
+}
+
+run();
+println("not reached");
+
+/* EXPECT
+0
+1
+2
+stopping
+*/

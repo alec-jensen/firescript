@@ -62,6 +62,7 @@ nav:
       - Math: reference/std/math.md
       - Regex: reference/std/regex.md
       - Command-Line Arguments: reference/std/cli_args.md
+      - Process: reference/std/process.md
       - Types: reference/std/types.md
     - kiln:
       - Overview: reference/kiln/overview.md

@@ -36,7 +36,7 @@ Enabling syscalls gives you access to the following functions. Only the basic I/
 | `syscall_exec(cmd, args)`  | *(planned)* Executes command `cmd` with `string[]` arguments `args`.                                          | exit code or negative error code | empty                    |
 | `syscall_getenv(name)`     | *(planned)* Gets the value of environment variable `name`.                                                    | 0 on success or negative error code | the variable's value     |
 | `syscall_system(cmd)`      | *(planned)* Executes shell command `cmd` via the system shell.                                                | exit code or negative error code | empty                    |
-| `syscall_exit(code)`       | *(planned)* Exits the process with exit code `code`.                                                          | does not return               | does not return               |
+| `syscall_exit(code)`       | Exits the process with exit code `code` (returns `void`, never returns; no destructors run). Wrapped by `std.process.exit`. | does not return               | does not return               |
 | `syscall_time()`           | *(planned)* Returns the current system time as seconds since the Unix epoch.                                  | seconds since epoch           | empty                         |
 | `syscall_sleep(ms)`        | *(planned)* Sleeps for `ms` milliseconds.                                                                     | 0 on success or negative error code | empty                   |
 

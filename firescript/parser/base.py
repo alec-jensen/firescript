@@ -100,6 +100,7 @@ class ParserBase:
         "syscall_remove": "SyscallResult",  # requires directive enable_syscalls
         "syscall_rename": "SyscallResult",  # requires directive enable_syscalls
         "syscall_move": "SyscallResult",    # requires directive enable_syscalls
+        "syscall_exit": "void",             # requires directive enable_syscalls
         # Low-level runtime primitives (requires directive enable_lowlevel_runtime).
         # For the firescript-implemented runtime (std/internal/*.fire) only.
         "f64_bits": "uint64",

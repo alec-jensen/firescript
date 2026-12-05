@@ -2152,6 +2152,7 @@ class FIRToFLIRLowering:
         "syscall_remove": ("fs_rt_syscall_remove", "SyscallResult"),
         "syscall_rename": ("fs_rt_syscall_rename", "SyscallResult"),
         "syscall_move": ("fs_rt_syscall_move", "SyscallResult"),
+        "syscall_exit": ("fs_rt_syscall_exit", VOID),
     }
 
     # fir intrinsic -> (symbol, return type, param types) for the current

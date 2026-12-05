@@ -1,0 +1,13 @@
+//@ exit-code: 7
+// exit() ends the program at once with the given status; later statements
+// never run.
+import @firescript/std.io.println;
+import @firescript/std.process.exit;
+
+println("before");
+exit(7);
+println("not reached");
+
+/* EXPECT
+before
+*/

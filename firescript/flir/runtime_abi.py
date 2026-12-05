@@ -96,6 +96,7 @@ RUNTIME_ABI: dict[str, RuntimeSignature] = {
     "fs_rt_syscall_remove": _sig(STRING, ret=SYSCALL_RESULT),
     "fs_rt_syscall_rename": _sig(STRING, STRING, ret=SYSCALL_RESULT),
     "fs_rt_syscall_move": _sig(STRING, STRING, ret=SYSCALL_RESULT),
+    "fs_rt_syscall_exit": _sig(I32, ret=VOID),
     # -- float128 soft-float shims (float128.fire; by-value struct operands) --
     "fs_rt_f128_add": _sig(F128, F128, ret=F128),
     "fs_rt_f128_sub": _sig(F128, F128, ret=F128),

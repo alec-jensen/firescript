@@ -4,6 +4,9 @@ firescript follows [Semantic Versioning](https://semver.org/). This makes it eas
 
 ## Currently in Development
 
+### New Language Features
+- Added `@firescript/std.process` with `exit(status: int32)`, which ends the program immediately with the given exit status from any depth of calls. Like a runtime trap it does not unwind: no destructors run and nothing is dropped. Output already printed is kept. See `docs/reference/std/process.md`.
+
 ### Breaking Changes
 - **Names must be imported.** Importing one name from a module no longer makes the rest of that module usable. Using a top-level name that only another module defines (a class, function or variable) without importing it, such as `HashMap` after `import @firescript/std.collections.ArrayList;` or `FileResult` after only `import @firescript/std.fs.File;`, is now the compile error `FS-IMP-0006` (`'HashMap' is defined in module '...' but not imported; add 'import @firescript/std.collections.HashMap;'`). It was previously accepted silently. Add the missing import, or import several names at once with `import @firescript/std.fs.{File, FileResult};`. Only the file you compile is checked.
 
