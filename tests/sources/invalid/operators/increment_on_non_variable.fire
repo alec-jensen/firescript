@@ -1,0 +1,20 @@
+// Regression: postfix ++/-- on anything but a plain variable (a method-call
+// result, an array element) was reported as "Variable 'get' not defined" /
+// "Variable '[' not defined", naming a token that is not a variable at all.
+// It is now rejected as an invalid expression at the operator.
+class Counter {
+    n: int32;
+
+    fn Counter(&mut this) {
+        this.n = 0;
+    }
+
+    fn value(&this) -> int32 {
+        return this.n;
+    }
+}
+
+c: Counter = Counter();
+x: int32 = c.value()++;  //~ ERROR FS-PARSE-0012 @21
+a: int32[2] = [1, 2];
+y: int32 = a[0]--;  //~ ERROR FS-PARSE-0012 @16

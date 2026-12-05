@@ -11,7 +11,7 @@ from enum import Enum, auto
 from enums import NodeTypes
 from parser import ASTNode
 from nullability import NullabilityChecker
-from errors import CompileTimeError, SemanticError, InvalidTypeError, InvalidExpressionError, MissingReturnError
+from errors import CompileTimeError, SemanticError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned
 from utils.literal_utils import coerce_literal
 from utils.file_utils import get_line_and_coumn_from_index, get_line
@@ -397,6 +397,19 @@ class SemanticAnalyzer:
         base, targs = self._split_type_args(receiver_type[:-1] if receiver_type.endswith("?") else receiver_type)
         cdef = self.class_defs.get(base)
         mdef = self.method_defs.get((base, node.name))
+        if cdef is not None and mdef is None:
+            # type_system.py defers this lookup for a class that comes from an
+            # import, so a call to a method the class lacks (e.g. `.length()`
+            # on an ArrayList, which has `size()`) was never rejected and
+            # failed later as an internal FIR verifier error.
+            if not self._class_has_method(base, node.name):
+                self.report_error(
+                    MethodNotFoundError(
+                        type_name=receiver_type, method_name=node.name, source_file=self.source_file
+                    ),
+                    node,
+                )
+            return
         if cdef is None or mdef is None or bool(getattr(mdef, "is_static", False)):
             return
         class_params = list(getattr(cdef, "type_params", []) or [])
@@ -412,6 +425,102 @@ class SemanticAnalyzer:
         self._check_call_arguments(
             node, node.children[1:], params, dict(zip(class_params, targs)),
             f"method '{node.name}'", False,
+        )
+
+    def _class_has_method(self, class_name: str, method_name: str) -> bool:
+        """Whether the class, or any of its base classes, declares the method."""
+        seen: Set[str] = set()
+        current: Optional[str] = class_name
+        while current and current not in seen:
+            seen.add(current)
+            if (current, method_name) in self.method_defs:
+                return True
+            cdef = self.class_defs.get(current)
+            base = getattr(cdef, "base_class", None) if cdef is not None else None
+            current = base.split("<", 1)[0] if base else None
+            if current is not None and current not in self.class_defs:
+                return True  # base class not known here: do not guess
+        return False
+
+    def _resolve_deferred_expr_type(self, node: Optional[ASTNode]) -> Optional[str]:
+        """Best-effort type of an expression for post-merge rechecks (see
+        _recheck_binary_expression_types). type_system.py already resolves
+        everything it can during its own pass; this only has to cover the
+        shapes that pass leaves as None because the type depended on an
+        import -- an identifier's binding, or a call into a now-merged
+        class. Returns None rather than guessing when it can't tell, same
+        as type_system.py's own behavior for an unresolved operand."""
+        if node is None:
+            return None
+        existing = getattr(node, "return_type", None)
+        if existing:
+            return existing
+        if node.node_type == NodeTypes.IDENTIFIER:
+            binding = self._lookup_binding(node.name)
+            if binding and not binding.is_array:
+                return binding.var_type
+            return None
+        if node.node_type == NodeTypes.METHOD_CALL:
+            if not node.children:
+                return None
+            receiver = node.children[0]
+            receiver_type = self._resolve_deferred_expr_type(receiver)
+            if receiver_type is None:
+                return None
+            mdef = self.method_defs.get((receiver_type, node.name))
+            return getattr(mdef, "return_type", None) if mdef is not None else None
+        if node.node_type == NodeTypes.TYPE_METHOD_CALL:
+            class_name = getattr(node, "class_name", None)
+            if not class_name:
+                return None
+            base_class_name = class_name.split("<", 1)[0] if "<" in class_name else class_name
+            mdef = self.method_defs.get((base_class_name, node.name))
+            return getattr(mdef, "return_type", None) if mdef is not None else None
+        return None
+
+    def _recheck_binary_expression_types(self, node: ASTNode) -> None:
+        """Re-run type_system.py's '+'/'-'/'*'/'/'/'**'/'%'/'&&'/'||' operand
+        checks for a BINARY_EXPRESSION it left unresolved (node.return_type
+        is None) rather than rejected, because at least one operand's type
+        came from an import not yet merged at parse time."""
+        left_type = self._resolve_deferred_expr_type(node.children[0])
+        right_type = self._resolve_deferred_expr_type(node.children[1])
+        if left_type is None or right_type is None:
+            return
+        op = node.name
+        integer_types = {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"}
+        float_types = {"float", "double", "float32", "float64", "float128"}
+        if op == "+":
+            if left_type == "string" and right_type == "string":
+                return
+            if left_type == "string" or right_type == "string":
+                non_str = right_type if left_type == "string" else left_type
+                self.report_error(
+                    SemanticError(
+                        message=(
+                            f"Cannot implicitly convert '{non_str}' to 'string'; "
+                            f"use '(value as string)' for explicit conversion"
+                        )
+                    ),
+                    node,
+                )
+                return
+            if left_type == right_type and (left_type in integer_types or left_type in float_types):
+                return
+        elif op in ("-", "*", "/", "**"):
+            if left_type == right_type and (left_type in integer_types or left_type in float_types):
+                return
+        elif op in ("&&", "||"):
+            if left_type == "bool" and right_type == "bool":
+                return
+        elif op == "%":
+            if left_type == right_type and left_type in integer_types:
+                return
+        else:
+            return
+        self.report_error(
+            SemanticError(message=f"Operator '{op}' not supported between types {left_type} and {right_type}"),
+            node,
         )
 
     def _check_class_hierarchy(self) -> None:
@@ -1260,7 +1369,51 @@ class SemanticAnalyzer:
             sig = None
             if class_name:
                 sig = self.method_signatures.get((class_name, method_name))
+            # type_system.py rejects Type.method(...) when 'method' is
+            # neither static nor a constructor -- but it defers that check
+            # (along with the rest of this node's validation) whenever the
+            # class comes from an import, since the class isn't registered
+            # yet during the per-file pre-merge pass. Nothing re-ran it on
+            # the merged AST, so e.g. an imported class's instance method
+            # called as FileResult.result_status() sailed through to
+            # AST->FIR, which has no receiver to pass it and emits a
+            # 0-argument call -- caught late as an internal FIR verifier
+            # error instead of a clean diagnostic here.
+            if self.check_references and class_name:
+                base_class_name = class_name.split("<", 1)[0] if "<" in class_name else class_name
+                mdef = self.method_defs.get((base_class_name, method_name))
+                if mdef is not None:
+                    is_static = bool(getattr(mdef, "is_static", False))
+                    is_constructor = getattr(mdef, "return_type", None) == base_class_name
+                    if not is_static and not is_constructor:
+                        self.report_error(
+                            SemanticError(
+                                message=(
+                                    f"'{method_name}' is an instance method of '{class_name}'; "
+                                    f"call it on an instance (e.g. value.{method_name}(...)), "
+                                    f"not '{class_name}.{method_name}(...)'"
+                                )
+                            ),
+                            node,
+                        )
             self._analyze_call_args_with_signature(node.children, sig, node)
+
+        # Binary expression: re-validate operand types that type_system.py
+        # couldn't resolve during its per-file, pre-merge pass (e.g. a
+        # method call on an imported class) and so skipped silently rather
+        # than deferring. Without this, something like
+        # `"x" + read_result.result_status()` (string + int32, no cast)
+        # reached AST->FIR unchecked and only surfaced as an internal FIR
+        # verifier error.
+        elif node.node_type == NodeTypes.BINARY_EXPRESSION:
+            for child in node.children:
+                self._analyze_node(child)
+            if (
+                self.check_references
+                and getattr(node, "return_type", None) is None
+                and len(node.children) == 2
+            ):
+                self._recheck_binary_expression_types(node)
 
         # Java-like constructor call: new Type(args)
         elif node.node_type == NodeTypes.CONSTRUCTOR_CALL:

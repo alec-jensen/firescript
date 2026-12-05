@@ -1,0 +1,42 @@
+// Regression: `Type<Args>()` on a generic class declared in the same file
+// was rejected ("Constructor 'Cell<int32>' expected 2 args, got 0") whenever
+// its declared constructor takes no arguments but the class has fields: the
+// check looked the constructor up under the composite name ("Cell<int32>")
+// instead of the bare template name ("Cell") it is registered under, fell
+// back to field order, and compared against the field count. A one-field
+// class like Pair hid it because its field count happened to match.
+class Cell<T> {
+    value: T;
+    count: int32;
+
+    fn Cell(&mut this) {
+        this.count = 0;
+    }
+
+    fn put(&mut this, v: T) -> void {
+        this.value = v;
+        this.count = this.count + 1;
+    }
+
+    fn get(&this) -> T {
+        return this.value;
+    }
+}
+
+import @firescript/std.io.println;
+
+direct: Cell<int32> = Cell<int32>();
+direct.put(41);
+println(direct.get() + 1);
+
+other: Cell<float64> = Cell<float64>();
+other.put(2.5);
+other.put(3.5);
+println(other.get());
+println(other.count);
+
+/* EXPECT
+42
+3.500000
+2
+*/

@@ -1,0 +1,13 @@
+// Regression: calling a method an imported class does not have
+// (`.length()` on an ArrayList, which has `size()`) was not diagnosed --
+// the check is deferred for imported classes and nothing re-ran it after
+// the merge -- so the call lowered to a missing value and the FIR verifier
+// reported an internal compiler error.
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+fn main() -> void {
+    xs: ArrayList<int32> = ArrayList<int32>();
+    xs.add(1);
+    println(xs.length());  //~ ERROR FS-SEM-0012 @16
+}

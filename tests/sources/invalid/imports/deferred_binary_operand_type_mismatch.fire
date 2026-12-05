@@ -1,0 +1,15 @@
+// Regression: a binary expression whose operand is a method call on an
+// imported class (type unknown until imports merge) skipped operand type
+// checking, so `string + int32` with no cast reached AST->FIR and failed in
+// the FIR verifier as an internal compiler error. The semantic analyzer now
+// re-checks it after the merge.
+import @firescript/std.fs.{File, FileResult};
+import @firescript/std.io.println;
+
+fn main() -> void {
+    file: File = File("missing.txt");
+    result: FileResult = file.read();
+    println("status: " + result.result_status());  //~ ERROR FS-SEM-0001 @24
+    flag: bool = result.result_status() && true;  //~ ERROR FS-SEM-0001 @41
+    println(flag as string);
+}

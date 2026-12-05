@@ -2,6 +2,15 @@
 
 firescript follows [Semantic Versioning](https://semver.org/). This makes it easier to understand the impact of changes in each release.
 
+## Currently in Development
+
+### Bug Fixes
+- A generic function whose parameter is a generic class over the function's own type parameter (`fn printList<T>(&list: ArrayList<T>)`) can now be called with explicit type arguments (`printList<int32>(keys)`); it failed with `expected type ArrayList<T>, got ArrayList<int32>`.
+- Calling a method that an imported class does not have (`keys.length()` on an `ArrayList`, which has `size()`) no longer crashes the compiler with an internal "FIR verification failed" error; it is the normal `Type 'ArrayList<int32>' has no method 'length'` error.
+- Postfix `++`/`--` applied to something other than a variable (`m.get(k)++`, `a[0]++`) now reports `'++' can only be applied to a variable, not to this expression; use an assignment such as 'x = x + 1'` instead of the misleading `Variable 'get' not defined`. (It was never supported; use `m.set(k, m.get(k) + 1)`.)
+- `Type<Args>()` on a generic class in the same file, whose declared constructor takes no arguments but which has fields (`class Cell<T> { value: T; count: int32; fn Cell(&mut this) {...} }`), no longer fails with `Constructor 'Cell<int32>' expected 2 args, got 0`.
+- Calling an instance method through its type name (`FileResult.result_status()`) on a class from another module, and using an operand with mismatched type in a binary operator when that operand is a method call on an imported class (`"status: " + result.result_status()`), no longer crash the compiler with an internal "FIR verification failed" error. Both are now ordinary compile errors that point at the offending expression: `'result_status' is an instance method of 'FileResult'; call it on an instance ...` and `Cannot implicitly convert 'int32' to 'string'; use '(value as string)' for explicit conversion` (or `Operator '...' not supported between types ...`).
+
 ## 0.6.0 - Griffin
 
 ### New Language Features

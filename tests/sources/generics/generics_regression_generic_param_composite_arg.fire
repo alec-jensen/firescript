@@ -1,0 +1,25 @@
+// Regression: calling a generic function whose parameter is a generic class
+// instantiated with the function's own type parameter (`ArrayList<T>`) with
+// explicit type arguments was rejected -- "expected type ArrayList<T>, got
+// ArrayList<int32>" -- because only a bare `T` parameter type was
+// substituted, not one nested inside a composite type.
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+fn count<T>(&list: ArrayList<T>) -> int32 {
+    return list.size();
+}
+
+xs: ArrayList<int32> = ArrayList<int32>();
+xs.add(4);
+xs.add(5);
+println(count<int32>(xs));
+
+names: ArrayList<string> = ArrayList<string>();
+names.add("a");
+println(count<string>(names));
+
+/* EXPECT
+2
+1
+*/

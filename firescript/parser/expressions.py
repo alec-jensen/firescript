@@ -639,6 +639,17 @@ class ExpressionsMixin(ParserBase):
                 elif self.current_token and self.current_token.type in ("INCREMENT", "DECREMENT"):
                     op_token = self.current_token
                     self.advance()
+                    if node is not None and node.node_type != NodeTypes.IDENTIFIER:
+                        # Only a plain variable can be incremented. Without
+                        # this, `m.get(k)++` or `a[0]++` built an increment
+                        # of whatever name the operand's last token held
+                        # and failed later as "Variable 'get' not defined".
+                        self.invalid_expression_error(
+                            f"'{op_token.value}' can only be applied to a variable, not to this expression; "
+                            f"use an assignment such as 'x = x + 1'",
+                            op_token,
+                        )
+                        continue
                     node = ASTNode(
                         NodeTypes.UNARY_EXPRESSION,
                         node.token if node else op_token,

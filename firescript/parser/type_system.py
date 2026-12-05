@@ -453,8 +453,10 @@ class TypeSystemMixin(StatementsMixin):
     @staticmethod
     def _param_type_str(param: ASTNode, subst: Optional[dict] = None) -> str:
         base = param.var_type or ""
-        if subst and base in subst:
-            base = subst[base]
+        if subst:
+            # Word by word, so a type parameter nested in a composite type
+            # ("ArrayList<T>" -> "ArrayList<int32>") is substituted too.
+            base = re.sub(r"\w+", lambda m: subst.get(m.group(0), m.group(0)), base)
         return f"{base}[]" if param.is_array else base
 
     def _enclosing_callable(self, node: ASTNode) -> Optional[ASTNode]:
@@ -1620,7 +1622,10 @@ class TypeSystemMixin(StatementsMixin):
                 # (see docs/reference/classes.md); the field-order fallback
                 # below is only reachable for a class with no constructor
                 # at all, which "new" reports as "No constructor defined".
-                ctor_sig = self.user_methods.get(func_name, {}).get(func_name)
+                # A generic instantiation (`Box<int32>`) keeps its constructor
+                # under the bare template name (`Box`), as for CONSTRUCTOR_CALL.
+                class_methods = self.user_methods.get(func_name, {})
+                ctor_sig = class_methods.get(func_name) or class_methods.get(func_name.split("<", 1)[0])
                 if ctor_sig is not None:
                     expected_params = ctor_sig.get("params", [])
                     if len(child_types) != len(expected_params):

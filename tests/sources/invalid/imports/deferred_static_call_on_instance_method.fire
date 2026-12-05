@@ -1,0 +1,15 @@
+// Regression: calling an imported class's instance method through the type
+// name (FileResult.result_status()) was not rejected -- type_system.py defers
+// the static/constructor check for imported classes and nothing re-ran it
+// after the merge, so AST->FIR emitted a receiver-less call and the FIR
+// verifier reported an internal compiler error. The semantic analyzer now
+// reports it as a normal diagnostic.
+import @firescript/std.fs.{File, FileResult};
+import @firescript/std.io.println;
+
+fn main() -> void {
+    file: File = File("missing.txt");
+    result: FileResult = file.read();
+    status: int32 = FileResult.result_status();  //~ ERROR FS-SEM-0001 @32
+    println(status as string);
+}
