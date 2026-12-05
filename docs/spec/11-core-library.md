@@ -437,3 +437,45 @@ println(f"{pi:.2f}");      // 3.14
 println(f"{name:>8}");     // "     ann"
 println(f"{255:x}");       // ff
 ```
+
+## 11.9 Ending the program
+
+#### Static semantics
+
+r[lib.exit.1]
+The function `exit(status: int32) -> void` ends the program ([[lib.exit.2]]). Its result type is
+`void`; a call to it is an ordinary call statement.
+
+**TBD:** whether `exit` is a core item, in scope in every [[module]] without an import
+([[lib.scope.2]]), or a function of a standard-library module outside this specification. fsc provides
+it as `@firescript/std.process.exit`.
+
+#### Dynamic semantics
+
+r[lib.exit.2]
+A call to `exit` ends the program immediately and does not return to its caller, from any depth of
+calls and loops. As for a [[fatal error]] ([[err.fatal.1]]), nothing is unwound: no `finally` block
+runs, nothing is [[drop|dropped]] (the module-level variables included, unlike the end of `main`
+in [[decl.main.4]]), and the call cannot be caught.
+
+r[lib.exit.3]
+The program ends with `status` as its exit status; zero means success, as when `main` returns
+([[decl.main.4]]). The statuses a platform can represent, and how a `status` it cannot represent
+(a negative number, or one above its range) is reduced, are IMPL-DEFINED.
+
+```firescript valid
+fn findAnswer(values: int32[]) -> void {
+    for (v: int32 in values) {
+        if (v == 42) {
+            println("found");
+            exit(0);
+        }
+    }
+}
+```
+
+#### Notes
+
+Because `exit` returns `void`, the compiler does not know that the code after a call is unreachable.
+**TBD:** whether a call to `exit` ends control flow for the missing-return check
+([[decl.fn.3]]), which needs a type for a function that never returns.

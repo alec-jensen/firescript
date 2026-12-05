@@ -943,4 +943,4 @@ status zero.
 #### Notes
 
 The exact nonzero status is documented by the implementation. Exiting with a chosen status is a
-library function, not part of the language. Command-line arguments are a library concern.
+library function ([[lib.exit.1]]), not part of the language. Command-line arguments are a library concern.
