@@ -358,6 +358,13 @@ Plain `assert` also works. Covers:
   resolving guard, stdlib sibling-relative-import resolution, and
   `append_symbol_with_deps`/`append_export` dedup branches (asserting no
   spurious conflict is logged).
+- `tests/python/lsp/test_document_text.py` -- `lsp_utils.current_text`: the language server (incremental sync) gets the full workspace document, not the edited fragment, on every change (regression: diagnostics, hover and completion were computed from a single typed character), with the fallback for an untracked document.
+- `tests/python/lsp/test_member_completion.py` -- `firescript/lsp/lsp_members.py`, the language
+  server's member completion after `.`: receiver extraction (`member_context`), then the offered fields and
+  methods for a variable of an imported class, a class imported by symbol, method-call and field-access
+  chains, `this`, static vs instance members, enum variants, generic type-argument substitution
+  (`ArrayList<int32>.get`), and the `string`/array built-in methods; plus the empty-list and `None`
+  (not a member position) fallbacks.
 - `tests/python/semantic/test_semantic_analyzer_internals.py` -- direct unit
   tests for `firescript/semantic_analyzer.py`'s less-common branches:
   `report_error()`'s node-less, no-`source_code` and out-of-range fallbacks,

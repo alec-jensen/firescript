@@ -16,12 +16,28 @@ from firescript.lsp.lsp_utils import (
 )
 from parser import ASTNode
 
+# (name, kind, detail, parameter names): the names are set only for something
+# a call can follow (a function), so completion can insert `name(...)`.
+CompletionEntry = tuple[str, CompletionItemKind, str, Optional[list[str]]]
+
+
+def function_param_names(node: ASTNode) -> list[str]:
+    """Names of a function's declared parameters (a receiver is not one)."""
+    return [
+        c.name
+        for c in (node.children or [])
+        if c is not None
+        and c.node_type == NodeTypes.PARAMETER
+        and c.name != "this"
+        and not getattr(c, "is_receiver", False)
+    ]
+
 
 def walk_scope(
     node: ASTNode,
     source: str,
     cursor_offset_value: int,
-    out: list[tuple[str, CompletionItemKind, str]],
+    out: list[CompletionEntry],
     in_scope: bool,
 ) -> None:
     """Recursively collect symbols visible at cursor_offset_value."""
@@ -31,22 +47,22 @@ def walk_scope(
 
         if child.node_type == NodeTypes.VARIABLE_DECLARATION:
             if in_scope and child.name and child.index <= cursor_offset_value:
-                out.append((child.name, CompletionItemKind.Variable, child.var_type or ""))
+                out.append((child.name, CompletionItemKind.Variable, child.var_type or "", None))
 
         elif child.node_type == NodeTypes.FUNCTION_DEFINITION:
             if in_scope and child.name:
-                out.append((child.name, CompletionItemKind.Function, child.return_type or child.var_type or ""))
+                out.append((child.name, CompletionItemKind.Function, child.return_type or child.var_type or "", function_param_names(child)))
             fn_end = find_block_end(source, child.index)
             cursor_inside = child.index <= cursor_offset_value <= fn_end
             walk_scope(child, source, cursor_offset_value, out, in_scope=cursor_inside)
 
         elif child.node_type == NodeTypes.CLASS_DEFINITION:
             if in_scope and child.name:
-                out.append((child.name, CompletionItemKind.Class, ""))
+                out.append((child.name, CompletionItemKind.Class, "", None))
 
         elif child.node_type == NodeTypes.PARAMETER:
             if in_scope and child.name:
-                out.append((child.name, CompletionItemKind.Variable, child.var_type or ""))
+                out.append((child.name, CompletionItemKind.Variable, child.var_type or "", None))
 
         elif child.node_type == NodeTypes.SCOPE:
             scope_end = find_block_end(source, child.index)
@@ -60,7 +76,7 @@ def walk_scope(
 def collect_import_symbols(
     ast_root: ASTNode,
     file_path: str,
-    out: list[tuple[str, CompletionItemKind, str]],
+    out: list[CompletionEntry],
 ) -> None:
     """Collect completion items for names introduced by import statements."""
     import_root = os.path.dirname(os.path.abspath(file_path)) if file_path else None
@@ -84,7 +100,7 @@ def collect_import_symbols(
         try:
             if kind == "module":
                 name = alias or module_path.rsplit(".", 1)[-1]
-                out.append((name, CompletionItemKind.Module, module_path))
+                out.append((name, CompletionItemKind.Module, module_path, None))
                 continue
 
             mod_file = resolver.dotted_to_path(module_path)
@@ -96,29 +112,29 @@ def collect_import_symbols(
             if mod_ast is None:
                 continue
 
-            exports: dict[str, tuple[CompletionItemKind, str]] = {}
+            exports: dict[str, tuple[CompletionItemKind, str, Optional[list[str]]]] = {}
             for node in (mod_ast.children or []):
                 if node is None or not node.name:
                     continue
                 if node.node_type == NodeTypes.FUNCTION_DEFINITION:
-                    exports[node.name] = (CompletionItemKind.Function, node.return_type or node.var_type or "")
+                    exports[node.name] = (CompletionItemKind.Function, node.return_type or node.var_type or "", function_param_names(node))
                 elif node.node_type == NodeTypes.CLASS_DEFINITION:
-                    exports[node.name] = (CompletionItemKind.Class, "")
+                    exports[node.name] = (CompletionItemKind.Class, "", None)
                 elif node.node_type == NodeTypes.VARIABLE_DECLARATION:
-                    exports[node.name] = (CompletionItemKind.Variable, node.var_type or "")
+                    exports[node.name] = (CompletionItemKind.Variable, node.var_type or "", None)
 
             if kind == "wildcard":
-                for name, (item_kind, detail) in exports.items():
-                    out.append((name, item_kind, detail))
+                for name, (item_kind, detail, params) in exports.items():
+                    out.append((name, item_kind, detail, params))
             elif kind == "symbols":
                 for sym in symbols:
                     sym_name = sym.get("name", "")
                     sym_alias = sym.get("alias") or sym_name
                     if sym_name in exports:
-                        item_kind, detail = exports[sym_name]
-                        out.append((sym_alias, item_kind, detail))
+                        item_kind, detail, params = exports[sym_name]
+                        out.append((sym_alias, item_kind, detail, params))
                     elif sym_name:
-                        out.append((sym_alias, CompletionItemKind.Function, ""))
+                        out.append((sym_alias, CompletionItemKind.Function, "", None))
         except Exception:
             pass
 

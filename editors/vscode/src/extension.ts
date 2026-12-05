@@ -12,6 +12,20 @@ let client: LanguageClient | undefined;
 let outputChannel: vscode.OutputChannel;
 let extensionContext: vscode.ExtensionContext;
 
+function findProjectRoot(script: string): string | undefined {
+  let dir = path.dirname(script);
+  while (true) {
+    if (fs.existsSync(path.join(dir, "pyproject.toml"))) {
+      return dir;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      return undefined;
+    }
+    dir = parent;
+  }
+}
+
 function startClient(): void {
   const config = vscode.workspace.getConfiguration("firescript");
   const useUv: boolean = config.get("useUv", true);
@@ -31,6 +45,12 @@ function startClient(): void {
       path.join(extensionContext.extensionPath, "..", "..", "firescript", "lsp", "lsp_server.py"),
       path.join(extensionContext.extensionPath, "..", "..", "firescript", "lsp_server.py"),
     ];
+    // Lets a workspace outside the firescript checkout (e.g. a separate
+    // project folder) still find the server, without per-folder settings.
+    const home = process.env.FIRESCRIPT_HOME;
+    if (home) {
+      candidates.push(path.join(home, "firescript", "lsp", "lsp_server.py"));
+    }
     for (const candidate of candidates) {
       if (fs.existsSync(candidate)) {
         serverScript = candidate;
@@ -50,26 +70,31 @@ function startClient(): void {
   outputChannel.appendLine(`Server script: ${serverScript}`);
   outputChannel.appendLine(`Using uv: ${useUv}`);
 
+  // The server needs the firescript project's Python environment (pygls) no
+  // matter which folder is open, so run it from the checkout that holds the
+  // script rather than from the workspace.
+  const projectRoot = findProjectRoot(serverScript) ?? workspaceRoot;
+
   // Build the server launch command.
   const command = useUv ? "uv" : "python";
   const args = useUv
-    ? ["run", "python", serverScript, "--stdio"]
+    ? ["run", ...(projectRoot ? ["--project", projectRoot] : []), "python", serverScript, "--stdio"]
     : [serverScript, "--stdio"];
 
   outputChannel.appendLine(`Command: ${command} ${args.join(" ")}`);
-  outputChannel.appendLine(`CWD: ${workspaceRoot || "(none)"}`);
+  outputChannel.appendLine(`CWD: ${projectRoot || "(none)"}`);
 
   const serverOptions: ServerOptions = {
     run: {
       command,
       args,
-      options: { cwd: workspaceRoot || undefined },
+      options: { cwd: projectRoot || undefined },
       transport: TransportKind.stdio,
     },
     debug: {
       command,
       args,
-      options: { cwd: workspaceRoot || undefined },
+      options: { cwd: projectRoot || undefined },
       transport: TransportKind.stdio,
     },
   };

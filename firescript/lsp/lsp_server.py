@@ -6,6 +6,7 @@ Implements the Language Server Protocol using pygls.
 Provides:
     - Diagnostics (error squiggles) on open / change / save
     - Completion items for variables, functions, classes, keywords, and built-ins
+    - Member completion after `.` (fields and methods of the receiver's type)
     - Hover documentation for variables, functions, and classes
     - Go-to-definition (Ctrl+click) for local symbols and imported names
 
@@ -48,6 +49,7 @@ from lsprotocol.types import (
     CompletionItemKind,
     CompletionList,
     CompletionOptions,
+    InsertTextFormat,
     CompletionParams,
     DefinitionParams,
     Diagnostic,
@@ -65,6 +67,7 @@ from lsprotocol.types import (
     Range,
 )
 
+from firescript.lsp.lsp_members import member_completions as _member_completions
 from firescript.lsp.lsp_symbols import (
     build_symbol_map as _build_symbol_map,
     collect_import_symbols as _collect_import_symbols,
@@ -78,6 +81,7 @@ from firescript.lsp.lsp_symbols import (
     walk_scope as _walk_scope,
 )
 from firescript.lsp.lsp_utils import (
+    current_text as _current_text,
     cursor_offset as _cursor_offset,
     offset_to_position as _offset_to_position,
     try_parse as _try_parse,
@@ -197,8 +201,10 @@ def did_open(ls: LanguageServer, params: DidOpenTextDocumentParams) -> None:
 
 @server.feature(TEXT_DOCUMENT_DID_CHANGE)
 def did_change(ls: LanguageServer, params: DidChangeTextDocumentParams) -> None:
-    # Full-document sync: the last entry is the complete current text.
-    text = params.content_changes[-1].text
+    # The server advertises incremental sync, so a change entry is only the
+    # edited fragment; the complete text is the workspace document, which
+    # pygls has already updated by the time this handler runs.
+    text = _current_text(ls.workspace, params.text_document.uri, params.content_changes[-1].text)
     _publish_diagnostics(
         ls,
         params.text_document.uri,
@@ -337,7 +343,43 @@ def goto_definition(ls: LanguageServer, params: DefinitionParams) -> Optional[Lo
     return None
 
 
-@server.feature(TEXT_DOCUMENT_COMPLETION, CompletionOptions())
+def _call_follows(source: str, offset: int) -> bool:
+    """True when the word at the cursor is already followed by `(`, so a
+    completion must not add a second pair."""
+    i = min(offset, len(source))
+    while i < len(source) and (source[i].isalnum() or source[i] == "_"):
+        i += 1
+    return source[i : i + 1] == "("
+
+
+def _completion_item(
+    name: str,
+    kind: Optional[CompletionItemKind],
+    detail: str,
+    params: Optional[list[str]],
+    call_follows: bool,
+) -> CompletionItem:
+    """A completion item; a callable inserts `name(...)`, with the cursor
+    inside the parentheses (one tab stop per parameter) when it takes any."""
+    item = CompletionItem(label=name, kind=kind, detail=detail or None)
+    if params is not None and not call_follows:
+        item.insert_text_format = InsertTextFormat.Snippet
+        if params:
+            stops = ", ".join(f"${{{i}:{p}}}" for i, p in enumerate(params, start=1))
+            item.insert_text = f"{name}({stops})"
+        else:
+            item.insert_text = f"{name}()"
+    return item
+
+
+_MEMBER_KINDS = {
+    "Method": CompletionItemKind.Method,
+    "Field": CompletionItemKind.Field,
+    "EnumMember": CompletionItemKind.EnumMember,
+}
+
+
+@server.feature(TEXT_DOCUMENT_COMPLETION, CompletionOptions(trigger_characters=["."]))
 def completion(ls: LanguageServer, params: CompletionParams) -> CompletionList:
     """Return completion items for variables, functions, classes, imports, and keywords.
 
@@ -346,11 +388,17 @@ def completion(ls: LanguageServer, params: CompletionParams) -> CompletionList:
     """
     items: list[CompletionItem] = []
     seen: set[str] = set()
+    call_follows = False
 
-    def _add(name: str, kind: CompletionItemKind, detail: str = "") -> None:
+    def _add(
+        name: str,
+        kind: CompletionItemKind,
+        detail: str = "",
+        params: Optional[list[str]] = None,
+    ) -> None:
         if name and name not in seen:
             seen.add(name)
-            items.append(CompletionItem(label=name, kind=kind, detail=detail or None))
+            items.append(_completion_item(name, kind, detail, params, call_follows))
 
     uri = params.text_document.uri
 
@@ -373,16 +421,29 @@ def completion(ls: LanguageServer, params: CompletionParams) -> CompletionList:
     if ast is not None:
         pos = params.position
         cursor_off = _cursor_offset(current_text or "", pos.line, pos.character)
+        call_follows = _call_follows(current_text or "", cursor_off)
 
-        symbol_entries: list[tuple[str, CompletionItemKind, str]] = []
+        # After `expr.` offer only that expression's members, never the
+        # general scope/keyword list.
+        members = _member_completions(ast, current_text or "", cursor_off, file_path)
+        if members is not None:
+            return CompletionList(
+                is_incomplete=False,
+                items=[
+                    _completion_item(name, _MEMBER_KINDS.get(kind), detail, params, call_follows)
+                    for name, kind, detail, params in members
+                ],
+            )
+
+        symbol_entries: list = []
         _walk_scope(ast, current_text or "", cursor_off, symbol_entries, in_scope=True)
-        for name, kind, detail in symbol_entries:
-            _add(name, kind, detail)
+        for name, kind, detail, params in symbol_entries:
+            _add(name, kind, detail, params)
 
-        import_entries: list[tuple[str, CompletionItemKind, str]] = []
+        import_entries: list = []
         _collect_import_symbols(ast, file_path, import_entries)
-        for name, kind, detail in import_entries:
-            _add(name, kind, detail)
+        for name, kind, detail, params in import_entries:
+            _add(name, kind, detail, params)
 
     # Type keywords.
     for kw in _TYPE_KEYWORDS:

@@ -4,10 +4,11 @@ import logging
 import os
 import pathlib
 import urllib.request
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from urllib.parse import unquote, urlparse
 
-from lsprotocol.types import Position
+if TYPE_CHECKING:
+    from lsprotocol.types import Position
 
 from lexer import Lexer
 from parser import ASTNode, Parser
@@ -32,6 +33,16 @@ def try_parse(text: str, file_path: str) -> Optional[ASTNode]:
         return None
     finally:
         root_logger.setLevel(prev_level)
+
+
+def current_text(workspace, uri: str, fallback: str) -> str:
+    """The full current text of an open document: the workspace copy (kept up
+    to date by the client's incremental edits), or `fallback` when the
+    document is not tracked."""
+    try:
+        return workspace.get_text_document(uri).source
+    except Exception:
+        return fallback
 
 
 def find_block_end(source: str, from_pos: int) -> int:
@@ -81,8 +92,12 @@ def path_to_uri(path: str) -> str:
     return pathlib.Path(os.path.abspath(path)).as_uri()
 
 
-def offset_to_position(source: str, offset: int) -> Position:
+def offset_to_position(source: str, offset: int) -> "Position":
     """Convert a character offset to a 0-based LSP Position."""
+    # Imported here so the pure helpers above stay usable (and testable)
+    # without the LSP libraries installed.
+    from lsprotocol.types import Position
+
     text_before = source[:max(0, offset)]
     lines = text_before.split("\n")
     return Position(line=len(lines) - 1, character=len(lines[-1]))
