@@ -126,11 +126,41 @@ class HashMap<K, V> {
     fn has(&this, key: K) -> bool;
     fn get(&mut this, key: K) -> V;
     fn remove(&mut this, key: K) -> V;
+
+    fn keys(&this) -> ArrayList<K>;
+    fn values(&this) -> ArrayList<V>;
 }
 ```
 
 An open-addressing hash table with linear probing and tombstones, growing (capacity
 doubles, starting at 8) when the load factor crosses 70%.
+
+### Iterating: `keys()` and `values()`
+
+`keys()` returns a new `ArrayList<K>` with a copy of every key, and `values()` a new
+`ArrayList<V>` with every value. Both list entries in the table's internal slot order
+(not insertion order), and `values()[i]` belongs to `keys()[i]` as long as the map is not
+changed between the two calls. Loop over the result with an index loop or `enumerate`:
+
+```firescript
+import @firescript/std.collections.HashMap;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+counts: HashMap<string, int32> = HashMap<string, int32>();
+counts.set("apple", 3);
+counts.set("pear", 5);
+
+ks: ArrayList<string> = counts.keys();
+for (i: int32 = 0; i < ks.size(); i++) {
+    println(ks.get(i));
+}
+```
+
+- `keys()` duplicates each key (a fresh string for a `string` key), so the returned list and the
+  map each own their keys: it is safe for any `K`, and the list stays valid when the map changes.
+- `values()` reads each value out *without* removing it, so, like `get()`, it is only safe for
+  Copyable-ish `V` (numeric types, `bool`, `char`).
 
 **Example:**
 

@@ -2322,6 +2322,17 @@ class FIRToFLIRLowering:
             self.set_val(inst, self._lower_hash(concrete_k, args[0], ctx), ctx)
             return
 
+        if name == "fs_rt_dup":
+            type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
+            concrete = type_args[0] if type_args else "int32"
+            if concrete not in self._HASHABLE_TYPES:
+                raise LoweringError(f"fs_rt_dup<{concrete}>: only hashable types can be duplicated")
+            if concrete == "string":
+                self.set_val(inst, self.rt_call("fs_rt_str_dup", [args[0]], ptr_to("i8"), ctx), ctx)
+            else:
+                self.set_val(inst, args[0], ctx)
+            return
+
         # User function (possibly generic).
         type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
         lowered_name = self.request_function(name, type_args)

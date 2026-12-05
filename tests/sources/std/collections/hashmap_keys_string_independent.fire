@@ -1,0 +1,29 @@
+// keys() on a string-keyed HashMap returns independent copies of the key
+// strings: the list stays valid after the map changes or is dropped, and
+// dropping both at scope end frees each allocation exactly once.
+import @firescript/std.collections.HashMap;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+m: HashMap<string, int32> = HashMap<string, int32>();
+m.set("apple", 1);
+m.set("pear", 2);
+m.set("fig", 3);
+
+ks: ArrayList<string> = m.keys();
+m.remove("apple");
+m.set("banana", 4);
+println(m.size());
+println(ks.size());
+
+total_length: int32 = 0;
+for (i: int32 = 0; i < ks.size(); i++) {
+    total_length += ks.get(i).length();
+}
+println(total_length);
+
+/* EXPECT
+3
+3
+12
+*/

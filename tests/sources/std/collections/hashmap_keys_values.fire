@@ -1,0 +1,46 @@
+// HashMap<K,V>.keys() / .values(): copies of every live key and value in
+// matching slot order. 20 inserts force growth past the initial capacity of
+// 8, and two removals leave tombstones that must not appear in either list.
+import @firescript/std.collections.HashMap;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+m: HashMap<int32, int32> = HashMap<int32, int32>();
+for (i: int32 = 0; i < 20; i++) {
+    m.set(i, i * 10);
+}
+m.remove(3);
+m.remove(7);
+
+ks: ArrayList<int32> = m.keys();
+vs: ArrayList<int32> = m.values();
+println(ks.size());
+println(vs.size());
+
+key_sum: int32 = 0;
+value_sum: int32 = 0;
+aligned: int32 = 0;
+for (i: int32 = 0; i < ks.size(); i++) {
+    key_sum += ks.get(i);
+    value_sum += vs.get(i);
+    if (vs.get(i) == ks.get(i) * 10) {
+        aligned += 1;
+    }
+}
+println(key_sum);
+println(value_sum);
+println(aligned);
+
+empty: HashMap<int32, int32> = HashMap<int32, int32>();
+println(empty.keys().size());
+println(empty.values().size());
+
+/* EXPECT
+18
+18
+180
+1800
+18
+0
+0
+*/

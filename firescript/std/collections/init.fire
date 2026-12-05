@@ -140,11 +140,11 @@ export fn fs_rt_hash_string(&s: string) -> uint64 {
     return h;
 }
 
-export @owns_elements("keys", "_cap", "states")
-@owns_elements("values", "_cap", "states")
+export @owns_elements("_keys", "_cap", "states")
+@owns_elements("_values", "_cap", "states")
 class HashMap<K, V> {
-    keys: K[];
-    values: V[];
+    _keys: K[];
+    _values: V[];
     states: uint8[];
     _cap: int32;
     _count: int32;
@@ -152,13 +152,44 @@ class HashMap<K, V> {
     fn HashMap(&mut this) {
         this._cap = 8;
         this._count = 0;
-        this.keys = fs_rt_array_new<K>(8);
-        this.values = fs_rt_array_new<V>(8);
+        this._keys = fs_rt_array_new<K>(8);
+        this._values = fs_rt_array_new<V>(8);
         this.states = fs_rt_array_new<uint8>(8);
     }
 
     fn size(&this) -> int32 {
         return this._count;
+    }
+
+    // A new ArrayList holding a copy of every key, in internal slot order
+    // (not insertion order). Each key is duplicated (a fresh string for a
+    // string key), so the list and the map each own theirs -- safe for any K.
+    fn keys(&this) -> ArrayList<K> {
+        result: ArrayList<K> = ArrayList<K>();
+        i: int32 = 0;
+        while (i < this._cap) {
+            if (this.states[i] == 1u8) {
+                result.add(fs_rt_dup<K>(this._keys[i]));
+            }
+            i = i + 1;
+        }
+        return result;
+    }
+
+    // A new ArrayList holding every value, in the same order as keys().
+    // Like get(), this reads each value out *without* removing it, so it is
+    // only safe for Copyable-ish V (numeric types, bool, char): for an Owned V
+    // the list and the map would both free the same allocation.
+    fn values(&this) -> ArrayList<V> {
+        result: ArrayList<V> = ArrayList<V>();
+        i: int32 = 0;
+        while (i < this._cap) {
+            if (this.states[i] == 1u8) {
+                result.add(this._values[i]);
+            }
+            i = i + 1;
+        }
+        return result;
     }
 
     // Probes for `key`, returning (slot index, found). When not found, the
@@ -178,7 +209,7 @@ class HashMap<K, V> {
                 }
                 return CopyablePair<int32, bool>(idx, false);
             }
-            if (st == 1u8 && this.keys[idx] == key) {
+            if (st == 1u8 && this._keys[idx] == key) {
                 return CopyablePair<int32, bool>(idx, true);
             }
             if (st == 2u8 && first_tombstone == -1) {
@@ -200,8 +231,8 @@ class HashMap<K, V> {
         i: int32 = 0;
         while (i < old_cap) {
             if (this.states[i] == 1u8) {
-                k: K = this.keys[i];
-                v: V = this.values[i];
+                k: K = this._keys[i];
+                v: V = this._values[i];
                 h: uint64 = fs_rt_hash<K>(k);
                 idx: int32 = (h % (new_cap as uint64)) as int32;
                 while (new_states[idx] == 1u8) {
@@ -214,11 +245,11 @@ class HashMap<K, V> {
             i = i + 1;
         }
 
-        drop(this.keys);
-        drop(this.values);
+        drop(this._keys);
+        drop(this._values);
         drop(this.states);
-        this.keys = new_keys;
-        this.values = new_values;
+        this._keys = new_keys;
+        this._values = new_values;
         this.states = new_states;
         this._cap = new_cap;
     }
@@ -230,13 +261,13 @@ class HashMap<K, V> {
         found: CopyablePair<int32, bool> = this._probe(key);
         idx: int32 = found.first;
         if (found.second) {
-            drop(this.values[idx]);
-            this.values[idx] = value;
+            drop(this._values[idx]);
+            this._values[idx] = value;
             drop(key);
             return;
         }
-        this.keys[idx] = key;
-        this.values[idx] = value;
+        this._keys[idx] = key;
+        this._values[idx] = value;
         this.states[idx] = 1u8;
         this._count = this._count + 1;
     }
@@ -256,18 +287,18 @@ class HashMap<K, V> {
         found: CopyablePair<int32, bool> = this._probe(key);
         drop(key);
         idx: int32 = found.first;
-        return this.values[idx];
+        return this._values[idx];
     }
 
     fn remove(&mut this, key: K) -> V {
         found: CopyablePair<int32, bool> = this._probe(key);
         idx: int32 = found.first;
         if (found.second) {
-            drop(this.keys[idx]);
+            drop(this._keys[idx]);
             this.states[idx] = 2u8;
             this._count = this._count - 1;
         }
         drop(key);
-        return this.values[idx];
+        return this._values[idx];
     }
 }

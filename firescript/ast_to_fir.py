@@ -162,7 +162,7 @@ _LOWLEVEL_RUNTIME_INTRINSICS = frozenset(
         "win_write_file", "win_read_file", "win_create_file_a", "win_close_handle",
         "win_delete_file_a", "win_move_file_ex_a", "win_copy_file_a", "win_get_last_error",
         "win_get_command_line_a", "win_get_file_size", "win_set_file_pointer", "win_exit_process",
-        "fs_rt_array_new", "fs_rt_array_copy", "fs_rt_hash",
+        "fs_rt_array_new", "fs_rt_array_copy", "fs_rt_hash", "fs_rt_dup",
     }
 )
 
@@ -3080,6 +3080,18 @@ class ASTToFIRConverter:
                 )
             key = self._require_value(node.children[0])
             call = self.builder.call(name, [key], ["borrow"], make_simple("uint64"))
+            if call is not None:
+                call.instruction.metadata["type_args"] = type_args
+            return call
+
+        if name == "fs_rt_dup":
+            type_args = list(getattr(node, "type_args", []) or [])
+            if len(type_args) != 1:
+                raise FIRConversionError(
+                    "fs_rt_dup<T>() requires exactly one type argument", node
+                )
+            value = self._require_value(node.children[0])
+            call = self.builder.call(name, [value], ["borrow"], self._fir_type(type_args[0]))
             if call is not None:
                 call.instruction.metadata["type_args"] = type_args
             return call
