@@ -1416,6 +1416,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#25-transparency-globals-and-iteration-decided-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 Transparency, globals, and iteration (decided 2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1482,6 +1493,61 @@
     <span class="md-ellipsis">
       
         5.3 Primitives and Object
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-constructors-and-members-decided-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.4 Constructors and members (decided 2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#55-inheritance-abstract-classes-interfaces-decided-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.5 Inheritance, abstract classes, interfaces (decided 2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#56-enums-decided-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.6 Enums (decided 2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#57-functions-decided-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.7 Functions (decided 2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#58-module-level-variables-and-the-program-entry-point-decided-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.8 Module-level variables and the program entry point (decided 2026-11-20)
       
     </span>
   </a>
@@ -1659,6 +1725,94 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#13-numeric-literals-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. Numeric literals [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14-numeric-types-and-conversions-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. Numeric types and conversions [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#15-bool-char-string-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        15. bool, char, string [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#16-arrays-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16. Arrays [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#17-generics-absence-and-implicit-conversions-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        17. Generics, absence, and implicit conversions [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#18-expressions-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        18. Expressions [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#19-statements-and-control-flow-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19. Statements and control flow [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#20-the-core-library-contract-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        20. The core library contract [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1711,15 +1865,26 @@ model that reads like Java but compiles to flat, statically dispatched code.</p>
 <p>There is no Owned/Copyable split visible to users. Every type is a value; classes are stored
 inline (like C++ objects), not behind an implicit heap pointer.</p>
 <ul>
-<li><code>a = b</code> and passing an argument by value <strong>copy</strong> the value, memberwise.</li>
+<li><code>a = b</code> and passing an argument by value <strong>copy</strong> the value. A copy is always a <strong>deep copy</strong>:
+  the copy and the original share no storage, so a change to one is never visible through the other.
+  (Decided 2026-11-19: copying is implicit; an explicit <code>copy</code> keyword was considered and rejected
+  as too explicit. Cost is controlled by taking <code>&amp;T</code> for reads and <code>move</code> to transfer.)</li>
 <li>A copy of a trivially copyable type (primitives, classes whose fields are all trivially
   copyable) is a bitwise copy and has no cleanup.</li>
 <li>A class's copy copies each field using that field's own copy. Types that manage a buffer
   (<code>string</code>, <code>Vec&lt;T&gt;</code>, fixed arrays of such) define their copy as a deep copy.</li>
-<li>A class may define its own deep-copy hook (first-party, like a C++ copy constructor). Name and
-  syntax are open (<code>copy(&amp;this) -&gt; T</code> is the working assumption).</li>
-<li>A class with a field that cannot be copied is <strong>move-only</strong> unless it defines a copy. Example:
-  a <code>File</code> handle. This is derived by the compiler; users never write a category.</li>
+<li>A class may define its own deep-copy hook (first-party, like a C++ copy constructor). The hook is a method
+  <code>copy(&amp;this) -&gt; T</code> (T is the class); it may also be called explicitly. A method named <code>copy</code> with
+  any other signature is an error. The drop hook is <code>drop(&amp;mut this)</code>, called only by the language.
+  (Decided 2026-11-19.)</li>
+<li>A class with a move-only field or base class is <strong>move-only</strong> unless it defines a copy hook.
+  Example: a class holding a <code>File</code>.</li>
+<li>What makes a leaf type (such as <code>File</code>) move-only: a class that defines a drop hook MUST either be
+  declared <code>unique</code> or define a copy hook (otherwise a deep copy of, say, an integer handle would
+  release the resource twice). <code>unique class X { ... }</code> declares a class move-only explicitly; it is
+  inherited by subclasses, cannot be combined with a copy hook, and is not allowed on interfaces
+  or enums. An enum is move-only if any variant payload is; an array is move-only if its element
+  type is; <code>generator&lt;T&gt;</code> is move-only (its type does not name its state). Decided 2026-11-19.</li>
 </ul>
 <pre><code class="language-firescript">class Point { x: int32; y: int32; }          // trivially copyable (derived)
 class Doc    { title: string; tags: Vec&lt;string&gt;; } // copyable, copy is deep (derived from fields)
@@ -1735,12 +1900,24 @@ k: Handle = move h;      // ok
 </code></pre>
 <h3 id="12-move-is-explicit">1.2 Move is explicit<a class="headerlink" href="#12-move-is-explicit" title="Permanent link">&para;</a></h3>
 <p><code>move x</code> transfers the value out of <code>x</code>; <code>x</code> is unusable afterward (use-after-move is still a
-compile error, via the existing move-state analysis). The exact spelling (<code>move x</code> vs <code>move(x)</code>)
-is open. Returning a local by value is an implicit move.</p>
+compile error, via the existing move-state analysis). The spelling is the prefix keyword <code>move x</code>
+(no parentheses). The operand must be a whole local binding or by-value parameter (not a global,
+field, array element, or anything reached through a reference), so there are no partial moves in
+1.0. A <code>const</code> binding may be moved from. The only implicit move is <code>return x;</code> where <code>x</code> is
+exactly a local or by-value parameter; <code>yield x</code>, ternaries, and other expressions copy unless
+written with <code>move</code>. Decided 2026-11-19. Parameters are by value, by <code>&amp;T</code>, or by <code>&amp;mut T</code>; there is no
+sink (<code>move T</code>) parameter mode in 1.0, so callers always choose copy or <code>move</code> (candidate for later,
+non-breaking).</p>
 <h3 id="13-drops">1.3 Drops<a class="headerlink" href="#13-drops" title="Permanent link">&para;</a></h3>
 <p>Deterministic, compiler-inserted destruction is unchanged in spirit. A type needs a destructor
 if it, or any field, manages a resource; the compiler derives this. The <code>@owns_elements</code> class
 decorator used by <code>Vec</code> today becomes derivable from field types.</p>
+<p>Decided 2026-11-19: a value is dropped at the <strong>end of its scope</strong> (reverse declaration order, on
+every early exit), not after its last use, so guard-style types (lock guards, timers) work. The
+compiler may still release the memory of hook-less values earlier as an unobservable optimization.
+Temporaries drop at the end of the full statement; module-level variables at normal program end in
+reverse declaration order; a trap terminates without running drops until exceptions exist (with
+exceptions, unwinding runs them).</p>
 <h3 id="14-internal-predicates">1.4 Internal predicates<a class="headerlink" href="#14-internal-predicates" title="Permanent link">&para;</a></h3>
 <p>The compiler keeps three internal predicates (never user keywords): <em>trivially copyable</em>, <em>needs
 destructor</em>, <em>copyable</em>. Diagnostics speak in terms of "cannot be copied; use move".</p>
@@ -1774,15 +1951,49 @@ exclusivity check at all.</p>
 <li>A reference may be <strong>returned</strong> only if it is derived from a reference parameter or <code>this</code>
   (elision: with one reference input the output borrows from it; <code>&amp;this</code> methods may return
   borrows of their fields). No lifetime annotations.</li>
-<li>References <strong>cannot be stored in fields</strong> for now. Never returning or storing a reference to a
+<li>A type that contains a reference (a field or variant payload, directly or through type
+  arguments, e.g. <code>Option&lt;&amp;T&gt;</code>, a generator over <code>&amp;T</code>, an iterator holding <code>&amp;List&lt;T&gt;</code>) is
+  <strong>reference-carrying</strong> and is second-class: it follows the same escape rules as a plain reference
+  (parameter or local; returnable only when derived from reference parameters; never a module-level
+  variable; never outliving what it refers to; a held <code>&amp;mut</code> is exclusive while the value is live).
+  Decided 2026-11-19; replaces the earlier blanket "no reference fields". Copying a <code>&amp;T</code> copies the
+  reference, and <code>&amp;mut T</code> cannot be copied. Never returning or storing a reference to a
   local is what makes dangling references impossible.</li>
 </ul>
 <p>Returning a value by value is always fine and is a move: the caller receives ownership.</p>
 <h3 id="24-deferred-pointer-like-types">2.4 Deferred pointer-like types<a class="headerlink" href="#24-deferred-pointer-like-types" title="Permanent link">&para;</a></h3>
 <p><code>Box&lt;T&gt;</code> (unique heap ownership, needed for recursive types and owned polymorphism) and
-<code>Shared&lt;T&gt;</code> (reference counted, the explicit opt-in to dynamic lifetime) are planned stdlib
-types but are <strong>not part of the first cut</strong>. There are no raw pointers. Until <code>Box</code> exists,
+<code>Shared&lt;T&gt;</code> (reference counted, the explicit opt-in to dynamic lifetime) are
+stdlib types. <code>Box&lt;T&gt;</code> is in the 1.0 draft and the core library contract (exceptions, recursive types,
+owned polymorphism and escaping closures need it); <code>Shared&lt;T&gt;</code> is out of the draft. <code>Box&lt;T&gt;</code> is
+always move-only: a pointer-like unique owner that is moved or borrowed, never implicitly copied (any
+number of references may point at it; a class that contains one is move-only unless it defines a
+copy hook that builds new boxes). Decided 2026-11-20; supersedes "move-only when <code>T</code> is
+polymorphic". There are no raw pointers. Until <code>Box</code> exists,
 recursive types (lists, trees) and owned polymorphic values are not expressible.</p>
+<h3 id="25-transparency-globals-and-iteration-decided-2026-11-20">2.5 Transparency, globals, and iteration (decided 2026-11-20)<a class="headerlink" href="#25-transparency-globals-and-iteration-decided-2026-11-20" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>References are transparent</strong> (as in C++): there is no dereference operator; a reference used
+  where a value is expected designates the referent, and assigning through a <code>&amp;mut</code> assigns the
+  referent.</li>
+<li><strong>References into module-level variables.</strong> A function may return a reference derived from a
+  constant module-level variable. Mutable module-level variables are a hole in function-local
+  exclusivity checking (another function can change the global while a reference into it is live),
+  so: while a reference into a non-constant module-level variable is live (a reference passed to a
+  call, including a receiver, is live during the call), the program may not call a function that
+  may access that variable (it names it, or may call something that does; an interface or base
+  class call may reach any implementation). fsc is whole-program, so it can check this.</li>
+<li><strong><code>&amp;x</code></strong> creates a shared reference explicitly; it is optional where a shared borrow is implicit
+  and required to make an inferred generic type argument a reference (<code>g(&amp;d)</code>). <code>&amp;mut x</code> remains
+  required for mutable borrows.</li>
+<li><strong><code>for-in</code> and <code>match</code> follow one rule</strong> (chapter 5): a plain place gives a shared reference to
+  each element or payload, <code>&amp;mut place</code> gives a mutable reference, and <code>move place</code> consumes.</li>
+<li>Copy hooks belong to their class: not inherited, not overriding, not virtual. Dropping a
+  <code>Box&lt;T&gt;</code> that holds a subclass instance drops that instance (virtual drop, like a C++ virtual
+  destructor).</li>
+<li>Modifiers (<code>unique</code>, <code>final</code>, <code>abstract</code>, visibility) may appear in any order, no repeats;
+  contradictory combinations are defined in the declarations chapter.</li>
+</ul>
 <h2 id="3-const-planned">3. Const [PLANNED]<a class="headerlink" href="#3-const-planned" title="Permanent link">&para;</a></h2>
 <p>Today <code>const</code> on a local or class field is parsed but <strong>not enforced</strong>, and <code>const</code> class fields
 do not parse. (Top-level literal constants work.) The redesign:</p>
@@ -1798,17 +2009,51 @@ do not parse. (Top-level literal constants work.) The redesign:</p>
 <li>A <code>mutable</code> field escape hatch (C++ style, for caches) is out of scope for now.</li>
 </ul>
 <p>Const and exclusivity are one mechanism (shared vs mutable access) and are implemented together.</p>
+<p>Decided 2026-11-20 (supersedes the "Binding const" bullet above): two binding modifiers. <code>final</code> means
+no reassignment (Java's meaning; on a class it means no subclassing, later on a method no override).
+<code>const</code> implies <code>final</code> and makes the value deeply immutable: no field assignment, no <code>&amp;mut</code> borrow,
+no <code>&amp;mut this</code> call. Both may be moved from. A <code>final</code> field is assigned only in the constructor; a
+<code>const</code> field is the same plus immutable. A <code>const</code> binding of reference type does not make the
+referent const (that is <code>&amp;</code> vs <code>&amp;mut</code>). A call site writes <code>&amp;mut x</code> for a <code>&amp;mut</code> parameter
+(explicit, to be revisited); shared borrows are implicit. A parameter is <code>name: &amp;T</code>. A returned
+reference borrows from <code>this</code> in a method (the body must derive it from <code>this</code>) and from all
+reference parameters in a free function. A reference is live from creation to its last use in its
+block (the whole loop if used inside one); a reference-carrying value whose type has a drop hook is
+live until dropped.</p>
 <h2 id="4-visibility-planned">4. Visibility [PLANNED]<a class="headerlink" href="#4-visibility-planned" title="Permanent link">&para;</a></h2>
-<p>Class members get <code>private</code>, <code>protected</code>, and <code>public</code>, modeled on C++ (default and exact
-semantics to be decided; module-level <code>export</code> is unchanged). Today there is no member
-visibility. This is a semantic-analyzer check with no backend impact.</p>
+<p>Class members get <code>private</code>, <code>protected</code>, and <code>public</code>, modeled on C++. Module-level <code>export</code> is
+unchanged. Today there is no member visibility; this is a semantic-analyzer check with no backend
+impact. Decided 2026-11-20:</p>
+<ul>
+<li><strong>Syntax and default.</strong> A per-member modifier (Rust/Java style); every member (fields, methods,
+  constructors, static members) is <strong>private by default</strong>. No C++-style <code>public:</code> sections.</li>
+<li><strong>No implicit all-fields constructor</strong> (supersedes today's one); the only implicit constructor is a
+  parameterless one (§5.4). Migration: many std and test classes rely on the old behavior.</li>
+<li><strong><code>private</code></strong>: the methods of that class, on any instance of it; not subclasses, not other classes
+  in the same file or module. <strong><code>protected</code></strong>: also the methods of derived classes, but only through
+  an expression of the derived type (or a subclass of it), never through a base-typed reference.
+  <strong><code>public</code></strong>: wherever the class is visible.</li>
+<li><strong>Inheritance is public only</strong> (<code>from</code>): it never changes a member's visibility (private stays
+  private and is inaccessible in the derived class, protected stays protected, public stays public).</li>
+<li><strong>Hooks (<code>copy</code>, <code>drop</code>) take no visibility specifier</strong>; writing one is an error. The language
+  invokes them regardless of visibility; <code>drop</code> cannot be called by user code, and <code>copy</code> may be
+  called explicitly as an implicitly public method.</li>
+<li><strong>No <code>friend</code>.</strong> Tight coupling (a collection and its iterator) is handled by a <strong>fourth,
+  module-level visibility</strong> (<code>internal</code>): accessible from code in the same module, and
+  independent of inheritance (no combined <code>protected internal</code>). Name and scope confirmed 2026-11-20.</li>
+<li><strong>An override must have exactly the same visibility</strong> as what it overrides (never wider, never
+  narrower). A private method is never overridden; a same-named method in a subclass is unrelated.</li>
+</ul>
 <h2 id="5-classes-abstract-classes-interfaces-object-planned">5. Classes, abstract classes, interfaces, Object [PLANNED]<a class="headerlink" href="#5-classes-abstract-classes-interfaces-object-planned" title="Permanent link">&para;</a></h2>
 <p>Java-style, not C++-style.</p>
 <ul>
-<li><strong>class</strong> — concrete; single inheritance.</li>
+<li><strong>class</strong> — concrete; single inheritance. Classes are <strong>open by default</strong> (they may be
+  subclassed); a <code>final</code> modifier closes one (decided 2026-11-20).</li>
 <li><strong>abstract class</strong> — may have fields, concrete methods, and abstract methods; not
   instantiable.</li>
-<li><strong>interface</strong> — methods only (abstract, plus defaults), no fields; a class implements many.</li>
+<li><strong>interface</strong> — method prototypes only: no bodies (no default methods; shared behavior goes in an
+  abstract class), no fields, no static members; a class implements many and an interface may
+  extend several (decided 2026-11-20).</li>
 <li><strong><code>Object</code></strong> — every class derives from <code>Object</code>; it supplies the common methods (working set:
   <code>toString</code>, <code>equals</code>, <code>hashCode</code>).</li>
 </ul>
@@ -1822,8 +2067,14 @@ visibility. This is a semantic-analyzer check with no backend impact.</p>
   mostly a type-system relationship, not a per-object tax.</li>
 <li>Interfaces default to <strong>static dispatch</strong>: <code>fn f&lt;T: Comparable&gt;(x: T)</code> is monomorphized.
   Dynamic dispatch goes through <code>&amp;Interface</code> (a fat reference: data pointer plus vtable pointer).</li>
-<li>Polymorphism is through references (and later <code>Box</code>), never by value, so there is no slicing.
-  Consequence: a bare <code>Shape s = Circle(...)</code> for an abstract <code>Shape</code> is an error; use <code>&amp;Shape</code>.</li>
+<li>Polymorphism is through references (and later <code>Box</code>), never by value, so a variable never holds a subclass instance. Slicing exists only on copy or
+  assignment through a reference to an open class: it copies (or overwrites) exactly the static
+  type's part, which is well-defined and safe because anything that owns a resource must be
+  <code>unique</code> or have a copy hook. fsc may warn when the class has subclasses (decided 2026-11-20).
+  Consequence: a bare <code>Shape s = Circle(...)</code> for an abstract <code>Shape</code> is an error; use <code>&amp;Shape</code>. The spec says nothing about how values are laid out in memory:
+  inline storage is an implementation choice, and the only language-level fact is that a variable
+  of a class type holds exactly that class (owned polymorphism is <code>Box&lt;T&gt;</code>). Allowing implicit
+  indirection later would be a backward-compatible addition (decided 2026-11-19).</li>
 <li>Single inheritance with the base laid out as a prefix.</li>
 </ul>
 <h3 id="52-today">5.2 Today<a class="headerlink" href="#52-today" title="Permanent link">&para;</a></h3>
@@ -1835,6 +2086,107 @@ documents overriding as working; without dispatch it works only statically.</p>
 <p>A bare <code>int32</code> has no header, so it cannot be viewed as <code>&amp;Object</code> without boxing (as in Java).
 Until <code>Box</code> exists, primitives get <code>Object</code>'s methods <strong>statically</strong> through bindings (§6) but
 are not dynamically <code>Object</code>s.</p>
+<h3 id="54-constructors-and-members-decided-2026-11-20">5.4 Constructors and members (decided 2026-11-20)<a class="headerlink" href="#54-constructors-and-members-decided-2026-11-20" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Everything overloads the same way</strong>: constructors, methods, and functions may share a name when
+  their parameter lists differ. A call resolves to the unique candidate that accepts its arguments
+  (an unsuffixed literal accepts any type it fits; <code>&amp;mut x</code> only matches a <code>&amp;mut</code> parameter). If
+  several candidates accept, the call is an ambiguity error that tells the user to suffix the
+  literal (for example <code>fun(1i8)</code> or <code>fun(1i64)</code>) or use a typed variable; there is no "prefer the
+  default type" tie-breaker. Overload sets and <code>override</code> apply per signature.</li>
+<li><strong><code>new</code> is removed</strong>: construction is always <code>Person(...)</code> (classes are inline values; <code>new</code>
+  suggested a heap allocation).</li>
+<li><strong>Definite assignment.</strong> Every field is assigned on every path before a constructor finishes;
+  reading an unassigned field is an error; <code>this</code> cannot be used as a whole (method call, passed,
+  moved, copied) until every field is assigned. A derived constructor starts with <code>this.super(...)</code>,
+  unless the base class has a parameterless constructor, in which case the call may be omitted.</li>
+<li><strong>Field initializers</strong> (<code>name: string = "x";</code>) are allowed: evaluated in declaration order after
+  the base is built and before the constructor body, without using <code>this</code>.</li>
+<li><strong>Implicit empty constructor.</strong> A class that declares no constructor gets an implicit public
+  parameterless one, but only if every field has an initializer (or there are no fields) and the base
+  class has an accessible parameterless constructor; otherwise the class has no constructor and
+  cannot be instantiated (it can still be a base class of constructors that call <code>this.super</code>).</li>
+<li><strong>Partial construction.</strong> If a constructor exits abnormally, the fields assigned so far are dropped
+  in reverse order and the class's own drop hook does not run.</li>
+<li><strong>Static methods and static fields</strong> are both supported (<code>static fn</code>, <code>static</code> fields), with the
+  usual visibility modifiers and <code>const</code>/<code>final</code>. Static fields are variables with class scope: they
+  follow the same initialization, drop, and "may access" rules as module-level variables. A static
+  field exists once for the whole class, shared by every instantiation of a generic class, so static
+  members cannot use the class's type parameters.</li>
+</ul>
+<h3 id="55-inheritance-abstract-classes-interfaces-decided-2026-11-20">5.5 Inheritance, abstract classes, interfaces (decided 2026-11-20)<a class="headerlink" href="#55-inheritance-abstract-classes-interfaces-decided-2026-11-20" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Syntax: <code>class D from B implements I, J</code>, <code>interface A from B, C</code>, <code>abstract class</code>, <code>abstract fn</code>.</li>
+<li><strong><code>override</code> is required</strong> on a method that overrides, and is an error if nothing is overridden.
+  An override matches parameter types, return type, receiver mode, and visibility exactly (no
+  covariant returns). Static methods are never overridden.</li>
+<li>Methods are <strong>overridable by default</strong> (classes are open by default), unless <code>final fn</code>. A call
+  through a base reference dispatches on the object's actual class.</li>
+<li><strong><code>this.super.method(...)</code></strong> calls the base implementation (a direct call). <code>this.super(...)</code>
+  remains the base constructor call.</li>
+<li><strong>Abstract classes</strong> cannot be instantiated; they may have fields, constructors (called via
+  <code>super</code>), concrete methods, and <code>abstract fn</code> prototypes. A concrete subclass must implement every
+  abstract method. <code>abstract</code> with <code>final</code> is an error; an abstract method cannot be <code>private</code> or
+  <code>static</code>. Interface methods are public, and an implementing method must be written <code>public</code>.</li>
+<li><strong>No by-value abstract or interface types</strong>: a binding, field, element, or by-value parameter
+  cannot have an abstract class or interface type; only references (or <code>Box</code>) can.</li>
+<li><strong>During a constructor or drop hook</strong>, calls on <code>this</code> resolve as if the object were of the class
+  whose constructor or hook is running (so a base constructor never runs a subclass override on
+  uninitialized fields; drop order is derived part first, then base).</li>
+<li><strong><code>Self</code></strong> is the type of the implementing class (in a class body, simply that class: a fixed name,
+  not a dynamic type). An interface that mentions <code>Self</code> in a parameter or return type can be used
+  only as a generic bound (<code>T: Number</code>), never as a reference type (<code>&amp;Number</code>). Interface methods
+  like <code>fn compare(&amp;this, other: &amp;Self) -&gt; int32</code> are then checked at compile time, and the
+  primitive-binding interfaces (<code>Number</code>, <code>Integer</code>) rely on it.</li>
+<li>Every class implicitly derives from <code>Object</code>; its contents are specified with the core library
+  contract (chapter 11).</li>
+</ul>
+<h3 id="56-enums-decided-2026-11-20">5.6 Enums (decided 2026-11-20)<a class="headerlink" href="#56-enums-decided-2026-11-20" title="Permanent link">&para;</a></h3>
+<p>An enum is a sum type: a value is exactly one of a fixed set of variants, each with its own named
+payload fields. It differs from a class in the shape of its data (a class holds all its fields at
+once), not in what it can do.</p>
+<ul>
+<li>Enums have <strong>methods</strong>: variants first, then <code>;</code>, then members (methods, static methods and
+  fields). No custom constructors: the variants are the constructors.</li>
+<li><strong>Generic enums</strong> (<code>enum Option&lt;T&gt;</code>) are in the 1.0 draft (needed for <code>Option</code> and <code>Result</code>).</li>
+<li>Enums may <code>implements</code> interfaces, cannot be subclassed (implicitly final), and cannot be
+  <code>unique</code>. They are move-only if any payload is (§1).</li>
+<li>Variants and payload fields are public; the only way to read a payload is <code>match</code>.</li>
+<li>Out of the draft: an ordinal or <code>values()</code> list for tag-only variants, and enum-to-integer
+  conversion.</li>
+</ul>
+<h3 id="57-functions-decided-2026-11-20">5.7 Functions (decided 2026-11-20)<a class="headerlink" href="#57-functions-decided-2026-11-20" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>No default parameter values</strong> in 1.0 (overloading covers the need and defaults would interact
+  with the overload ambiguity rule).</li>
+<li><strong>Declaration order does not matter</strong> for module-level functions, classes, and enums: all are
+  visible throughout their module. Only variable initializers are order-sensitive.</li>
+<li><strong><code>-&gt; void</code> stays required</strong> on a function that returns nothing.</li>
+<li><strong>Generator functions</strong> (<code>generator&lt;T&gt;</code>, <code>yield</code>) are in the draft; <code>generator&lt;T&gt;</code> is move-only.</li>
+<li><strong>Function interfaces and lambdas (§7) are in the 1.0 draft</strong>, starting with non-capturing
+  lambdas and non-escaping closures; escaping closures need <code>Box</code>.</li>
+</ul>
+<h3 id="58-module-level-variables-and-the-program-entry-point-decided-2026-11-20">5.8 Module-level variables and the program entry point (decided 2026-11-20)<a class="headerlink" href="#58-module-level-variables-and-the-program-entry-point-decided-2026-11-20" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A module-level variable is <code>name: T = init;</code> with a required initializer; mutable by default, or
+  <code>final</code> / <code>const</code>; private to its module unless exported. A <code>const</code> initializer may be any
+  expression (fixed-array sizes need a compile-time constant, defined with the types chapter).</li>
+<li><strong>Initialization order</strong>: the depth-first postorder of the import graph from the entry module
+  (<strong>import cycles are allowed</strong>: an edge back to a module already in progress is skipped), source
+  order within a module, all before <code>main</code>.
+  An initializer must not read a variable initialized later, directly or through a call that may
+  access it (the "may access" rule of §2.5), so a cycle can never produce an uninitialized read.
+  Module-level variables are dropped at program end in the reverse of initialization order. Cyclic
+  package dependencies (kiln) are a separate matter, expected to be forbidden.</li>
+<li><strong>There is no script mode.</strong> The entry point is always <code>fn main() -&gt; void</code> in the entry module, with
+  no arguments (command-line arguments are a library concern, <code>std.cli.args</code>). Top-level statements
+  are never allowed in any module: only declarations and variable initializers. Supersedes today's
+  behavior (top-level statements run when there is no <code>main</code>; ignored with a warning when there is).
+  Migration: 591 of 617 test and example programs are script-style, and the README and getting-started
+  examples too.</li>
+<li>A normal return from <code>main</code> exits with status 0; an uncaught exception exits with a nonzero status
+  (fsc documents the number, 101 today). Exiting with a chosen code is a library function.</li>
+</ul>
 <h2 id="6-primitive-bindings-planned">6. Primitive bindings [PLANNED]<a class="headerlink" href="#6-primitive-bindings-planned" title="Permanent link">&para;</a></h2>
 <p>Binding a library class to a primitive type lets <code>a.abs()</code> work on an <code>int32</code>.</p>
 <pre><code class="language-firescript">@bind(int32)
@@ -1908,8 +2260,7 @@ grammar ambiguity with <code>for-in</code>.</p>
 <li><code>x.isExactly&lt;T&gt;()</code> — true only if the concrete type is exactly <code>T</code>; rejected at compile time
   for an interface or abstract class <code>T</code>. Needed for symmetric <code>equals()</code> implementations.</li>
 <li><code>x.downcast&lt;T&gt;()</code> — returns <code>Option&lt;&amp;T&gt;</code> using the <code>isInstance</code> rule (there is no nullable
-  reference; see §12). This requires an <code>Option</code> that can hold a reference; whether it can is an
-  open question for the <code>&amp;T</code> work.</li>
+  reference; see §12). <code>Option&lt;&amp;T&gt;</code> is legal because of reference-carrying types (§2.3).</li>
 </ul>
 <p>Cost: exact check compares a type ID; the class is-a check is an O(1) range test over a
 depth-first numbering of the single-inheritance hierarchy (the whole program is known);
@@ -1964,12 +2315,26 @@ model (§5) it depends on.</p>
 <li><strong>Collections.</strong> <code>list.get(i)</code> is a function, so under the rule it returns an <code>Option</code>/<code>Result</code>.
   Indexing with <code>list[i]</code> would be an operation and would throw. That points at an indexing
   interface (<code>Indexable</code>) so collections support <code>[]</code>; open for 0.9.0.</li>
-<li><strong>No user-written <code>throw</code> statement in the initial design.</strong> Exceptions come from operations.
-  Whether a <code>catch</code> block can rethrow (<code>throw e;</code>) is open.</li>
+<li><strong>A <code>throw</code> statement exists</strong> (decided 2026-11-20, reversing the earlier "no user-written throw"):
+  user code that implements an operation-like contract (a user <code>Indexable</code>) or checks a precondition
+  must be able to throw. <code>throw expr;</code> throws an <code>Exception</code>-derived instance; <code>throw;</code> inside a
+  <code>catch</code> rethrows. <code>try { } catch (e: &amp;T) { } finally { }</code>: the catch variable is a shared
+  reference to the in-flight exception (a variable holds exactly its class, so it cannot hold an
+  arbitrary subclass by value); clauses are tried in order and match by class or base class; a
+  later clause shadowed by an earlier base-type clause is an error; <code>finally</code> runs on every exit,
+  must not be left by <code>return</code>/<code>break</code>/<code>continue</code>, and a throw from <code>finally</code> replaces the
+  propagating exception. No checked exceptions. The operations that throw are a minimum list, not a
+  limit (overflow, division by zero, bounds, invalid float-to-int conversion; more may be added).
+  Stack exhaustion and allocation failure are fatal: immediate termination, no unwinding, not
+  catchable. The spec is the ideal design and is never bent to the current compiler.</li>
 <li><strong>Naming.</strong> Explicit arithmetic functions follow the same rule: <code>wrapping_*</code>/<code>saturating_*</code>
   cannot fail and return plain values, and <code>checked_*</code> can fail and returns a <code>Result</code>. Whether
   method names are camelCase (the standard library's majority) or snake_case is open.</li>
 </ul>
+<p>Decided 2026-11-20: an exception that is never caught unwinds out of the program's entry point,
+running every drop on the way (so a buffered writer flushes), and then the program prints its
+traceback and exits non-zero (101). An exception thrown by a drop hook while another exception is
+propagating terminates the program immediately.</p>
 <h3 id="93-stack-traces">9.3 Stack traces<a class="headerlink" href="#93-stack-traces" title="Permanent link">&para;</a></h3>
 <p>Debug builds produce Python-quality tracebacks (<code>Traceback (most recent call last):</code>, file, line,
 function, then <code>ExceptionType: message</code>, plus chained causes). Mechanism: frame pointers in debug
@@ -2012,11 +2377,8 @@ capture. An uncaught exception prints its traceback to stderr and exits with a n
 </ul>
 <h2 id="11-open-questions">11. Open questions<a class="headerlink" href="#11-open-questions" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Spelling of move (<code>move x</code> vs <code>move(x)</code>) and of the deep-copy hook.</li>
-<li>Whether <code>&amp;</code> moves into the type position for parameters.</li>
 <li>Default member visibility and the exact meaning of <code>protected</code>.</li>
 <li>How <code>Object</code>'s common methods are declared and overridden.</li>
-<li>Whether <code>Option</code> can hold a reference (needed by <code>downcast</code>); whether lossless numeric widening is implicit.</li>
 <li>Exact <code>std.fs</code> split between <code>Result</code> and thrown <code>IOException</code>s; whether a lint should warn on blanket <code>catch (Exception e)</code> by default.</li>
 <li>Whether and when <code>Box</code> / <code>Shared</code> land relative to capturing closures.</li>
 </ul>
@@ -2043,6 +2405,326 @@ capture. An uncaught exception prints its traceback to stderr and exits with a n
   0.6.0. Removal is scheduled with the object model in 0.9.0.</li>
 <li><strong>Not decided here.</strong> An optional-chaining operator and <code>?</code>-style propagation are deferred;
   they are tied to operator overloading and the error design (§9.2).</li>
+</ul>
+<h2 id="13-numeric-literals-planned">13. Numeric literals [PLANNED]<a class="headerlink" href="#13-numeric-literals-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (owner proposal; the three details below were recommendations the owner did not
+object to).</p>
+<p>Today an unsuffixed literal takes the expected type in a few leaf positions (initializer, argument,
+return, array element) but not as an operand of an operator, so <code>n &lt;= 1</code> with <code>n: int8</code> is an error
+(the literal defaults to <code>int32</code>) and the README example needs <code>1i8</code>.</p>
+<ul>
+<li><strong>Rule.</strong> An unsuffixed numeric literal has no type of its own; context gives it one: (1) the
+  expected type where one exists; (2) as an operand of an arithmetic, comparison, or bitwise
+  operator whose other operand has a type, it takes that type; (3) the expected type flows through
+  operators into literal operands (<code>b: int64 = 1 + 2</code>); (4) with no context, <code>int32</code> / <code>float64</code>.
+  A literal that does not fit its type is a compile error (so <code>n &lt;= 1000</code> with an <code>int8</code> <code>n</code> is an
+  error). Suffixes still work and must match.</li>
+<li><strong>Not a conversion.</strong> No typed value ever changes type; <code>int8 + int32</code> is still an error. The
+  change only accepts programs that were errors, so it is backward compatible.</li>
+<li><strong>Literal-only subexpressions</strong> are typed by context and each operation is checked in that type
+  (<code>(100 + 100) - 100</code> in <code>int8</code> is a compile-time overflow), matching run-time trap behavior.</li>
+<li><strong>Integer literal in a float context</strong> stays an error (<code>f * 2</code> needs <code>2.0</code>); this can be relaxed
+  later without breaking anything.</li>
+<li><strong>Generics.</strong> A literal in generic code is checked for each instantiation.</li>
+<li>Open for chapter 4: shift counts and <code>**</code> exponents.</li>
+</ul>
+<h2 id="14-numeric-types-and-conversions-planned">14. Numeric types and conversions [PLANNED]<a class="headerlink" href="#14-numeric-types-and-conversions-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (spec chapter 3, batch 1). The spec is the ideal design, not bent to fsc.</p>
+<ul>
+<li><strong>Types</strong>: <code>int8</code>..<code>int64</code>, <code>uint8</code>..<code>uint64</code>, <code>float32</code>, <code>float64</code>, <code>float128</code>. Overflow throws (§9).</li>
+<li><strong>Implicit lossless widening.</strong> A value converts implicitly to a type that can represent every
+  value of its own: within the integer family (<code>int8</code> to <code>int16/32/64</code>; <code>uint8</code> to <code>uint16..64</code> or
+  <code>int16..64</code>, and so on) and within the float family (<code>float32</code> to <code>float64</code> to <code>float128</code>). Never
+  narrowing, never signed/unsigned of the same width, never integer to float. A binary operator
+  whose operands differ converts the narrower operand to the other's type; the result and overflow
+  check use that type (<code>int8 + int8</code> stays <code>int8</code>; no promotion to <code>int</code>). In overload resolution a
+  candidate that needs no widening beats one that does; several needing widening is an ambiguity
+  error.</li>
+<li><strong>There is no <code>as</code>.</strong> Conversions beyond widening are methods of the primitive bindings in the core
+  library (<code>x.toInt32()</code>, throwing if not representable, with explicit truncating and wrapping
+  variants); <code>toString()</code> and a parse returning a <code>Result</code> are library functions. Supersedes the
+  "<code>as</code> stays until bindings ship" line of §8.1.</li>
+<li><strong><code>length()</code> returns <code>int64</code></strong>, and any integer type is a valid index (bounds-checked over its full
+  range).</li>
+<li><strong>Floating point</strong> follows IEEE 754 (binary32/64/128) fully: <code>+ - * /</code> correctly rounded (round to
+  nearest, ties to even), no extended precision or implicit fused multiply-add, NaN and infinity and
+  comparisons per IEEE.</li>
+<li><strong>Division.</strong> <code>/</code> and <code>%</code> keep the operand type. Integer <code>/</code> truncates toward zero and <code>%</code> takes the
+  sign of the dividend, so <code>(a / b) * b + a % b == a</code>. True (float) division is an explicit
+  conversion (<code>a.toFloat64() / b.toFloat64()</code>); floor variants (<code>floorDiv</code>, <code>floorMod</code>) live in the
+  primitive bindings. There is no <code>//</code> operator (it is the comment delimiter, and a float-returning
+  <code>/</code> would break "result type follows operand type"). Float <code>/</code> is IEEE division; float <code>%</code> is the
+  exact truncated remainder with the sign of the dividend.</li>
+<li><strong><code>**</code> is integer-only</strong> (exact, overflow throws). Float <code>pow</code>, <code>exp</code>, <code>log</code> and the like are library
+  functions with a stated accuracy, so the core operators stay exactly specified.</li>
+</ul>
+<h2 id="15-bool-char-string-planned">15. <code>bool</code>, <code>char</code>, <code>string</code> [PLANNED]<a class="headerlink" href="#15-bool-char-string-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (spec chapter 3, batch 2).</p>
+<ul>
+<li><strong><code>char</code></strong> is a Unicode scalar value (U+0000..U+10FFFF without the surrogates), not an integer type
+  (no arithmetic); conversion to and from a code point is a library method (<code>fromCodePoint</code> returns
+  a <code>Result</code>). Ordering by code point.</li>
+<li><strong><code>string</code></strong> is its own type: an immutable sequence of <code>char</code>s, handled like an array. <code>length()</code>
+  (number of chars, <code>int64</code>) is O(1) and <code>s[i]</code> (a <code>char</code>, read-only) is O(1); an out-of-range index
+  throws. The spec says nothing about storage (an implementation may use fixed or flexible width);
+  UTF-8 is an encoding at the I/O boundary (library <code>toUtf8</code>/<code>fromUtf8</code> returning a <code>Result</code>), and a
+  string can never hold invalid data. Negative indexing follows whatever arrays get (chapter 3
+  batch 3).</li>
+<li><code>==</code> compares the char sequences; <code>&lt;</code> and the other orderings are lexicographic by code point
+  (no locale, no normalization; locale-aware collation is a library concern).</li>
+<li>No operation modifies a string in place. <code>+</code> concatenates two strings only (no implicit
+  conversion; <code>toString()</code>). Strings have only the methods the core library gives them (chapter 11).</li>
+<li><strong><code>bool</code></strong>: only <code>true</code> and <code>false</code>; conditions must be <code>bool</code>; no conversion to or from integers;
+  <code>&amp;&amp;</code> and <code>||</code> short-circuit; <code>==</code> and <code>!=</code> only.</li>
+<li><strong>Python-style f-strings are in the draft</strong> (<code>f"...{expr}..."</code>, opt-in prefix so ordinary literals
+  are unchanged). <strong>Multi-line literals</strong> are <code>"""..."""</code>; a raw newline inside a plain <code>"..."</code> is
+  an error.</li>
+<li><strong>Slicing</strong>, Python-like, on strings and arrays: <code>x[a:b]</code> and <code>x[a:b:step]</code>, with omitted bounds
+  (<code>x[2:]</code>, <code>x[:-1]</code>, <code>x[::-1]</code>) and negative bounds counted from the end (negative indexing exists:
+  <code>x[-1]</code>). A slice is a <strong>view</strong>: <code>&amp;string</code> or <code>&amp;T[]</code> (possibly strided or reversed), not a copy.
+  Used where a value is expected it is copied (the implicit deep copy), so <code>t: string = s[1:3]</code> is
+  independent of <code>s</code>; passed to a reference parameter it copies nothing. <code>&amp;mut a[1:3]</code> is a mutable
+  view. While a view is live the original cannot be changed (the usual exclusivity rules). Bounds
+  outside the sequence <strong>throw</strong> (no silent clamping; use <code>s[2:]</code> for "the rest"); a zero step
+  throws. Slice assignment (<code>a[1:3] = b</code>) is out of the draft. Strings are immutable, so their views
+  are read-only.</li>
+</ul>
+<h2 id="16-arrays-planned">16. Arrays [PLANNED]<a class="headerlink" href="#16-arrays-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (spec chapter 3, batch 3).</p>
+<ul>
+<li><code>T[N]</code> is a fixed-size inline value (<code>N</code> a constant expression). <code>T[]</code> appears only as a reference
+  target (<code>&amp;T[]</code>, <code>&amp;mut T[]</code>, which is also what a slice is) and as shorthand when an initializer
+  fixes the size (<code>xs: int32[] = [1, 2, 3]</code> is <code>int32[3]</code>). There are <strong>no by-value unsized array
+  parameters</strong> (use <code>&amp;int32[]</code>); a growable sequence is the library <code>ArrayList&lt;T&gt;</code>.</li>
+<li><strong>Creation is always explicit</strong>: <code>[1, 2, 3]</code>, the repeat form <code>[value; N]</code> (copies of one value; the
+  element type must not be move-only), and <code>[]</code> for the empty array <code>T[0]</code>. The implicit zero fill
+  (<code>int32[10] = []</code>) is removed.</li>
+<li><code>length()</code> (<code>int64</code>) is the only core method (<code>size()</code> is removed; <code>index</code>, <code>count</code>, and the like are
+  library). Indexing takes any integer type, negative counts from the end, out of range throws; the
+  result is assignable.</li>
+<li><strong>Nested arrays</strong> are in the draft: <code>T[N][M]</code> is N arrays of M <code>T</code>, so <code>a[i][j]</code> reads left to right
+  (<code>i &lt; N</code>, <code>j &lt; M</code>), as in C. Any depth.</li>
+<li><code>==</code> and <code>!=</code> compare element by element (the element type must have them); no ordering.</li>
+<li>No array covariance. An array is move-only if its element type is.</li>
+<li><strong>f-strings</strong>: <code>f"...{expr}..."</code> replaces <code>{expr}</code> with <code>expr.toString()</code>; <code>{expr:spec}</code> calls
+  <code>expr.format("spec")</code> (a core-library method each type defines); <code>{{</code> and <code>}}</code> are literal braces;
+  any expression, including nested string literals; <code>f"""..."""</code> works. <strong>Triple-quoted</strong> literals are
+  verbatim (newlines and indentation kept, escapes still work); a newline directly after the opening
+  <code>"""</code> is dropped; no automatic dedent (a library method trims indentation).</li>
+</ul>
+<h2 id="17-generics-absence-and-implicit-conversions-planned">17. Generics, absence, and implicit conversions [PLANNED]<a class="headerlink" href="#17-generics-absence-and-implicit-conversions-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (spec chapter 3, batch 4).</p>
+<ul>
+<li><strong>Checking.</strong> Operators and method calls on a value of type <code>T</code> must be justified by <code>T</code>'s bounds,
+  checked once at the definition. Operations whose validity depends on the concrete type (copy, drop,
+  move-only-ness, literal fit) are checked per instantiation.</li>
+<li><strong>Bounds are interfaces only</strong>, several written <code>T: A + B</code> (<code>+</code>, not <code>&amp;</code>, which means reference).
+  <code>Union&lt;...&gt;</code> constraints and <code>constraint</code> aliases are removed; a combined requirement is an
+  interface that extends others, or the <code>+</code> form.</li>
+<li><strong>Instantiation.</strong> Type parameters on functions, classes, interfaces, and enums, inferred from
+  arguments and the expected type, or explicit (<code>max&lt;float32&gt;(a, b)</code>). Each instantiation is a
+  distinct type with no variance; a program needing unboundedly many instantiations is an error.
+  Type parameters only (no constant parameters) in 1.0.</li>
+<li><strong>No <code>null</code> and no <code>T?</code></strong>: absence is <code>Option&lt;T&gt;</code> (§12).</li>
+<li><strong>Implicit conversions</strong> are exactly: numeric widening (§14); reference upcasts (<code>&amp;Derived</code> to
+  <code>&amp;Base</code>, <code>&amp;T</code> to <code>&amp;Interface</code> when <code>T</code> implements it, <code>&amp;mut T</code> to <code>&amp;T</code>); <code>&amp;T[N]</code> to <code>&amp;T[]</code> (and
+  <code>&amp;mut</code>), including slices; a function or lambda to a matching function interface. Nothing else:
+  no <code>T</code> to <code>Option&lt;T&gt;</code>, no integer to float, no <code>bool</code> to integer, nothing to <code>string</code>.</li>
+<li><strong>Inline function types</strong>: <code>fn(int32, float64) -&gt; void</code> is sugar for a named function interface.</li>
+<li><strong><code>void</code> and <code>Void</code>.</strong> <code>void</code> is only a return-type marker (not the type of a binding, field,
+  parameter, element, or type argument). A generic type that needs "nothing" (<code>Result&lt;Void, E&gt;</code>,
+  <code>Option&lt;Void&gt;</code>) uses the core-library class <strong><code>Void</code></strong>: no fields, constructed <code>Void()</code> (the implicit
+  empty constructor). Chosen over <code>Unit</code> (jargon) and <code>None</code> (the <code>Option</code> variant), after Java's
+  <code>Void</code>.</li>
+</ul>
+<h2 id="18-expressions-planned">18. Expressions [PLANNED]<a class="headerlink" href="#18-expressions-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (spec chapter 4, batch 1).</p>
+<ul>
+<li><strong>Assignment is a statement, not an expression</strong> (no <code>if (x = 5)</code>, no <code>a = b = c</code>). Compound
+  assignment: <code>x += e</code> means <code>x = x + e</code> with the place of <code>x</code> evaluated once.</li>
+<li><strong>Evaluation order is strictly left to right</strong>: operands, arguments, and in <code>place = value</code> the place's
+  subexpressions before the value. <code>&amp;&amp;</code> and <code>||</code> short-circuit. No order is left unspecified.</li>
+<li><strong>Conditional expression</strong>: Python's <code>a if c else b</code> (replaces the reserved <code>ternary ... then ...
+  else</code>; <code>?</code> stays free for possible later propagation operators). The condition is <code>bool</code>; both
+  branches convert to a common type, using the expected type.</li>
+<li><strong>Chained comparison</strong> for the ordering operators only: <code>0 &lt;= i &lt; n</code> means <code>0 &lt;= i &amp;&amp; i &lt; n</code> with <code>i</code>
+  evaluated once. Not for <code>==</code> or <code>!=</code>.</li>
+<li><strong>Constant expressions</strong>: literals; operators and parentheses on constant expressions; <code>const</code>
+  variables whose initializers are constant expressions; <code>.length()</code> of a fixed-size array. They are
+  evaluated at compile time with the usual semantics (overflow or division by zero is a compile
+  error). Needed for array sizes, constant indices, and constant overflow checks.</li>
+<li><strong><code>++</code> and <code>--</code> are expressions</strong>, prefix and postfix: <code>x++</code> yields the old value then increments,
+  <code>++x</code> increments then yields the new value; the operand is an integer place; overflow throws.</li>
+<li><strong>A literal with no context</strong> defaults to <code>int32</code> (integer) or <code>float64</code> (float), with the usual fit
+  check (<code>println(3000000000)</code> is an error; add a suffix). An implementation may warn.</li>
+<li><strong>List comprehensions</strong> <code>[e for x in xs (for y in ys | if c)*]</code> (clauses nest left to right) produce an
+  <code>ArrayList&lt;T&gt;</code>; the elements are copies; the variable is scoped to the comprehension. The loop
+  variable of a comprehension or a <code>for-in</code> has an <strong>optional annotation</strong>: unannotated, it is a
+  shared reference to each element (the uniform rule: plain place borrows); <code>x: T</code> is a binding of
+  type <code>T</code> initialized by the implicit conversions (so <code>s: string</code> copies, <code>s: &amp;string</code> borrows,
+  <code>n: int64</code> widens).</li>
+<li>
+<p><strong>Generator expressions</strong> <code>(e for x in xs)</code> are out of the 1.0 draft (addable later, compatibly).</p>
+</li>
+<li>
+<p><strong>Operators (batch 2).</strong> Arithmetic <code>+ - * / %</code> as in §14; integer <code>**</code> with a negative exponent
+  throws; <code>0 ** 0</code> is 1. Unary <code>-</code> works on signed integers and floats (the minimum value throws) and is
+  an error on unsigned types; <code>+</code> is a no-op; <code>!</code> is for <code>bool</code>; <code>~</code> for integers. <strong>Bitwise operators</strong>
+  <code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code> are in the draft, on integers only; a shift count is any integer type and must be
+  from 0 to just under the width or the shift throws; <code>&gt;&gt;</code> is arithmetic for signed and logical for
+  unsigned; <code>&lt;&lt;</code> discards the bits shifted out. <code>&amp;</code>, <code>|</code>, <code>^</code> are not defined for <code>bool</code>.</p>
+</li>
+<li><strong>Precedence, highest to lowest</strong>: postfix (call, index and slice, <code>.</code>, <code>x++</code>, <code>x--</code>); <code>**</code>
+  (right-associative; binds tighter than a unary minus on its left, so <code>-2 ** 2</code> is <code>-4</code>, and the
+  exponent may be unary); prefix (<code>+ - ! ~ ++ -- move &amp;mut</code>); <code>* / %</code>; <code>+ -</code>; <code>&lt;&lt; &gt;&gt;</code>; <code>&amp;</code>; <code>^</code>; <code>|</code>;
+  ordering comparisons (chained); <code>== !=</code>; <code>&amp;&amp;</code>; <code>||</code>; <code>a if c else b</code> (right-associative).</li>
+<li><strong>Operators map to core interfaces</strong> (<code>Equatable</code> for <code>==</code>, <code>Comparable</code> for ordering, <code>Number</code> and
+  friends for arithmetic), implemented by the primitive types and by user classes, so generic code can
+  use operators through bounds and a user class can define them. In 1.0 only same-type operations
+  (<code>Self op Self -&gt; Self</code>); operators between different types come later.</li>
+<li>
+<p><code>+</code> joins two strings only. <code>==</code> is defined for numeric types (after widening), <code>bool</code>, <code>char</code>,
+  <code>string</code>, arrays of such, and <code>Equatable</code> types; ordering for numeric types, <code>char</code>, <code>string</code>, and
+  <code>Comparable</code> types. Classes and enums have no automatic equality.</p>
+</li>
+<li>
+<p><strong>Lambdas and closures (batch 3).</strong> A lambda is the named-function form without a name: <code>fn(x) -&gt; T
+  { body }</code>, with parameter types and <code>-&gt; T</code> optional when the expected function type provides
+  them; <code>move fn(x) { ... }</code> owns its captures. Capture model: a non-capturing lambda is a plain
+  function value; a borrowing lambda (the default) captures by reference (shared if only read,
+  exclusive if it mutates), is reference-carrying, and cannot escape its scope; a <code>move</code> lambda
+  copies what it captures (moves it if move-only) and may escape inside a <code>Box&lt;fn(...)&gt;</code>.
+  <code>fn(A) -&gt; R</code> as a <em>parameter</em> type is implicitly generic over the concrete closure; as a variable,
+  field, or element type it holds only a non-capturing function; <code>&amp;fn</code>, <code>&amp;mut fn</code>, and <code>Box&lt;fn&gt;</code>
+  hold any closure. A closure that only reads is callable through <code>&amp;</code>; one that mutates needs
+  <code>&amp;mut</code>; one that moves a captured value out is callable once. <code>&amp;mut</code> may be applied to a
+  temporary. Calling a function value uses <code>f(x)</code>.</p>
+</li>
+<li>Open: whether a generator function may hold references. Proposed: no, in 1.0 (a generator function
+  takes only by-value parameters), because <code>generator&lt;T&gt;</code> does not name its state and the escape
+  rules could not see a held reference; allowing it later is compatible.</li>
+</ul>
+<h2 id="19-statements-and-control-flow-planned">19. Statements and control flow [PLANNED]<a class="headerlink" href="#19-statements-and-control-flow-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-11-20 (spec chapter 5).</p>
+<ul>
+<li><strong>Conditions keep their parentheses</strong> (<code>if (c) { }</code>, <code>while (c) { }</code>, <code>for (...) { }</code>) and braces are
+  mandatory; <code>else if</code> is the only form after <code>else</code> without its own brace. The <code>for-in</code> form is
+  consistent with them: <code>for (s in names)</code> and <code>for (s: string in names)</code> (annotation optional,
+  §18).</li>
+<li><strong>Loops</strong>: <code>while (c) { }</code>, <strong><code>do { } while (c);</code></strong> (the body runs at least once; names declared in
+  the body are not visible in the condition), the C-style <code>for (init; cond; step)</code>, and <code>for-in</code>.
+  No labeled <code>break</code>/<code>continue</code> in 1.0 (a label would resemble a declaration; addable later).</li>
+<li><strong>Shadowing is not allowed</strong>: a declaration may not reuse a name already visible from an
+  enclosing scope (a local, a parameter, or a module-level name), so one rule covers it.</li>
+<li><strong>Results must be handled</strong>: an expression statement whose type is <code>Result</code> is an error unless it
+  is explicitly discarded with <code>_ = f();</code>. Only <code>Result</code> is special-cased.</li>
+<li>Unreachable code after <code>return</code>, <code>break</code>, <code>continue</code>, or <code>throw</code> is not an error (an implementation
+  may warn). A source being iterated cannot be changed in the loop body while it is borrowed (§2).</li>
+<li><strong><code>match</code> is the only multi-way branch; <code>switch</code> is dropped.</strong> Patterns: variant patterns with field
+  bindings (by declared field name; <code>Variant(field: name)</code> renames), literal patterns (integers,
+  chars, bools, strings), <strong>or-patterns</strong> <code>p1 | p2</code> (every alternative binds the same names with the
+  same types), a catch-all binding <code>name</code>, the wildcard <code>_</code>, and <strong>guards</strong> <code>pattern if condition -&gt;</code>
+  (a guarded arm does not count toward exhaustiveness). No nested patterns and no range patterns in
+  1.0 (addable later; ranges are written with a guard). A statement <code>match</code> has block arms; an
+  expression <code>match</code> has expression arms of one common type. The scrutinee follows the uniform rule
+  (plain place borrows, <code>&amp;mut place</code> mutable, <code>move place</code> consumes); a pattern may not be
+  unreachable.</li>
+</ul>
+<h2 id="20-the-core-library-contract-planned">20. The core library contract [PLANNED]<a class="headerlink" href="#20-the-core-library-contract-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-12-01 (spec chapter 11, batch 1).</p>
+<ul>
+<li><strong>Scope.</strong> The core contract is only what the language itself names: <code>Object</code>, the exception classes
+  that operations throw, <code>Option</code>, <code>Result</code>, <code>Void</code>, <code>Box</code>, <code>ArrayList</code> (comprehensions produce one),
+  the interfaces used by operators, <code>for-in</code> and f-strings, and the primitive bindings (numeric
+  conversions, since <code>as</code> is gone). Everything else (<code>HashMap</code>, <code>StringBuilder</code>, <code>fs</code>, <code>io</code>, <code>regex</code>,
+  <code>math</code>, <code>ranges</code>, <code>cli</code>) is std, versioned separately. Every core name is in scope without an
+  import (the prelude), including the bare <code>Some</code>, <code>None</code>, <code>Ok</code>, and <code>Err</code>.</li>
+<li><strong>Consuming receivers are in the language</strong>: a method may take <code>this</code> by value
+  (<code>fn unwrap(this) -&gt; T</code>). Calling it moves the receiver in (a place is moved from, a temporary is
+  consumed); inside, <code>this</code> is an owned binding dropped at the end unless moved or returned. Needed to
+  extract an owned value from <code>Option&lt;File&gt;</code> without partial moves. Supersedes the §2 note that
+  consuming receivers were out of scope.</li>
+<li><strong>Exceptions</strong>: <code>Exception</code> (message, optional cause), <code>ArithmeticException</code> with
+  <code>OverflowException</code> and <code>DivisionByZeroException</code>, <code>IndexOutOfBoundsException</code>,
+  <code>InvalidConversionException</code>, <code>InvalidArgumentException</code>, <code>UnwrapException</code>; open by default.
+  <code>IOException</code> belongs to std.</li>
+<li><strong>Operator interfaces</strong>: <code>Comparable { compare(&amp;this, other: &amp;Self) -&gt; int32 }</code> for the ordering
+  operators (a float's <code>compare</code> uses IEEE total order, so inside generic code NaN sorts last, while
+  the built-in <code>&lt;</code> on a concrete float stays IEEE); <code>Number</code> (<code>add sub mul div rem</code>), <code>Signed from
+  Number</code> (<code>neg abs</code>; unsigned types lack it), <code>Integer from Number</code> (<code>pow</code>, bitwise operators and
+  shifts). Same-type operations only.</li>
+<li><strong><code>Object</code></strong> carries: <code>toString(&amp;this) -&gt; string</code> (default: the class name for a class; for an enum,
+  <code>Enum.Variant</code>, with its public payload), <code>format(&amp;this, spec: string) -&gt; string</code> (the f-string hook;
+  the default accepts only the empty spec), <code>typeName(&amp;this) -&gt; string</code>, and the type tests
+  <code>isInstance&lt;T&gt;()</code>, <code>isExactly&lt;T&gt;()</code>, <code>downcast&lt;T&gt;()</code>. There is no identity, so <strong>no default equality or
+  hashing</strong>: the typed interfaces <strong><code>Equatable { equals(&amp;this, other: &amp;Self) -&gt; bool }</code></strong> (for <code>==</code> and
+  <code>!=</code>) and <strong><code>Hashable { hash(&amp;this) -&gt; int64 }</code></strong> (equal values have equal hashes) are opt-in, like
+  <code>Comparable</code>; a later <code>derive</code> could generate them. Java's <code>clone</code> is the copy hook and <code>finalize</code> the
+  drop hook.</li>
+<li><strong>Iteration is by interfaces</strong>: <code>Iterator&lt;T&gt; { next(&amp;mut this) -&gt; Option&lt;T&gt; }</code>;
+  <code>Iterable&lt;T, I: Iterator&lt;T&gt;&gt; { iter(&amp;this) -&gt; I }</code> (borrowed elements, <code>for (x in c)</code>);
+  <code>IterableMut&lt;T, I&gt;</code> (<code>iterMut(&amp;mut this) -&gt; I</code>, for <code>&amp;mut c</code>); <code>IntoIterable&lt;T, I&gt;</code>
+  (<code>intoIter(this) -&gt; I</code>, for <code>move c</code>). Arrays, strings, slices, and generators are built in.</li>
+<li><strong>Library principle (batch 2).</strong> A violated precondition throws (<code>IndexOutOfBoundsException</code>,
+  <code>InvalidArgumentException</code>), like <code>list[i]</code>; an expected outcome returns <code>Option</code> or <code>Result</code> (an empty
+  list on <code>removeLast</code>, a missing key, a parse failure).</li>
+<li><strong><code>Option&lt;T&gt;</code></strong> (<code>Some(value: T) | None</code>): <code>isSome</code>, <code>isNone</code>, <code>unwrap(this) -&gt; T</code> (throws
+  <code>UnwrapException</code>), <code>unwrapOr(this, default: T) -&gt; T</code>, <code>take(&amp;mut this) -&gt; Option&lt;T&gt;</code>,
+  <code>asRef(&amp;this) -&gt; Option&lt;&amp;T&gt;</code>, <code>asMut(&amp;mut this) -&gt; Option&lt;&amp;mut T&gt;</code>, <code>map&lt;U&gt;(this, f: fn(T) -&gt; U)</code>,
+  <code>andThen</code>. <strong><code>Result&lt;T, E&gt;</code></strong> (<code>Ok(value: T) | Err(error: E)</code>): <code>isOk</code>, <code>isErr</code>,
+  <code>unwrap(this) -&gt; T</code> (throws <code>UnwrapException</code> whose message includes the error's <code>toString()</code>),
+  <code>unwrapOr</code>, <code>map</code>, <code>mapErr</code>, <code>andThen</code>, <code>ok(this) -&gt; Option&lt;T&gt;</code>, <code>err(this) -&gt; Option&lt;E&gt;</code>. There are no
+  extension methods, so these sets are closed; additions are later fls minor versions.</li>
+<li><strong><code>Void</code></strong>: a class with no fields, <code>Void()</code>, equal to itself, <code>toString()</code> is <code>"void"</code>.</li>
+<li><strong><code>Box&lt;T&gt;</code></strong>: the constructor accepts any <code>V</code> for which <code>&amp;V</code> converts to <code>&amp;T</code> (subclasses, interface
+  implementers, closures); member access and calls auto-dereference; a new implicit conversion
+  <code>&amp;Box&lt;T&gt;</code> to <code>&amp;T</code> (and <code>&amp;mut</code>), one step possibly followed by an upcast; <code>unbox(this) -&gt; T</code> throws
+  <code>InvalidConversionException</code> if the contents are a strict subclass of <code>T</code>; always move-only; a drop
+  runs the contents' own drop.</li>
+<li><strong><code>ArrayList&lt;T&gt;</code></strong>: constructor, <code>length() -&gt; int64</code>, <code>add</code>, <code>removeLast() -&gt; Option&lt;T&gt;</code>,
+  <code>get(i) -&gt; Option&lt;&amp;T&gt;</code>, <code>insert(i, value)</code> and <code>removeAt(i) -&gt; T</code> (both throw on a bad index), <code>clear</code>,
+  <code>asArray() -&gt; &amp;T[]</code>; <code>list[i]</code> and <code>list[a:b:s]</code> work through the core interfaces
+  <strong><code>Indexable&lt;T&gt;</code></strong> (<code>length</code>, <code>at</code>, <code>atMut</code>) and <strong><code>Sliceable&lt;T&gt;</code></strong> (<code>asArray</code>, <code>asArrayMut</code>), which
+  user types may implement. <code>Hashable</code> is core; <code>HashMap</code> is std.</li>
+<li><strong>Referring to library items (documentation convention).</strong> An import line uses the full path
+  (<code>import @firescript/std.collections.HashMap;</code>). Prose, headings, and tutorials use <code>std.</code> plus the
+  module (<code>std.collections.HashMap</code>, <code>std.io.println</code>), a member is <code>Type.member</code> (<code>ArrayList.add</code>), a
+  core item is the bare name noted as core (<code>Hashable</code>, <code>Option</code>), and a local module or other package
+  uses the same dotted path as its import. The path in the docs is the path in the <code>import</code>. There is no
+  <code>::</code>.</li>
+<li><strong>Core has its own path, <code>@firescript/core</code></strong> (<code>@firescript/core.Option</code>), and <strong>a module's own
+  declarations take precedence over prelude names</strong>: prelude names are not "visible" for the
+  no-shadowing rule, so a module may declare its own <code>Result</code>; the core one is then reached by its path.</li>
+<li><strong>Primitive bindings (batch 3, partly decided).</strong> <code>checked*</code> operations return a <code>Result</code>, not an
+  <code>Option</code>. Numeric extras in the core: floats get <code>sqrt</code>, <code>fusedMulAdd</code>, <code>floor</code>, <code>ceil</code>, <code>round</code>,
+  <code>trunc</code>, <code>isNaN</code>, <code>isInfinite</code>, <code>isFinite</code>, <code>abs</code>; integers get <code>abs</code>, <code>floorDiv</code>, <code>floorMod</code>, and
+  <code>min</code>/<code>max</code>/<code>clamp</code>; trigonometry, <code>exp</code>, <code>log</code>, float <code>pow</code>, and bit-counting helpers are
+  <code>std.math</code>. <code>Char</code> has <code>toCodePoint() -&gt; uint32</code> and <code>Char.fromCodePoint(cp) -&gt; Result&lt;char,
+  InvalidConversionException&gt;</code>; <code>String</code> has <code>isEmpty()</code>, <code>toUtf8()</code>, and <code>String.fromUtf8(bytes) -&gt;
+  Result&lt;string, InvalidConversionException&gt;</code>; every other string method is std, attached to <code>string</code>
+  by std's own bindings. <code>toString</code> of integers is decimal, of <code>bool</code> <code>true</code>/<code>false</code>, of <code>char</code> and
+  <code>string</code> the value itself, and of floats the shortest decimal that round-trips (<code>3.14</code>, <code>1.0</code>,
+  <code>1.5e-7</code>, <code>NaN</code>, <code>inf</code>, <code>-inf</code>; positional for decimal exponents -5 to 15, scientific otherwise).</li>
+<li><strong>Bindings</strong> are ordinary classes marked by the std-only directive <code>@bind(int8)</code>, named <code>Int8</code>..<code>Int64</code>,
+  <code>UInt8</code>..<code>UInt64</code>, <code>Float32</code>/<code>Float64</code>/<code>Float128</code>, <code>Char</code>, <code>Bool</code>, <code>String</code>; the class name only supplies
+  the namespace for static members (<code>Int8.MAX</code>, <code>Float64.NAN</code>, <code>Int32.parse(text) -&gt;
+  Result&lt;int32, ParseException&gt;</code>). A user class that happens to be called <code>Int8</code> is unrelated. The spec
+  describes the result (the primitives have these members); <code>@bind</code> is an implementation matter.</li>
+<li><strong>Conversions are generic methods</strong>, the target usually inferred from the declared type:
+  <code>to&lt;T&gt;()</code> (checked: throws <code>InvalidConversionException</code> if the value does not fit; float to integer
+  truncates toward zero and throws on NaN, infinity, or out of range; integer to float is correctly
+  rounded), <code>wrappingTo&lt;T&gt;()</code> (integer to integer, keeping the low bits), and <code>saturatingTo&lt;T&gt;()</code>
+  (clamps; NaN becomes 0). There is no cast syntax, Java-style or otherwise.</li>
+<li><strong><code>checked*</code></strong> (<code>Add</code>, <code>Sub</code>, <code>Mul</code>, <code>Neg</code>, <code>Pow</code>, <code>Shl</code>, <code>Shr</code>) return <code>Result&lt;Self,
+  OverflowException&gt;</code>; <code>checkedDiv</code> and <code>checkedRem</code> return <code>Result&lt;Self, DivisionError&gt;</code>, where
+  <code>DivisionError</code> is a core enum <code>DivisionByZero | Overflow</code>. <code>wrapping*</code> and <code>saturating*</code> return plain
+  values.</li>
+<li><strong>Naming convention</strong> (recommended style, checked by an fsc lint that is on by default, not a compile
+  error): types and enum variants <code>PascalCase</code>; variables, fields, and parameters <code>snake_case</code>;
+  functions and methods <code>camelCase</code> (so a variable and a function of one name cannot clash in the single
+  namespace); constants <code>UPPER_SNAKE_CASE</code>; modules and files <code>snake_case</code>.</li>
+<li><strong>Format specs</strong> are Python's mini-language: <code>[[fill]align][sign][0][width][.precision][type]</code>, with
+  <code>type</code> <code>d x X o b</code> for integers, <code>f e g</code> for floats, and <code>s</code> for strings; no thousands separator in 1.0.</li>
 </ul>
 
 

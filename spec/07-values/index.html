@@ -1,0 +1,2111 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://firescript.alecj.com/spec/07-values/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>7. Values, copy, move, borrow, and const - firescript</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Lexend:300,300i,400,400i,700,700i%7CFira+Code:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Lexend";--md-code-font:"Fira Code"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#7-values-copy-move-borrow-and-const" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="firescript" class="md-header__button md-logo" aria-label="firescript" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            firescript
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              7. Values, copy, move, borrow, and const
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="red" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alec-jensen/firescript" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alec-jensen/firescript
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/overview/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../benchmarks.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="firescript" class="md-nav__button md-logo" aria-label="firescript" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    firescript
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alec-jensen/firescript" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alec-jensen/firescript
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Types & Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operators
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arrays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/control_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/functions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Functions & Methods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Classes & Inheritance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/scoping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoping Rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/type_system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Type System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/memory_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/error_handling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Error Handling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/modules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Imports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_14" id="__nav_2_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standard Library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Standard Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/fs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Math
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/regex/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Regex
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/cli_args/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Arguments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Types
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kiln
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    kiln
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kiln/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kiln/manifest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#71-copying" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Copying
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7.1 Copying">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#copy-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copy semantics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Copy semantics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-unique-modifier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The unique modifier
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The unique modifier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#75-final-and-const" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.5 Final and const
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7.5 Final and const">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/alec-jensen/firescript/edit/master/docs/spec/07-values.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="7-values-copy-move-borrow-and-const">7. Values, copy, move, borrow, and const<a class="headerlink" href="#7-values-copy-move-borrow-and-const" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>Draft. Source: <a href="../../internal/language_model_redesign/">language_model_redesign.md</a> §1–§3. Every
+open point is marked TBD; nothing here is verified until it is recorded in
+<a href="../review.json">review.json</a>.</p>
+</blockquote>
+<p>Every type is a value type. There is no division of types into categories that users see or
+declare. What happens on <code>a = b</code> is decided by whether the type of <code>b</code> is [[move-only]], and that is
+derived from its fields. This chapter says nothing about how values are laid out in memory.</p>
+<h2 id="71-copying">7.1 Copying<a class="headerlink" href="#71-copying" title="Permanent link">&para;</a></h2>
+<h3 id="copy-semantics">Copy semantics<a class="headerlink" href="#copy-semantics" title="Permanent link">&para;</a></h3>
+<h4 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h4>
+<p>r[value.copy.1]
+A [[copy]] is created implicitly; there is no syntax for it.</p>
+<p>r[value.copy.2]
+A class MAY define a [[copy hook]]: a method named <code>copy</code> that takes <code>&amp;this</code> and returns the class
+itself. It may also be called explicitly, like any other method.</p>
+<p>r[value.copy.16]
+A [[copy hook]] belongs to the class that defines it: it is not inherited, does not override a base
+class's hook, and is not called virtually.</p>
+<h4 id="legality">Legality<a class="headerlink" href="#legality" title="Permanent link">&para;</a></h4>
+<p>r[value.copy.3]
+A [[value]] of a [[move-only]] type MUST NOT be used where a [[copy]] would be made (FS-VAL-0001).</p>
+<p>```firescript invalid FS-VAL-0001
+h: Handle = open("a.txt");
+k: Handle = h;</p>
+<pre><code>
+r[value.copy.4]
+Generic code that copies a [[value]] of a type parameter `T` is checked separately for each concrete
+type that `T` is instantiated with, and MUST be rejected for any [[instantiation]] where `T` is
+[[move-only]] (FS-VAL-0002).
+
+```firescript invalid FS-VAL-0002
+fn dup&lt;T&gt;(x: &amp;T) -&gt; T { return x; }
+h: Handle = open(&quot;a.txt&quot;);
+k: Handle = dup(h);
+</code></pre>
+<p>r[value.copy.9]
+A method named <code>copy</code> that is not a valid [[copy hook]] MUST be rejected (FS-VAL-0016).</p>
+<p>```firescript invalid FS-VAL-0016
+class Doc {
+    title: string;
+    fn copy(&amp;this, n: int32) -&gt; Doc { return Doc(this.title); }
+}</p>
+<pre><code>
+r[value.copy.10]
+A [[mutable reference]] MUST NOT be copied (FS-VAL-0018).
+
+```firescript invalid FS-VAL-0018
+fn f(m: &amp;mut Doc) {
+    m2: &amp;mut Doc = m;
+}
+</code></pre>
+<h4 id="dynamic-semantics">Dynamic semantics<a class="headerlink" href="#dynamic-semantics" title="Permanent link">&para;</a></h4>
+<p>r[value.copy.5]
+When a [[value]] designated by a [[place]], of a type that is not [[move-only]], is used to initialize a
+[[binding]], to assign to a [[place]], or as an argument passed by [[value]], a [[copy]] is made and the
+source remains usable.</p>
+<p>```firescript valid
+p: Point = Point(1, 2);
+q: Point = p;
+println(p.x);</p>
+<pre><code>
+r[value.copy.6]
+Except for a [[reference]] ([[value.copy.10]]), a [[copy]] is independent of its source: they share no storage, so a change to one is never
+observable through the other.
+
+```firescript valid
+a: string = &quot;hi&quot;;
+b: string = a;
+b = b + &quot;!&quot;;
+println(a);   // hi
+</code></pre>
+<p>r[value.copy.7]
+The [[copy]] of a class instance without a [[copy hook]] copies each field, and its base class part,
+using that part's own [[copy]].</p>
+<p>r[value.copy.13]
+A [[value]] that is not designated by a [[place]], such as the result of a call, is not copied: it
+becomes the new [[value]] directly.</p>
+<p>r[value.copy.14]
+The [[copy]] of an array copies each element using that element's own [[copy]].</p>
+<p>r[value.copy.15]
+The [[copy]] of an enum [[value]] copies each field of the payload of its active variant using that
+field's own [[copy]].</p>
+<p>r[value.copy.8]
+If a class defines a [[copy hook]], a [[copy]] of an instance of that class MUST invoke the hook
+instead of the memberwise [[copy]].</p>
+<p>r[value.copy.11]
+Copying a [[value]] through a [[reference]] to a class type <code>T</code> copies exactly the <code>T</code> part of the
+object referred to, even when that object is an instance of a subclass of <code>T</code>; the parts that belong
+to subclasses are not copied.</p>
+<p>```firescript valid
+fn dup(x: &amp;Shape) -&gt; Shape { return x; }   // if x refers to a Circle, only the Shape part is copied</p>
+<pre><code>
+r[value.copy.12]
+Assigning a [[value]] of class type `T` through a [[mutable reference]] to `T` replaces exactly the `T`
+part of the object referred to.
+
+#### Notes
+
+Copying is implicit and always deep, so passing a large value by value copies all of it. By
+convention, parameters that are only read take `&amp;T` ([[value.ref.1]]), and a value that is no longer
+needed is handed over with `move`. There is no `copy` keyword.
+
+## 7.2 Moving
+
+### Move-only types
+
+#### Static semantics
+
+r[value.move.1]
+A class that is not [[unique]] and does not define a [[copy hook]] is [[move-only]] if it has a
+[[move-only]] field or a [[move-only]] base class.
+
+```firescript valid
+class Handle { file: File; }   // File is move-only, so Handle is move-only
+</code></pre>
+<p>r[value.move.2]
+A [[unique]] class is [[move-only]].</p>
+<p>r[value.enum.1]
+An enum is [[move-only]] if the payload of any of its variants is [[move-only]].</p>
+<p>r[value.builtin.1]
+An array is [[move-only]] if its element type is [[move-only]].</p>
+<p>r[value.builtin.2]
+<code>generator&lt;T&gt;</code> is [[move-only]]. The type does not name the state it holds, so copyability cannot
+be derived from it.</p>
+<p>r[value.builtin.4]
+A <code>Box&lt;T&gt;</code> is [[move-only]].</p>
+<p>r[value.builtin.3]
+The numeric types, <code>bool</code>, <code>char</code>, and <code>string</code> are not [[move-only]].</p>
+<h3 id="the-unique-modifier">The <code>unique</code> modifier<a class="headerlink" href="#the-unique-modifier" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_1">Syntax<a class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h4>
+<p>r[value.unique.1]
+<code>unique</code> is a modifier written in a class declaration, in any order relative to the other modifiers
+(chapter 6), and declares the class [[unique]].</p>
+<h4 id="static-semantics">Static semantics<a class="headerlink" href="#static-semantics" title="Permanent link">&para;</a></h4>
+<p>r[value.unique.2]
+A class is [[unique]] if it is declared with the <code>unique</code> modifier or if any of its base classes is
+[[unique]]. A derived class cannot opt out.</p>
+<h4 id="legality_1">Legality<a class="headerlink" href="#legality_1" title="Permanent link">&para;</a></h4>
+<p>r[value.unique.3]
+A class that defines a [[drop hook]] MUST either be declared <code>unique</code> or define a [[copy hook]]
+(FS-VAL-0011).</p>
+<p>```firescript invalid FS-VAL-0011
+class File {
+    handle: int64;
+    fn drop(&amp;mut this) { closeHandle(this.handle); }
+}</p>
+<pre><code>
+```firescript valid
+unique class File {
+    handle: int64;
+    fn drop(&amp;mut this) { closeHandle(this.handle); }
+}
+</code></pre>
+<p>r[value.unique.4]
+A [[unique]] class MUST NOT define a [[copy hook]] (FS-VAL-0012).</p>
+<p>```firescript invalid FS-VAL-0012
+unique class Token {
+    id: int32;
+    fn copy(&amp;this) -&gt; Token { return Token(this.id); }
+}</p>
+<pre><code>
+#### Notes
+
+Few classes have a [[drop hook]]: it is needed only where a class owns something the language
+cannot see, such as an operating-system handle. `unique` also lets a class be [[move-only]] without
+a [[drop hook]], for example a token that must exist only once.
+
+### The `move` operation
+
+#### Syntax
+
+r[value.move.3]
+A [[move]] is written as the prefix keyword `move` followed by the name of a [[binding]], without
+parentheses: `move x`.
+
+#### Legality
+
+r[value.move.4]
+A [[binding]] that has been [[move|moved]] from on any control-flow path that reaches a point MUST NOT
+be read, borrowed, or moved from at that point until it is assigned a new [[value]] (FS-VAL-0003).
+
+```firescript invalid FS-VAL-0003
+h: Handle = open(&quot;a.txt&quot;);
+k: Handle = move h;
+use(h);
+</code></pre>
+<p>```firescript invalid FS-VAL-0003
+h: Handle = open("a.txt");
+while (more()) {
+    use(move h);     // moved on the first iteration, used again on the second
+}</p>
+<pre><code>
+r[value.move.5]
+The operand of `move` MUST be a local [[binding]] or a by-[[value]] parameter. It MUST NOT be a
+global, a field, an array element, or anything reached through a [[reference]] (FS-VAL-0004).
+
+```firescript invalid FS-VAL-0004
+n: string = move p.name;
+</code></pre>
+<h4 id="static-semantics_1">Static semantics<a class="headerlink" href="#static-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[value.move.9]
+A final or constant [[binding]] MAY be [[move|moved]] from. Because it cannot be assigned again, it
+cannot be used afterward.</p>
+<h4 id="dynamic-semantics_1">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[value.move.6]
+A [[move]] transfers the [[value]] to its destination; the source is not [[drop|dropped]].</p>
+<p>r[value.move.7]
+When the operand of a <code>return</code> statement is exactly the name of a local [[binding]] or a by-[[value]]
+parameter, it is a [[move]]. Any other operand is a [[copy]], unless it is written with <code>move</code>.</p>
+<p>```firescript valid
+fn makeDoc() -&gt; Doc {
+    d: Doc = Doc("a");
+    return d;              // implicit move
+}</p>
+<pre><code>
+r[value.move.10]
+The operand of a `yield` statement is never moved implicitly; it is a [[copy]] unless written with
+`move`.
+
+## 7.3 Drop
+
+#### Syntax
+
+r[value.drop.12]
+A class MAY define a [[drop hook]]: a method named `drop` that takes `&amp;mut this` and returns
+nothing.
+
+#### Legality
+
+r[value.drop.13]
+User code MUST NOT call a [[drop hook]] (FS-VAL-0014).
+
+```firescript invalid FS-VAL-0014
+f: File = open(&quot;a.txt&quot;);
+f.drop();
+</code></pre>
+<p>r[value.drop.14]
+A method named <code>drop</code> that is not a valid [[drop hook]] MUST be rejected (FS-VAL-0015).</p>
+<p>```firescript invalid FS-VAL-0015
+unique class File {
+    handle: int64;
+    fn drop(&amp;this) { closeHandle(this.handle); }
+}</p>
+<pre><code>
+#### Dynamic semantics
+
+r[value.drop.1]
+A [[value]] that was not [[move|moved]] out MUST be [[drop|dropped]] exactly once.
+
+r[value.drop.2]
+A [[value]] held by a [[binding]] is [[drop|dropped]] at the end of the scope that declares the
+[[binding]], unless it has been [[move|moved]] out.
+
+r[value.drop.3]
+[[binding|Bindings]] declared in the same scope are [[drop|dropped]] in the reverse of their
+declaration order.
+
+r[value.drop.4]
+By-[[value]] parameters are the function's own locals and are [[drop|dropped]] after all locals of
+the function body.
+
+r[value.drop.5]
+Leaving a scope early, by `return`, `break`, or `continue`, [[drop|drops]] in the same order every
+[[binding]] of every scope being left.
+
+r[value.drop.6]
+Assigning to a [[binding]] that holds a [[value]] [[drop|drops]] the previous [[value]], after the
+right-hand side has been evaluated and before the new [[value]] is stored.
+
+r[value.drop.7]
+When a class instance is [[drop|dropped]], its [[drop hook]] (if any) runs first, then its fields
+are [[drop|dropped]] in the reverse of their declaration order, then its base class part is
+[[drop|dropped]] by the same rule.
+
+r[value.drop.8]
+The elements of a fixed-size array are [[drop|dropped]] in the reverse of their index order.
+
+r[value.drop.9]
+A temporary that is not [[move|moved]] anywhere is [[drop|dropped]] at the end of the full statement
+that created it.
+
+r[value.drop.10]
+Module-level variables are [[drop|dropped]] at normal program end, in the reverse of their
+initialization order ([[decl.init.1]]).
+
+r[value.drop.11]
+Leaving a scope because an [[exception]] propagates [[drop|drops]] its [[binding|bindings]] in the same
+order as an early exit ([[value.drop.5]]).
+
+r[value.drop.15]
+An [[exception]] thrown by a [[drop hook]] while another [[exception]] is propagating terminates the program
+immediately, without further drops.
+
+#### Notes
+
+A value is dropped at the end of its scope, not after its last use, so that types whose cleanup is
+the point (a lock guard, a timer, a scope-exit action) behave predictably: such a value is never
+used again after it is created. An implementation MAY release the memory of a value that has no
+[[drop hook]] earlier, since nothing can observe it; a value with a [[drop hook]] is always
+[[drop|dropped]] at the end of its scope.
+
+Dropping a `Box&lt;T&gt;` that holds an instance of a subclass of `T` drops that instance, not a `T`;
+chapter 11 states the rule.
+
+## 7.4 References
+
+### Reference types
+
+#### Syntax
+
+r[value.ref.1]
+`&amp;T` denotes a [[shared reference]] to a `T`, and `&amp;mut T` denotes a [[mutable reference]] to a `T`. A
+[[reference]] parameter is written `name: &amp;T` or `name: &amp;mut T`.
+
+r[value.ref.2]
+The receiver of an instance method is written `&amp;this` or `&amp;mut this`, or `this` when the method
+consumes the instance. The receiver of a [[constructor]] is `&amp;mut this`.
+
+r[value.ref.9]
+An argument for a `&amp;mut` parameter is written `&amp;mut` followed by a [[place]] or a temporary.
+
+r[value.ref.10]
+An argument for a `&amp;T` parameter is written as a plain expression; the borrow is implicit. (The explicit
+`&amp;mut x` for a mutable borrow is the current choice and may be revisited.)
+
+r[value.ref.15]
+`&amp;` followed by a [[place]] creates a [[shared reference]] to it. It may be written wherever a shared
+borrow would be implicit, and it is the only way to make an inferred generic type argument a
+[[reference]].
+
+```firescript valid
+g(&amp;d);   // g&lt;T&gt;(x: T): T is inferred as &amp;Doc; without the `&amp;`, T would be Doc and d would be copied
+</code></pre>
+<h4 id="legality_2">Legality<a class="headerlink" href="#legality_2" title="Permanent link">&para;</a></h4>
+<p>r[value.ref.11]
+An argument for a <code>&amp;mut</code> parameter MUST be written with <code>&amp;mut</code> (FS-VAL-0019).</p>
+<p>```firescript invalid FS-VAL-0019
+fn accumulate(total: &amp;mut int32, items: &amp;Array<int32>) { ... }
+accumulate(total, items);</p>
+<pre><code>
+```firescript valid
+accumulate(&amp;mut total, items);
+</code></pre>
+<p>r[value.ref.3]
+A [[reference-carrying]] [[value]] MUST NOT be stored in a module-level variable (FS-VAL-0005).</p>
+<p>```firescript invalid FS-VAL-0005
+s: string = "x";
+r: &amp;string = s;</p>
+<pre><code>
+r[value.ref.7]
+A [[reference]], including one held by a [[reference-carrying]] [[value]], MUST NOT be [[live]] after the
+[[value]] it refers to has been [[drop|dropped]] (FS-VAL-0017).
+
+```firescript invalid FS-VAL-0017
+o: Option&lt;&amp;string&gt; = None();
+{
+    s: string = &quot;x&quot;;
+    o = Some(s);
+}
+println(o.isSome());
+</code></pre>
+<p>r[value.ref.4]
+A function MAY return a [[reference-carrying]] [[value]] only if it is derived from [[reference-carrying]]
+parameters, from <code>this</code>, or from a constant module-level variable; otherwise it MUST be rejected
+(FS-VAL-0006).</p>
+<p>```firescript invalid FS-VAL-0006
+fn bad() -&gt; &amp;Point {
+    p: Point = Point(1, 2);
+    return p;
+}</p>
+<pre><code>
+```firescript valid
+const DEFAULTS: Config = Config(1);
+fn defaults() -&gt; &amp;Config { return DEFAULTS; }
+</code></pre>
+<p>r[value.ref.12]
+A method that returns a [[reference-carrying]] [[value]] MUST derive it from <code>this</code> (FS-VAL-0021).</p>
+<p>```firescript invalid FS-VAL-0021
+class Holder {
+    items: ArrayList<string>;
+    fn pick(&amp;this, other: &amp;string) -&gt; &amp;string { return other; }
+}</p>
+<pre><code>
+#### Static semantics
+
+r[value.ref.5]
+A [[reference-carrying]] [[value]] returned by a method refers into `this`.
+
+r[value.ref.13]
+A [[reference-carrying]] [[value]] returned by a function that is not a method refers into all of that
+function's [[reference-carrying]] parameters, and all of them stay borrowed for as long as the
+returned [[value]] is [[live]].
+
+r[value.ref.14]
+Applying `&amp;mut` to a [[place]] whose type is `&amp;mut T` reborrows it: it creates a new [[mutable reference]]
+to the same [[value]], and the original is not [[live]] while the new one is.
+
+r[value.ref.8]
+A [[reference]] copied from a [[shared reference]] refers to the same [[value]]; a type is
+[[reference-carrying]] if it is a [[reference]], or has a field or a variant payload whose type is
+[[reference-carrying]], including through type arguments (so `Option&lt;&amp;T&gt;` is [[reference-carrying]]).
+
+r[value.ref.6]
+A [[reference]] is not reseatable: once a [[binding]] holds a [[reference]] to a [[value]], it
+cannot be made to refer to another.
+
+r[value.ref.16]
+A [[reference]] is transparent: there is no dereference operator, and a [[reference]] used where a
+[[value]] is expected designates the [[value]] it refers to.
+
+### Exclusivity
+
+#### Legality
+
+r[value.excl.1]
+While a [[mutable reference]] to a [[value]] is [[live]], no other [[reference]], shared or mutable,
+to that [[value]] MUST be [[live]] (FS-VAL-0007).
+
+```firescript invalid FS-VAL-0007
+a: Doc = Doc(&quot;a&quot;);
+m: &amp;mut Doc = &amp;mut a;
+r: &amp;Doc = a;
+m.title = &quot;b&quot;;
+println(r.title);
+</code></pre>
+<p>r[value.excl.5]
+A [[value]] MUST NOT be assigned, mutated, or [[move|moved]] directly while any [[reference]] to it is
+[[live]] (FS-VAL-0023).</p>
+<p>```firescript invalid FS-VAL-0023
+d: Doc = Doc("a");
+r: &amp;Doc = d;
+d.title = "b";
+println(r.title);</p>
+<pre><code>
+r[value.excl.6]
+While a [[reference]] into a module-level variable that is not constant is [[live]], the program MUST NOT
+call a function that may access that variable (FS-VAL-0024). A [[reference]] passed to a call, as an
+argument or as the receiver, is [[live]] during the call.
+
+```firescript invalid FS-VAL-0024
+names: string[] = [&quot;a&quot;, &quot;b&quot;];
+fn rename() { names[0] = &quot;z&quot;; }
+fn f() {
+    first: &amp;string = names[0];
+    rename();
+    println(first);
+}
+</code></pre>
+<h4 id="static-semantics_2">Static semantics<a class="headerlink" href="#static-semantics_2" title="Permanent link">&para;</a></h4>
+<p>r[value.excl.2]
+A [[reference]] is [[live]] from its creation until its last use in its block. If it is used inside a
+loop that does not contain its creation, it is [[live]] for the whole loop.</p>
+<p>r[value.excl.3]
+A [[reference-carrying]] [[value]] holds every [[reference]] it contains, and those [[reference|references]]
+are [[live]] as long as the [[value]] is.</p>
+<p>r[value.excl.4]
+A [[reference-carrying]] [[value]] whose type has a [[drop hook]], directly or through a field, is
+[[live]] until it is [[drop|dropped]].</p>
+<p>r[value.excl.7]
+A function may access a module-level variable if its body names the variable, or if it may call a
+function that may access it. A call through an interface or a base class may call any implementation.</p>
+<h2 id="75-final-and-const">7.5 Final and const<a class="headerlink" href="#75-final-and-const" title="Permanent link">&para;</a></h2>
+<h4 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h4>
+<p>r[value.const.1]
+<code>final</code> before a [[binding]] declaration makes that [[binding]] final, and <code>const</code> makes it constant.</p>
+<h4 id="static-semantics_3">Static semantics<a class="headerlink" href="#static-semantics_3" title="Permanent link">&para;</a></h4>
+<p>r[value.const.6]
+A constant [[binding]] is also final.</p>
+<p>r[value.const.4]
+A <code>&amp;this</code> method is a const method, and only const methods can be called through a
+[[shared reference]].</p>
+<h4 id="legality_3">Legality<a class="headerlink" href="#legality_3" title="Permanent link">&para;</a></h4>
+<p>r[value.const.2]
+A final [[binding]] MUST NOT be reassigned (FS-VAL-0008).</p>
+<p>```firescript invalid FS-VAL-0008
+final count: int32 = 1;
+count = 2;</p>
+<pre><code>
+```firescript invalid FS-VAL-0008
+const MAX: int32 = 100;
+MAX = 200;
+</code></pre>
+<p>r[value.const.7]
+A constant [[binding]] MUST NOT be mutated: no assignment to a field of it, no <code>&amp;mut</code> borrow of it, and
+no call of a <code>&amp;mut this</code> method on it (FS-VAL-0022).</p>
+<p>```firescript invalid FS-VAL-0022
+const p: Point = Point(1, 2);
+p.x = 5;</p>
+<pre><code>
+r[value.const.3]
+Access through a [[shared reference]] is read-only, to any depth: it MUST NOT assign to a field or
+call a method that takes `&amp;mut this` (FS-VAL-0009).
+
+```firescript invalid FS-VAL-0009
+fn rename(d: &amp;Doc) { d.title = &quot;b&quot;; }
+</code></pre>
+<p>r[value.const.5]
+A final or constant field MUST NOT be assigned outside a [[constructor]] (FS-VAL-0010).</p>
+<p><code>firescript invalid FS-VAL-0010
+class Config {
+    final name: string;
+    fn Config(&amp;mut this, name: string) { this.name = move name; }
+    fn rename(&amp;mut this) { this.name = "x"; }
+}</code></p>
+<h4 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h4>
+<p><code>final</code> means "no further change to the binding", as on a class (cannot be subclassed) and, later, a
+method (cannot be overridden). <code>const</code> is stronger: the value is immutable too. A constant
+[[binding]] of reference type does not make the referent constant; that is decided by <code>&amp;</code> versus
+<code>&amp;mut</code>.</p>
+<p>Const and [[exclusive|exclusivity]] are one mechanism: shared access is read-only, and mutable
+access is exclusive. They are implemented together.</p>
+<p>Out of scope for 1.0.0: a <code>mutable</code> field escape hatch, and <code>Shared&lt;T&gt;</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 Alec Jensen
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.path", "navigation.instant", "navigation.instant.prefetch", "navigation.instant.preview", "navigation.tracking", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,2717 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://firescript.alecj.com/spec/06-declarations/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>6. Declarations and visibility - firescript</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Lexend:300,300i,400,400i,700,700i%7CFira+Code:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Lexend";--md-code-font:"Fira Code"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#6-declarations-and-visibility" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="firescript" class="md-header__button md-logo" aria-label="firescript" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            firescript
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              6. Declarations and visibility
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="red" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alec-jensen/firescript" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alec-jensen/firescript
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/overview/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../benchmarks.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="firescript" class="md-nav__button md-logo" aria-label="firescript" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    firescript
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alec-jensen/firescript" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alec-jensen/firescript
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Types & Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operators
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arrays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/control_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/functions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Functions & Methods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Classes & Inheritance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/scoping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoping Rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/type_system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Type System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/memory_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/error_handling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Error Handling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/modules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Imports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_14" id="__nav_2_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standard Library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Standard Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/fs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Math
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/regex/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Regex
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/cli_args/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Arguments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Types
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kiln
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    kiln
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kiln/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kiln/manifest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#61-modifiers-and-visibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 Modifiers and visibility
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6.1 Modifiers and visibility">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#modifiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modifiers
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Modifiers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#visibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visibility
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Visibility">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#62-classes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2 Classes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6.2 Classes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#class-declarations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Class declarations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Class declarations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Fields">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Methods
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Methods">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#65-enums" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.5 Enums
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6.5 Enums">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#66-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.6 Functions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6.6 Functions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#function-declarations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Function declarations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Function declarations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#function-interfaces-and-lambdas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Function interfaces and lambdas
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Function interfaces and lambdas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#initialization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Initialization
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Initialization">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/alec-jensen/firescript/edit/master/docs/spec/06-declarations.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="6-declarations-and-visibility">6. Declarations and visibility<a class="headerlink" href="#6-declarations-and-visibility" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>Draft. Source: <a href="../../internal/language_model_redesign/">language_model_redesign.md</a> §4 and
+§5.4–§5.8. Every open point is marked TBD; nothing here is verified until it is recorded in
+<a href="../review.json">review.json</a>.</p>
+</blockquote>
+<p>A declaration introduces a name. This chapter covers the declarations of functions, classes,
+interfaces, enums, and variables, and the visibility of class [[member|members]]. Chapter 7 defines
+what values do; chapter 9 defines modules, imports, and exports.</p>
+<h2 id="61-modifiers-and-visibility">6.1 Modifiers and visibility<a class="headerlink" href="#61-modifiers-and-visibility" title="Permanent link">&para;</a></h2>
+<h3 id="modifiers">Modifiers<a class="headerlink" href="#modifiers" title="Permanent link">&para;</a></h3>
+<h4 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h4>
+<p>r[decl.mod.1]
+A declaration may carry modifiers before its keyword or name. The modifiers are <code>private</code>,
+<code>protected</code>, <code>internal</code>, <code>public</code>, <code>static</code>, <code>final</code>, <code>const</code>, <code>abstract</code>, <code>unique</code>, and <code>override</code>.
+They may appear in any order.</p>
+<h4 id="legality">Legality<a class="headerlink" href="#legality" title="Permanent link">&para;</a></h4>
+<p>r[decl.mod.2]
+A modifier MUST NOT be repeated on one declaration (FS-DECL-0001).</p>
+<p>```firescript invalid FS-DECL-0001
+class Doc {
+    public public title: string;
+}</p>
+<pre><code>
+r[decl.mod.3]
+A declaration MUST NOT carry more than one of `private`, `protected`, `internal`, and `public`
+(FS-DECL-0002).
+
+```firescript invalid FS-DECL-0002
+class Doc {
+    private public title: string;
+}
+</code></pre>
+<p>r[decl.mod.4]
+A modifier MUST NOT be applied to a kind of declaration it does not apply to (FS-DECL-0003). The
+visibility modifiers apply only to [[member|members]] of a class. <code>static</code> applies to fields and
+methods. <code>abstract</code> applies to classes and methods. <code>unique</code> applies to classes. <code>override</code> applies
+to methods. <code>final</code> applies to classes, methods, fields, and variables. <code>const</code> applies to fields
+and variables.</p>
+<p>```firescript invalid FS-DECL-0003
+public fn helper() -&gt; void { }</p>
+<pre><code>
+```firescript invalid FS-DECL-0003
+unique enum Color { Red, Green }
+</code></pre>
+<h3 id="visibility">Visibility<a class="headerlink" href="#visibility" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_1">Syntax<a class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h4>
+<p>r[decl.vis.1]
+The visibility of a [[member]] is <code>private</code>, <code>protected</code>, <code>internal</code>, or <code>public</code>, written as a
+modifier on the [[member]].</p>
+<h4 id="static-semantics">Static semantics<a class="headerlink" href="#static-semantics" title="Permanent link">&para;</a></h4>
+<p>r[decl.vis.2]
+A [[member]] declared without a visibility modifier is private.</p>
+<p>r[decl.vis.3]
+A private [[member]] is accessible only from the body of its own class, on any instance of that
+class.</p>
+<p>r[decl.vis.4]
+A protected [[member]] is accessible from the body of its own class, and from the body of a class
+derived from it, but in the derived class only through an expression whose type is that derived class
+or a subclass of it.</p>
+<p>r[decl.vis.5]
+An internal [[member]] is accessible from code in the same [[module]], whether or not that code is in
+a class related to the [[member]]'s class.</p>
+<p>r[decl.vis.6]
+A public [[member]] is accessible from any code that can name its class.</p>
+<p>r[decl.vis.7]
+Inheritance does not change the visibility of a [[member]]: a private [[member]] of a base class
+stays private to that class and is inaccessible in a derived class, a protected one stays protected,
+and a public one stays public.</p>
+<p>r[decl.vis.8]
+The <code>copy</code> and <code>drop</code> hooks carry no visibility modifier. The <code>copy</code> hook is public; the <code>drop</code> hook
+cannot be called by user code ([[value.drop.13]]).</p>
+<p>r[decl.vis.9]
+Copying, moving, and dropping a class instance operate on all of its fields, whatever their
+visibility.</p>
+<h4 id="legality_1">Legality<a class="headerlink" href="#legality_1" title="Permanent link">&para;</a></h4>
+<p>r[decl.vis.10]
+An access to a [[member]] MUST be permitted by the visibility of that [[member]] (FS-DECL-0004).</p>
+<p>```firescript invalid FS-DECL-0004
+class Doc {
+    title: string;                       // private
+    public fn Doc(&amp;mut this, t: string) { this.title = move t; }
+}
+d: Doc = Doc("a");
+println(d.title);</p>
+<pre><code>
+r[decl.vis.11]
+A `copy` or `drop` hook MUST NOT carry a visibility modifier (FS-DECL-0005).
+
+```firescript invalid FS-DECL-0005
+class Doc {
+    public fn drop(&amp;mut this) { }
+}
+</code></pre>
+<h4 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h4>
+<p>There is no <code>friend</code>. Code that needs access to the internals of a class in the same [[module]] uses
+<code>internal</code>. There is no combined <code>protected internal</code>.</p>
+<h2 id="62-classes">6.2 Classes<a class="headerlink" href="#62-classes" title="Permanent link">&para;</a></h2>
+<h3 id="class-declarations">Class declarations<a class="headerlink" href="#class-declarations" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h4>
+<p>r[decl.class.1]
+A class is declared with <code>class</code>, a name, optional type parameters, an optional <code>from</code> clause naming
+one base class, an optional <code>implements</code> clause naming interfaces, and a body of [[member|members]]
+in any order.</p>
+<p>```firescript valid
+class Student from Person implements Printable {
+    school: string;
+}</p>
+<pre><code>
+#### Static semantics
+
+r[decl.class.2]
+A class that names no base class derives from `Object` (chapter 11).
+
+r[decl.class.3]
+A class may be a base class unless it is declared `final`.
+
+#### Legality
+
+r[decl.class.4]
+A class MUST NOT be its own base class, directly or through other classes (FS-DECL-0006).
+
+```firescript invalid FS-DECL-0006
+class A from B { }
+class B from A { }
+</code></pre>
+<p>r[decl.class.5]
+The class named in a <code>from</code> clause MUST be a class that is not <code>final</code> (FS-DECL-0007).</p>
+<p>```firescript invalid FS-DECL-0007
+final class Token { }
+class Special from Token { }</p>
+<pre><code>
+r[decl.class.6]
+Each type named in an `implements` clause MUST be an interface (FS-DECL-0008).
+
+```firescript invalid FS-DECL-0008
+class Doc implements Person { }
+</code></pre>
+<h3 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_3">Syntax<a class="headerlink" href="#syntax_3" title="Permanent link">&para;</a></h4>
+<p>r[decl.field.1]
+A field is declared as <code>name: Type</code>, optionally followed by <code>= initializer</code>, with optional modifiers.</p>
+<h4 id="legality_2">Legality<a class="headerlink" href="#legality_2" title="Permanent link">&para;</a></h4>
+<p>r[decl.field.2]
+A field MUST NOT share its name with another field or with a method of the same class (FS-DECL-0009).</p>
+<p>```firescript invalid FS-DECL-0009
+class Doc {
+    title: string;
+    title: int32;
+}</p>
+<pre><code>
+r[decl.field.3]
+A field initializer MUST NOT use `this` (FS-DECL-0010).
+
+```firescript invalid FS-DECL-0010
+class Doc {
+    title: string = this.defaultTitle();
+}
+</code></pre>
+<p>r[decl.field.4]
+A static [[member]] of a generic class MUST NOT use the type parameters of the class (FS-DECL-0011).</p>
+<p>```firescript invalid FS-DECL-0011
+class Cache<T> {
+    static shared: T;
+}</p>
+<pre><code>
+#### Dynamic semantics
+
+r[decl.field.5]
+A static field exists once for the whole class, shared by every [[instantiation]] of a generic class.
+
+### Constructors
+
+#### Syntax
+
+r[decl.ctor.1]
+A [[constructor]] is declared with `fn`, the name of its class, the receiver `&amp;mut this`, and its
+parameters, with no return type.
+
+```firescript valid
+class Person {
+    name: string;
+    public fn Person(&amp;mut this, name: string) { this.name = move name; }
+}
+</code></pre>
+<p>r[decl.ctor.2]
+A derived class's [[constructor]] calls the base class [[constructor]] as <code>this.super(arguments)</code>.</p>
+<h4 id="static-semantics_1">Static semantics<a class="headerlink" href="#static-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[decl.ctor.3]
+A class may declare several [[constructor|constructors]]; they form an [[overload set]]
+([[decl.ovl.1]]).</p>
+<p>r[decl.ctor.4]
+A class that declares no [[constructor]] has an implicit public [[constructor]] with no parameters if
+every field has an initializer and its base class, if any, has an accessible [[constructor]] with no
+parameters. Otherwise the class has no [[constructor]].</p>
+<h4 id="legality_3">Legality<a class="headerlink" href="#legality_3" title="Permanent link">&para;</a></h4>
+<p>r[decl.ctor.5]
+A [[constructor]] MUST be declared with the name of its class, the receiver <code>&amp;mut this</code>, and no
+return type (FS-DECL-0012).</p>
+<p>```firescript invalid FS-DECL-0012
+class Person {
+    name: string;
+    public fn Person(&amp;this, name: string) { }
+}</p>
+<pre><code>
+r[decl.ctor.6]
+A class MUST NOT be instantiated unless it has an accessible [[constructor]] that accepts the
+arguments (FS-DECL-0013).
+
+```firescript invalid FS-DECL-0013
+class Counter { n: int32; }
+c: Counter = Counter();
+</code></pre>
+<p>r[decl.ctor.7]
+Every field of the class that has no initializer MUST be assigned on every path through a
+[[constructor]] before it finishes (FS-DECL-0014).</p>
+<p>```firescript invalid FS-DECL-0014
+class Person {
+    name: string;
+    age: int32;
+    public fn Person(&amp;mut this, name: string) { this.name = move name; }
+}</p>
+<pre><code>
+r[decl.ctor.8]
+Inside a [[constructor]], a field MUST NOT be read before it is assigned, and `this` MUST NOT be used
+as a whole until every field of the class has been assigned (FS-DECL-0015).
+
+```firescript invalid FS-DECL-0015
+class Person {
+    name: string;
+    age: int32;
+    public fn Person(&amp;mut this, name: string) {
+        println(this.age);
+        this.name = move name;
+        this.age = 0;
+    }
+}
+</code></pre>
+<p>r[decl.ctor.9]
+A [[constructor]] of a derived class MUST begin with <code>this.super(arguments)</code>, unless the base class
+has an accessible [[constructor]] with no parameters, in which case the call may be omitted and that
+[[constructor]] runs first (FS-DECL-0016).</p>
+<p>```firescript invalid FS-DECL-0016
+class Student from Person {
+    school: string;
+    public fn Student(&amp;mut this, school: string) { this.school = move school; }
+}</p>
+<pre><code>
+r[decl.ctor.10]
+`this.super(arguments)` MUST NOT appear anywhere except as the first statement of a [[constructor]]
+(FS-DECL-0017).
+
+```firescript invalid FS-DECL-0017
+class Student from Person {
+    public fn Student(&amp;mut this, n: string) {
+        println(n);
+        this.super(n);
+    }
+}
+</code></pre>
+<h4 id="dynamic-semantics">Dynamic semantics<a class="headerlink" href="#dynamic-semantics" title="Permanent link">&para;</a></h4>
+<p>r[decl.ctor.11]
+Constructing an instance runs the base class [[constructor]], then the field initializers in
+declaration order, then the body of the [[constructor]].</p>
+<p>r[decl.ctor.12]
+If a [[constructor]] ends abnormally, the fields assigned so far are [[drop|dropped]] in the reverse
+of their declaration order, the base class part is [[drop|dropped]] normally, and the [[drop hook]]
+of the class does not run.</p>
+<h3 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_4">Syntax<a class="headerlink" href="#syntax_4" title="Permanent link">&para;</a></h4>
+<p>r[decl.method.1]
+A method is declared with <code>fn</code>, a name, optional type parameters, a receiver, its parameters, and a
+return type, which is <code>-&gt; void</code> when the method returns nothing.</p>
+<h4 id="static-semantics_2">Static semantics<a class="headerlink" href="#static-semantics_2" title="Permanent link">&para;</a></h4>
+<p>r[decl.method.2]
+An instance method declares the receiver <code>&amp;this</code>, <code>&amp;mut this</code>, or <code>this</code> as its first parameter; a
+static method declares no receiver. A method whose receiver is <code>this</code> consumes its instance.</p>
+<p>r[decl.method.3]
+Within an instance method, <code>this</code> designates the instance the method was called on.</p>
+<h4 id="dynamic-semantics_1">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[decl.method.7]
+A call of a method whose receiver is <code>this</code> moves the receiver into the call: a [[place]] is
+[[move|moved]] from, and a temporary is consumed. Inside the method, <code>this</code> is a [[binding]] that owns
+the instance, and it is [[drop|dropped]] at the end of the method unless it was moved or returned.</p>
+<h4 id="legality_4">Legality<a class="headerlink" href="#legality_4" title="Permanent link">&para;</a></h4>
+<p>r[decl.method.4]
+An instance method MUST declare a receiver (FS-DECL-0018).</p>
+<p>```firescript invalid FS-DECL-0018
+class Person {
+    name: string;
+    public fn describe() -&gt; string { return "x"; }
+}</p>
+<pre><code>
+r[decl.method.5]
+A static method MUST NOT declare a receiver (FS-DECL-0019).
+
+```firescript invalid FS-DECL-0019
+class Person {
+    public static fn species(&amp;this) -&gt; string { return &quot;Homo sapiens&quot;; }
+}
+</code></pre>
+<p>r[decl.method.6]
+<code>this</code> MUST NOT be assigned to (FS-DECL-0020).</p>
+<p>```firescript invalid FS-DECL-0020
+class Person {
+    public fn reset(&amp;mut this, other: Person) { this = other; }
+}</p>
+<pre><code>
+### Static members
+
+#### Syntax
+
+r[decl.static.1]
+A static field or method is declared with the `static` modifier and is accessed as `ClassName.name`.
+
+#### Legality
+
+r[decl.static.2]
+A static [[member]] MUST NOT be accessed through an instance (FS-DECL-0021).
+
+```firescript invalid FS-DECL-0021
+p: Person = Person(&quot;a&quot;);
+s: string = p.species();
+</code></pre>
+<p>r[decl.static.3]
+A static method MUST NOT use <code>this</code> or any instance [[member]] of its class (FS-DECL-0022).</p>
+<p>```firescript invalid FS-DECL-0022
+class Person {
+    name: string;
+    public static fn peek() -&gt; string { return this.name; }
+}</p>
+<pre><code>
+## 6.3 Inheritance, overriding, and abstract classes
+
+### Overriding
+
+#### Syntax
+
+r[decl.over.1]
+A method that overrides a method of a base class, or implements an interface prototype, is declared
+with the `override` modifier.
+
+```firescript valid
+class Square from Shape {
+    public override fn describe(&amp;this) -&gt; string { return &quot;a square&quot;; }
+}
+</code></pre>
+<p>r[decl.over.2]
+<code>this.super.name(arguments)</code> calls the implementation of the method <code>name</code> in the base class
+directly, without dispatching on the actual class of the object.</p>
+<h4 id="static-semantics_3">Static semantics<a class="headerlink" href="#static-semantics_3" title="Permanent link">&para;</a></h4>
+<p>r[decl.over.3]
+A private [[member]] of a base class is not overridden: a method of a derived class with the same
+signature is unrelated to it. A static method is never overridden.</p>
+<p>r[decl.over.4]
+Methods are overridable unless declared <code>final</code>.</p>
+<h4 id="legality_5">Legality<a class="headerlink" href="#legality_5" title="Permanent link">&para;</a></h4>
+<p>r[decl.over.5]
+A method declared <code>override</code> MUST override a method of a base class or implement an interface
+prototype (FS-DECL-0023).</p>
+<p>```firescript invalid FS-DECL-0023
+class Square from Shape {
+    public override fn describ(&amp;this) -&gt; string { return "a square"; }
+}</p>
+<pre><code>
+r[decl.over.6]
+A method that overrides a method of a base class, or implements an interface prototype, MUST be
+declared `override` (FS-DECL-0024).
+
+```firescript invalid FS-DECL-0024
+class Square from Shape {
+    public fn describe(&amp;this) -&gt; string { return &quot;a square&quot;; }
+}
+</code></pre>
+<p>r[decl.over.7]
+An overriding method MUST have exactly the same parameter types, return type, receiver, and
+visibility as the method it overrides (FS-DECL-0025).</p>
+<p>```firescript invalid FS-DECL-0025
+class Square from Shape {
+    public override fn describe(&amp;mut this) -&gt; string { return "a square"; }
+}</p>
+<pre><code>
+r[decl.over.8]
+A method MUST NOT override a method declared `final` (FS-DECL-0026).
+
+```firescript invalid FS-DECL-0026
+class Shape {
+    public final fn describe(&amp;this) -&gt; string { return &quot;a shape&quot;; }
+}
+class Square from Shape {
+    public override fn describe(&amp;this) -&gt; string { return &quot;a square&quot;; }
+}
+</code></pre>
+<p>r[decl.over.9]
+<code>this.super.name(arguments)</code> MUST appear only in an instance method or [[constructor]] of a derived
+class (FS-DECL-0027).</p>
+<p>```firescript invalid FS-DECL-0027
+class Shape {
+    public fn describe(&amp;this) -&gt; string { return this.super.describe(); }
+}</p>
+<pre><code>
+#### Dynamic semantics
+
+r[decl.over.10]
+A call to an instance method selects the implementation in the most derived class of the object the
+call is made on.
+
+r[decl.over.11]
+While the [[constructor]] or the [[drop hook]] of a class is running, a call on `this` selects the
+implementation as if the object were an instance of that class.
+
+### Abstract classes
+
+#### Syntax
+
+r[decl.abs.1]
+An abstract class is declared with the `abstract` modifier. An abstract method is declared with the
+`abstract` modifier and a prototype instead of a body: `abstract fn name(&amp;this) -&gt; Type;`.
+
+#### Legality
+
+r[decl.abs.2]
+An abstract class MUST NOT be instantiated (FS-DECL-0028).
+
+```firescript invalid FS-DECL-0028
+abstract class Shape { }
+s: Shape = Shape();
+</code></pre>
+<p>r[decl.abs.3]
+An abstract method MUST be declared in an abstract class (FS-DECL-0029).</p>
+<p>```firescript invalid FS-DECL-0029
+class Shape {
+    public abstract fn area(&amp;this) -&gt; float64;
+}</p>
+<pre><code>
+r[decl.abs.4]
+A class that is not abstract MUST implement every abstract method it inherits and every prototype of
+every interface it implements (FS-DECL-0030).
+
+```firescript invalid FS-DECL-0030
+abstract class Shape {
+    public abstract fn area(&amp;this) -&gt; float64;
+}
+class Square from Shape { }
+</code></pre>
+<p>r[decl.abs.5]
+<code>abstract</code> MUST NOT be combined with <code>final</code> on a class (FS-DECL-0031).</p>
+<p>```firescript invalid FS-DECL-0031
+abstract final class Shape { }</p>
+<pre><code>
+r[decl.abs.6]
+An abstract method MUST NOT be `private` or `static` (FS-DECL-0032).
+
+```firescript invalid FS-DECL-0032
+abstract class Shape {
+    private abstract fn area(&amp;this) -&gt; float64;
+}
+</code></pre>
+<p>r[decl.abs.7]
+A [[binding]], field, array element, or by-value parameter MUST NOT have an abstract class type or an
+interface type, other than a function interface type ([[type.fn.1]], [[expr.lam.5]]) (FS-DECL-0033).</p>
+<p>```firescript invalid FS-DECL-0033
+abstract class Shape { }
+fn describe(s: Shape) -&gt; string { return "x"; }</p>
+<pre><code>
+## 6.4 Interfaces
+
+#### Syntax
+
+r[decl.iface.1]
+An interface is declared with `interface`, a name, optional type parameters, an optional `from` clause
+naming interfaces, and a body of method prototypes: `fn name(&amp;this, parameters) -&gt; Type;`.
+
+```firescript valid
+interface Comparable {
+    fn compare(&amp;this, other: &amp;Self) -&gt; int32;
+}
+</code></pre>
+<h4 id="static-semantics_4">Static semantics<a class="headerlink" href="#static-semantics_4" title="Permanent link">&para;</a></h4>
+<p>r[decl.iface.2]
+The methods of an interface are public.</p>
+<p>r[decl.iface.3]
+A class that implements an interface also implements every interface that interface names in its
+<code>from</code> clause.</p>
+<p>r[decl.iface.4]
+In an interface, <code>Self</code> denotes the type that implements it; in a class, <code>Self</code> denotes that class.</p>
+<h4 id="legality_6">Legality<a class="headerlink" href="#legality_6" title="Permanent link">&para;</a></h4>
+<p>r[decl.iface.5]
+A method of an interface MUST NOT have a body (FS-DECL-0034).</p>
+<p>```firescript invalid FS-DECL-0034
+interface Printable {
+    fn describe(&amp;this) -&gt; string { return "x"; }
+}</p>
+<pre><code>
+r[decl.iface.6]
+An interface MUST NOT declare fields, static [[member|members]], or [[constructor|constructors]]
+(FS-DECL-0035).
+
+```firescript invalid FS-DECL-0035
+interface Printable {
+    name: string;
+}
+</code></pre>
+<p>r[decl.iface.7]
+Each type named in the <code>from</code> clause of an interface MUST be an interface (FS-DECL-0036).</p>
+<p>```firescript invalid FS-DECL-0036
+interface Printable from Person { }</p>
+<pre><code>
+r[decl.iface.8]
+An interface that uses `Self` in a parameter type or a return type MUST NOT be used as a [[reference]]
+type (FS-DECL-0037).
+
+```firescript invalid FS-DECL-0037
+fn compareTo(a: &amp;Comparable, b: &amp;Comparable) -&gt; int32 { return 0; }
+</code></pre>
+<h2 id="65-enums">6.5 Enums<a class="headerlink" href="#65-enums" title="Permanent link">&para;</a></h2>
+<h4 id="syntax_5">Syntax<a class="headerlink" href="#syntax_5" title="Permanent link">&para;</a></h4>
+<p>r[decl.enum.1]
+An enum is declared with <code>enum</code>, a name, optional type parameters, an optional <code>implements</code> clause,
+and a body of variants separated by commas. A variant is a name, optionally followed by payload
+fields in parentheses, each written <code>name: Type</code>. A <code>;</code> after the last variant introduces
+[[member|members]], and is needed only if [[member|members]] follow.</p>
+<p>```firescript valid
+enum Shape {
+    Circle(radius: float64),
+    Rectangle(width: float64, height: float64),
+    Point;
+    public fn name(&amp;this) -&gt; string { return "shape"; }
+}</p>
+<pre><code>
+#### Static semantics
+
+r[decl.enum.2]
+An enum is implicitly final. Its variants and their payload fields are public.
+
+r[decl.enum.3]
+The [[member|members]] of an enum may be methods, static methods, and static fields.
+
+#### Legality
+
+r[decl.enum.4]
+The variants of an enum MUST have distinct names, and the payload fields of one variant MUST have
+distinct names (FS-DECL-0038).
+
+```firescript invalid FS-DECL-0038
+enum Color { Red, Red }
+</code></pre>
+<p>r[decl.enum.5]
+An enum MUST NOT declare instance fields or [[constructor|constructors]] (FS-DECL-0039).</p>
+<p>```firescript invalid FS-DECL-0039
+enum Color {
+    Red;
+    name: string;
+}</p>
+<pre><code>
+r[decl.enum.6]
+A variant MUST be constructed with exactly one argument for each of its payload fields, in
+declaration order (FS-DECL-0040).
+
+```firescript invalid FS-DECL-0040
+enum Shape { Circle(radius: float64), Point }
+s: Shape = Shape.Circle(1.0, 2.0);
+</code></pre>
+<h4 id="dynamic-semantics_2">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_2" title="Permanent link">&para;</a></h4>
+<p>r[decl.enum.7]
+A [[value]] of an enum is exactly one of its variants at a time, together with the payload of that
+variant.</p>
+<h4 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">&para;</a></h4>
+<p>An ordinal or <code>values()</code> list for tag-only variants, and conversion of a variant to an integer, are
+outside this draft. A payload is read only with <code>match</code> (chapter 5).</p>
+<h2 id="66-functions">6.6 Functions<a class="headerlink" href="#66-functions" title="Permanent link">&para;</a></h2>
+<h3 id="function-declarations">Function declarations<a class="headerlink" href="#function-declarations" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_6">Syntax<a class="headerlink" href="#syntax_6" title="Permanent link">&para;</a></h4>
+<p>r[decl.fn.1]
+A function is declared with <code>fn</code>, a name, optional type parameters, a parameter list, and a return
+type, which is <code>-&gt; void</code> when the function returns nothing. A parameter is <code>name: Type</code>,
+<code>name: &amp;Type</code>, or <code>name: &amp;mut Type</code>.</p>
+<p>```firescript valid
+fn add(a: int32, b: int32) -&gt; int32 {
+    return a + b;
+}</p>
+<pre><code>
+#### Static semantics
+
+r[decl.fn.2]
+Functions, classes, interfaces, and enums declared at the top level of a [[module]] are visible
+throughout that [[module]], in any order.
+
+#### Legality
+
+r[decl.fn.3]
+A function whose return type is not `void` MUST return a [[value]] on every path through its body
+(FS-DECL-0041).
+
+```firescript invalid FS-DECL-0041
+fn sign(n: int32) -&gt; int32 {
+    if (n &gt; 0) {
+        return 1;
+    }
+}
+</code></pre>
+<p>r[decl.fn.4]
+The parameters of a function MUST have distinct names (FS-DECL-0042).</p>
+<p>```firescript invalid FS-DECL-0042
+fn add(a: int32, a: int32) -&gt; int32 { return a; }</p>
+<pre><code>
+### Generators
+
+#### Syntax
+
+r[decl.gen.1]
+A function whose return type is `generator&lt;T&gt;` is a generator function. `yield` followed by an
+expression produces the next element of the sequence.
+
+```firescript valid
+fn countdown(n: int32) -&gt; generator&lt;int32&gt; {
+    while (n &gt; 0) {
+        yield n;
+        n = n - 1;
+    }
+}
+</code></pre>
+<h4 id="legality_7">Legality<a class="headerlink" href="#legality_7" title="Permanent link">&para;</a></h4>
+<p>r[decl.gen.2]
+<code>yield</code> MUST appear only in a generator function (FS-DECL-0043).</p>
+<p>```firescript invalid FS-DECL-0043
+fn f() -&gt; int32 {
+    yield 1;
+    return 0;
+}</p>
+<pre><code>
+r[decl.gen.3]
+A generator function MUST NOT return a [[value]] (FS-DECL-0044).
+
+```firescript invalid FS-DECL-0044
+fn f() -&gt; generator&lt;int32&gt; {
+    return 1;
+}
+</code></pre>
+<p>r[decl.gen.5]
+A generator function MUST NOT have a parameter whose type is [[reference-carrying]] (FS-DECL-0052).</p>
+<p>```firescript invalid FS-DECL-0052
+fn evens(nums: &amp;int32[]) -&gt; generator<int32> { }</p>
+<pre><code>
+#### Dynamic semantics
+
+r[decl.gen.4]
+Calling a generator function does not run its body; the body runs as the generator is consumed.
+
+### Overloading
+
+#### Static semantics
+
+r[decl.ovl.1]
+Functions, methods, and [[constructor|constructors]] that have the same name in the same scope form an
+[[overload set]].
+
+r[decl.ovl.2]
+A call to an [[overload set]] selects the one candidate that accepts the arguments. An unsuffixed
+numeric literal accepts any type it fits, and an argument written `&amp;mut x` accepts only a `&amp;mut`
+parameter.
+
+#### Legality
+
+r[decl.ovl.3]
+Two declarations in an [[overload set]] MUST NOT have the same parameter types (FS-DECL-0045).
+
+```firescript invalid FS-DECL-0045
+fn f(x: int32) -&gt; int32 { return x; }
+fn f(x: int32) -&gt; string { return &quot;x&quot;; }
+</code></pre>
+<p>r[decl.ovl.4]
+A call MUST NOT be accepted by more than one declaration of an [[overload set]]; the diagnostic SHOULD
+tell the user to suffix the literal or to use a typed variable (FS-DECL-0046).</p>
+<p>```firescript invalid FS-DECL-0046
+fn fun(x: int8) -&gt; void { }
+fn fun(x: int64) -&gt; void { }
+fun(1);</p>
+<pre><code>
+r[decl.ovl.5]
+A call MUST be accepted by at least one declaration of the [[overload set]] it names (FS-DECL-0047).
+
+```firescript invalid FS-DECL-0047
+fn fun(x: int8) -&gt; void { }
+fun(&quot;text&quot;);
+</code></pre>
+<h3 id="function-interfaces-and-lambdas">Function interfaces and lambdas<a class="headerlink" href="#function-interfaces-and-lambdas" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_7">Syntax<a class="headerlink" href="#syntax_7" title="Permanent link">&para;</a></h4>
+<p>r[decl.fi.1]
+A function interface is declared as <code>interface fn Name(parameters) -&gt; Type;</code>.</p>
+<p>```firescript valid
+interface fn Callback(a: int32, b: float64) -&gt; void;</p>
+<pre><code>
+r[decl.fi.3]
+A function interface is an interface with exactly one prototype. A function or lambda whose signature
+matches it converts to it; matching is structural, with no `implements`.
+
+#### Notes
+
+The syntax of a lambda and what it may capture are in chapter 4 ([[expr.lam.1]], [[expr.lam.4]]).
+
+## 6.7 Module-level variables and the entry point
+
+### Module-level variables
+
+#### Syntax
+
+r[decl.var.1]
+A module-level variable is declared as `name: Type = initializer;`, optionally with `final` or
+`const`.
+
+```firescript valid
+const MAX: int32 = 100;
+counter: int32 = 0;
+</code></pre>
+<h4 id="static-semantics_5">Static semantics<a class="headerlink" href="#static-semantics_5" title="Permanent link">&para;</a></h4>
+<p>r[decl.var.2]
+A module-level variable is private to its [[module]] unless it is exported (chapter 9).</p>
+<h4 id="legality_8">Legality<a class="headerlink" href="#legality_8" title="Permanent link">&para;</a></h4>
+<h3 id="initialization">Initialization<a class="headerlink" href="#initialization" title="Permanent link">&para;</a></h3>
+<h4 id="static-semantics_6">Static semantics<a class="headerlink" href="#static-semantics_6" title="Permanent link">&para;</a></h4>
+<p>r[decl.init.1]
+Module-level variables are initialized in the depth-first postorder of the import graph starting at the
+entry [[module]], skipping an edge to a [[module]] whose initialization is already in progress, and
+in source order within a [[module]]. The static fields of a class are initialized, in declaration
+order, at the position of the class in its [[module]].</p>
+<h4 id="legality_9">Legality<a class="headerlink" href="#legality_9" title="Permanent link">&para;</a></h4>
+<p>r[decl.init.2]
+An initializer MUST NOT read a module-level or static variable that is initialized later, whether
+directly or through a call that may access it ([[value.excl.7]]) (FS-DECL-0049).</p>
+<p>```firescript invalid FS-DECL-0049
+a: int32 = b + 1;
+b: int32 = 2;</p>
+<pre><code>
+#### Dynamic semantics
+
+r[decl.init.3]
+All module-level and static variables are initialized, in the order of [[decl.init.1]], before the
+entry point runs.
+
+### The entry point
+
+#### Syntax
+
+r[decl.main.1]
+The entry point of a program is the function `main` of the entry [[module]], declared
+`fn main() -&gt; void` with no parameters.
+
+```firescript valid
+fn main() -&gt; void {
+    println(&quot;hello&quot;);
+}
+</code></pre>
+<h4 id="legality_10">Legality<a class="headerlink" href="#legality_10" title="Permanent link">&para;</a></h4>
+<p>r[decl.main.2]
+The entry [[module]] of a program MUST declare <code>main</code> as <code>fn main() -&gt; void</code> (FS-DECL-0050).</p>
+<p>```firescript invalid FS-DECL-0050
+fn main(n: int32) -&gt; void { }</p>
+<pre><code>
+r[decl.main.3]
+Only declarations and variable initializers MAY appear at the top level of a [[module]]; a statement
+MUST NOT (FS-DECL-0051).
+
+```firescript invalid FS-DECL-0051
+println(&quot;hello&quot;);
+fn main() -&gt; void { }
+</code></pre>
+<h4 id="dynamic-semantics_3">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_3" title="Permanent link">&para;</a></h4>
+<p>r[decl.main.4]
+A program runs by initializing its variables ([[decl.init.3]]) and then calling <code>main</code>. When <code>main</code>
+returns, the module-level variables are [[drop|dropped]] ([[value.drop.10]]) and the program ends with
+status zero.</p>
+<h4 id="notes_2">Notes<a class="headerlink" href="#notes_2" title="Permanent link">&para;</a></h4>
+<p>The exact nonzero status is documented by the implementation. Exiting with a chosen status is a
+library function, not part of the language. Command-line arguments are a library concern.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 Alec Jensen
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.path", "navigation.instant", "navigation.instant.prefetch", "navigation.instant.preview", "navigation.tracking", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

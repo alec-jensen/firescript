@@ -1,0 +1,2522 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://firescript.alecj.com/spec/04-expressions/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>4. Expressions - firescript</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Lexend:300,300i,400,400i,700,700i%7CFira+Code:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Lexend";--md-code-font:"Fira Code"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#4-expressions" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="firescript" class="md-header__button md-logo" aria-label="firescript" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            firescript
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              4. Expressions
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="red" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alec-jensen/firescript" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alec-jensen/firescript
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/overview/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../benchmarks.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="firescript" class="md-nav__button md-logo" aria-label="firescript" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    firescript
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alec-jensen/firescript" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alec-jensen/firescript
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Types & Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operators
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arrays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/control_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/functions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Functions & Methods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Classes & Inheritance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/scoping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoping Rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/type_system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Type System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/memory_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/error_handling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Error Handling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/modules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Imports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_14" id="__nav_2_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standard Library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Standard Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/fs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Math
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/regex/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Regex
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/cli_args/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Arguments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/std/types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Types
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kiln
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    kiln
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kiln/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kiln/manifest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#41-evaluation-and-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Evaluation and places
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.1 Evaluation and places">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#evaluation-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evaluation order
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Evaluation order">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#places" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Places
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Places">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#42-literals-and-constant-expressions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Literals and constant expressions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.2 Literals and constant expressions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#literal-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Literal types
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Literal types">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calls
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Calls">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#44-operators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Operators
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.4 Operators">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#operand-types-and-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operand types and results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Operand types and results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arithmetic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arithmetic
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Arithmetic">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logical-operators-and-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logical operators and strings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Logical operators and strings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-conditional-expression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The conditional expression
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The conditional expression">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#precedence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Precedence
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Precedence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#45-assignment-increment-and-decrement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Assignment, increment, and decrement
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.5 Assignment, increment, and decrement">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#assignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assignment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Assignment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#46-comprehensions-and-f-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Comprehensions and f-strings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.6 Comprehensions and f-strings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#iteration-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Iteration sources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Iteration sources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        f-strings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="f-strings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#47-lambdas-and-closures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Lambdas and closures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.7 Lambdas and closures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lambda-expressions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lambda expressions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lambda expressions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#48-operators-of-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.8 Operators of types
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.8 Operators of types">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/alec-jensen/firescript/edit/master/docs/spec/04-expressions.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="4-expressions">4. Expressions<a class="headerlink" href="#4-expressions" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>Draft. Source: <a href="../../internal/language_model_redesign/">language_model_redesign.md</a> §14, §15, §16,
+and §18, with the operator and call parts of §2, §7, and §8. Every open point is marked TBD;
+nothing here is verified until it is recorded in <a href="../review.json">review.json</a>.</p>
+</blockquote>
+<p>This chapter defines expressions: how they are evaluated, how literals get their types, the
+operators, calls, comprehensions, f-strings, and lambdas. The types they work on are in chapter 3,
+and the way values are copied, moved, and borrowed is in chapter 7. Statements, including loops, are
+in chapter 5. The lexical forms of literals are in chapter 1.</p>
+<h2 id="41-evaluation-and-places">4.1 Evaluation and places<a class="headerlink" href="#41-evaluation-and-places" title="Permanent link">&para;</a></h2>
+<h3 id="evaluation-order">Evaluation order<a class="headerlink" href="#evaluation-order" title="Permanent link">&para;</a></h3>
+<h4 id="dynamic-semantics">Dynamic semantics<a class="headerlink" href="#dynamic-semantics" title="Permanent link">&para;</a></h4>
+<p>r[expr.eval.1]
+The operands of an operator, the arguments of a call, and the elements of an array literal are
+evaluated from left to right. The operands of <code>&amp;&amp;</code> and <code>||</code>, and the branches of a conditional, are
+evaluated only as their definitions say. No other evaluation order is possible.</p>
+<p>r[expr.eval.2]
+In an assignment <code>place = expression</code>, the subexpressions of the [[place]] are evaluated before the
+expression. In a compound assignment, the [[place]] is evaluated once.</p>
+<h3 id="places">Places<a class="headerlink" href="#places" title="Permanent link">&para;</a></h3>
+<h4 id="static-semantics">Static semantics<a class="headerlink" href="#static-semantics" title="Permanent link">&para;</a></h4>
+<p>r[expr.place.1]
+A [[place]] is a [[binding]], a field of a [[place]], an element of an array or a <code>string</code> held in a
+[[place]], or the [[value]] a [[reference]] refers to. A [[reference]] is transparent
+([[value.ref.16]]), so a [[reference]] used as a [[place]] designates its referent.</p>
+<p>r[expr.place.2]
+An expression that is not a [[place]], such as the result of a call or a literal, designates a
+temporary. A temporary may be borrowed with <code>&amp;</code> or <code>&amp;mut</code>, and it is [[drop|dropped]] at the end of the
+statement that created it ([[value.drop.9]]).</p>
+<h2 id="42-literals-and-constant-expressions">4.2 Literals and constant expressions<a class="headerlink" href="#42-literals-and-constant-expressions" title="Permanent link">&para;</a></h2>
+<h3 id="literal-types">Literal types<a class="headerlink" href="#literal-types" title="Permanent link">&para;</a></h3>
+<h4 id="static-semantics_1">Static semantics<a class="headerlink" href="#static-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[expr.ctx.1]
+An expression has an [[expected type]] when its context requires one: the initializer of a [[binding]]
+with a declared type; the right-hand side of an assignment; an argument for a parameter whose type is
+the same in every candidate of the [[overload set]]; the operand of <code>return</code>; an element of an array
+literal or the elements of an array with an [[expected type]]; a branch of a conditional; and an
+operand of a unary or binary operator, whose [[expected type]] is the [[expected type]] of the
+operator expression.</p>
+<p>r[expr.lit.1]
+An unsuffixed numeric literal has no type of its own; its type comes from its context, in this order:
+the [[expected type]] if it has one; otherwise the type of the other operand, if it is an operand of an
+arithmetic, comparison, or bitwise operator whose other operand has a type; otherwise <code>int32</code> for an
+integer literal and <code>float64</code> for a floating-point literal.</p>
+<p>r[expr.lit.2]
+A numeric literal with a suffix (<code>i8</code>, <code>u32</code>, <code>f64</code>, and so on) has the type the suffix names, and the
+implicit conversions of chapter 3 then apply to it as to any other [[value]].</p>
+<p>r[expr.lit.3]
+A <code>-</code> written directly in front of an unsuffixed numeric literal is part of the literal, so <code>-128</code> is a
+literal that fits <code>int8</code>.</p>
+<p>r[expr.lit.4]
+In an expression made only of literals and operators, the type given by the context applies to every
+literal in it, and each operation is evaluated in that type, so <code>(100 + 100) - 100</code> in <code>int8</code> overflows
+at its first operation.</p>
+<h4 id="legality">Legality<a class="headerlink" href="#legality" title="Permanent link">&para;</a></h4>
+<p>r[expr.lit.5]
+An integer literal MUST be representable in its type, and a floating-point literal MUST NOT overflow
+to infinity in its type (FS-EXPR-0001).</p>
+<p>```firescript invalid FS-EXPR-0001
+a: int8 = 200;
+b: int32 = 3000000000;</p>
+<pre><code>
+r[expr.lit.6]
+An integer literal MUST NOT take a floating-point type from its context, and a floating-point literal
+MUST NOT take an integer type (FS-EXPR-0002).
+
+```firescript invalid FS-EXPR-0002
+f: float64 = 5;
+</code></pre>
+<p>```firescript valid
+n: int8 = 3;
+m: int8 = n + 1;          // the literal 1 is an int8
+big: int64 = 3000000000;  // the literal is an int64</p>
+<pre><code>
+### Constant expressions
+
+#### Static semantics
+
+r[expr.const.1]
+A constant expression is a literal; an operator or a parenthesis applied to constant expressions; a
+`const` variable whose initializer is a constant expression; or `.length()` of an array of a fixed
+size. It is evaluated at compile time, with the semantics of this chapter.
+
+#### Notes
+
+A constant expression is needed where the language requires one, such as the size of an array type
+([[type.arr.5]]). A `const` variable whose initializer is not a constant expression is still valid
+but cannot be used there.
+
+## 4.3 Names, members, and calls
+
+### Member access
+
+#### Static semantics
+
+r[expr.member.1]
+`x.name` designates the field or the method `name` of the type of `x`, which may be a [[reference]] to
+it. Access is permitted only as [[decl.vis.10]] says.
+
+#### Legality
+
+r[expr.member.2]
+The type of `x` MUST have a [[member]] named `name` (FS-EXPR-0003).
+
+```firescript invalid FS-EXPR-0003
+p: Point = Point(1, 2);
+println(p.z);
+</code></pre>
+<h3 id="calls">Calls<a class="headerlink" href="#calls" title="Permanent link">&para;</a></h3>
+<h4 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h4>
+<p>r[expr.call.1]
+A call is <code>callee(arguments)</code>. The callee is a function name, <code>x.method</code>, <code>ClassName.method</code>, a
+[[constructor]] (<code>ClassName</code>), an enum variant (<code>EnumName.Variant</code>), or an expression of a function
+type. Type arguments may be written before the arguments: <code>f&lt;T&gt;(x)</code>.</p>
+<h4 id="static-semantics_2">Static semantics<a class="headerlink" href="#static-semantics_2" title="Permanent link">&para;</a></h4>
+<p>r[expr.call.2]
+In <code>x.method(arguments)</code>, the receiver <code>x</code> is borrowed for the call without a marker: a shared borrow
+for a <code>&amp;this</code> method and a mutable borrow for a <code>&amp;mut this</code> method, and the receiver is moved into the call
+for a <code>this</code> method. The receiver may be a temporary.</p>
+<p>r[expr.call.3]
+Which declaration a call selects, among those with the same name, is decided by [[decl.ovl.2]].</p>
+<h4 id="dynamic-semantics_1">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[expr.call.4]
+A call evaluates the callee, then its arguments from left to right, and then runs the body. An
+argument is passed as its parameter requires: by [[value]] ([[value.copy.5]]), as a shared borrow
+(implicit), or as a mutable borrow (<code>&amp;mut</code>, [[value.ref.11]]).</p>
+<p>r[expr.call.5]
+A [[value]] of function type or of a function interface type is called with call syntax, <code>f(arguments)</code>.</p>
+<h2 id="44-operators">4.4 Operators<a class="headerlink" href="#44-operators" title="Permanent link">&para;</a></h2>
+<h3 id="operand-types-and-results">Operand types and results<a class="headerlink" href="#operand-types-and-results" title="Permanent link">&para;</a></h3>
+<h4 id="static-semantics_3">Static semantics<a class="headerlink" href="#static-semantics_3" title="Permanent link">&para;</a></h4>
+<p>r[expr.op.1]
+The binary operators <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>&amp;</code>, <code>|</code>, <code>^</code>, and the comparison operators take two
+operands of numeric types, or of the other types listed in this section. If the types differ and one
+widens to the other ([[type.widen.1]]), the narrower operand is converted to the wider type, and the
+operation is done in that type.</p>
+<p>r[expr.op.2]
+The result of <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>&amp;</code>, <code>|</code>, <code>^</code> has the type of its operands after any
+widening. The result of a comparison operator, <code>&amp;&amp;</code>, <code>||</code>, and <code>!</code> is <code>bool</code>.</p>
+<h4 id="legality_1">Legality<a class="headerlink" href="#legality_1" title="Permanent link">&para;</a></h4>
+<p>r[expr.op.3]
+An operator MUST be applied only to operand types for which this section defines it (FS-EXPR-0004).</p>
+<p>```firescript invalid FS-EXPR-0004
+a: int32 = 1;
+b: float64 = 2.0;
+c: bool = true;
+x: int32 = a + b;
+y: int32 = a + c;</p>
+<pre><code>
+### Unary operators
+
+#### Static semantics
+
+r[expr.un.1]
+`-x` negates a signed integer or a floating-point number. `+x` is `x` for any number. `!x` is the
+logical negation of a `bool`. `~x` is the bitwise complement of an integer.
+
+#### Legality
+
+r[expr.un.2]
+Unary `-` MUST NOT be applied to an unsigned integer (FS-EXPR-0005).
+
+```firescript invalid FS-EXPR-0005
+u: uint32 = 5;
+v: uint32 = -u;
+</code></pre>
+<h4 id="dynamic-semantics_2">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_2" title="Permanent link">&para;</a></h4>
+<p>r[expr.un.3]
+<code>-x</code> throws when <code>x</code> is the minimum [[value]] of a signed integer type ([[err.op.4]]).</p>
+<h3 id="arithmetic">Arithmetic<a class="headerlink" href="#arithmetic" title="Permanent link">&para;</a></h3>
+<h4 id="dynamic-semantics_3">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_3" title="Permanent link">&para;</a></h4>
+<p>r[expr.arith.1]
+Integer <code>/</code> truncates toward zero, and integer <code>%</code> has the sign of the dividend, so that
+<code>(a / b) * b + a % b == a</code>. Division or remainder by zero throws ([[err.op.5]]), and so does the
+minimum [[value]] of a signed type divided by <code>-1</code> ([[err.op.4]]).</p>
+<p>r[expr.arith.2]
+<code>a ** b</code> is defined for integer operands and has the type of <code>a</code>. It is exact, <code>0 ** 0</code> is 1, a
+negative <code>b</code> throws <code>InvalidArgumentException</code>, and a result that is not representable throws
+([[err.op.4]]). The type of <code>b</code> may be any integer type.</p>
+<p>r[expr.arith.3]
+Floating-point <code>+</code>, <code>-</code>, <code>*</code>, and <code>/</code> follow [[type.float.2]] to [[type.float.5]]. Floating-point <code>%</code> is
+the exact remainder of a division truncated toward zero, with the sign of the dividend.</p>
+<p>r[expr.arith.4]
+Integer <code>+</code>, <code>-</code>, <code>*</code>, unary <code>-</code>, <code>++</code>, and <code>--</code> throw when the result is not representable
+([[err.op.4]]).</p>
+<h4 id="legality_2">Legality<a class="headerlink" href="#legality_2" title="Permanent link">&para;</a></h4>
+<p>r[expr.arith.5]
+<code>**</code> MUST NOT be applied to floating-point operands (FS-EXPR-0006).</p>
+<p>```firescript invalid FS-EXPR-0006
+x: float64 = 2.0 ** 0.5;</p>
+<pre><code>
+### Bitwise operators
+
+#### Static semantics
+
+r[expr.bit.1]
+`&amp;`, `|`, `^`, and `~` apply to integers and operate on their two's complement bits. `&lt;&lt;` and `&gt;&gt;` shift
+the left operand, an integer, by a count, which is an integer of any type; the result has the type of
+the left operand.
+
+r[expr.bit.2]
+`&gt;&gt;` copies the sign bit into the vacated positions for a signed type and shifts in zeros for an
+unsigned type. `&lt;&lt;` shifts in zeros and discards the bits shifted out.
+
+#### Dynamic semantics
+
+r[expr.bit.3]
+A shift whose count is negative, or at least the width of the left operand, throws
+`InvalidArgumentException`.
+
+### Comparison
+
+#### Static semantics
+
+r[expr.cmp.1]
+`==` and `!=` are defined for numeric types, `bool`, `char`, `string`, arrays of types that have them
+([[type.arr.14]]), and types that implement `Equatable` (section 4.8). `&lt;`, `&lt;=`, `&gt;`, and `&gt;=` are
+defined for numeric types, `char`, `string`, and types that implement `Comparable`.
+
+r[expr.cmp.2]
+`a &lt; b &lt; c` means `a &lt; b &amp;&amp; b &lt; c`, with `b` evaluated once. The same holds for any chain of `&lt;`, `&lt;=`,
+`&gt;`, and `&gt;=`. `==` and `!=` do not chain.
+
+```firescript valid
+in_range: bool = 0 &lt;= i &lt; n;
+</code></pre>
+<h4 id="dynamic-semantics_4">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_4" title="Permanent link">&para;</a></h4>
+<p>r[expr.cmp.3]
+Comparing two strings follows [[type.str.6]] and [[type.str.7]]; comparing floating-point numbers follows
+[[type.float.4]].</p>
+<h3 id="logical-operators-and-strings">Logical operators and strings<a class="headerlink" href="#logical-operators-and-strings" title="Permanent link">&para;</a></h3>
+<h4 id="dynamic-semantics_5">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_5" title="Permanent link">&para;</a></h4>
+<p>r[expr.log.1]
+<code>a &amp;&amp; b</code> evaluates <code>b</code> only if <code>a</code> is true, and <code>a || b</code> evaluates <code>b</code> only if <code>a</code> is false. Both
+operands are <code>bool</code>.</p>
+<p>r[expr.str.1]
+<code>a + b</code> for two strings is the string that is <code>a</code> followed by <code>b</code>. No other operand type is accepted:
+an operand that is not a string is converted with <code>toString()</code> or written in an f-string.</p>
+<h3 id="the-conditional-expression">The conditional expression<a class="headerlink" href="#the-conditional-expression" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_1">Syntax<a class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h4>
+<p>r[expr.cond.1]
+<code>a if c else b</code> is a conditional expression. It is right-associative.</p>
+<h4 id="legality_3">Legality<a class="headerlink" href="#legality_3" title="Permanent link">&para;</a></h4>
+<p>r[expr.cond.2]
+The condition <code>c</code> MUST be a <code>bool</code> (FS-EXPR-0007).</p>
+<p>```firescript invalid FS-EXPR-0007
+x: int32 = 1 if n else 2;</p>
+<pre><code>
+r[expr.cond.3]
+The two branches MUST convert to one common type, using the [[expected type]] (FS-EXPR-0008).
+
+```firescript invalid FS-EXPR-0008
+x: int32 = 1 if ok else &quot;two&quot;;
+</code></pre>
+<h4 id="dynamic-semantics_6">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_6" title="Permanent link">&para;</a></h4>
+<p>r[expr.cond.4]
+<code>c</code> is evaluated first, and then only the branch it selects.</p>
+<h3 id="precedence">Precedence<a class="headerlink" href="#precedence" title="Permanent link">&para;</a></h3>
+<h4 id="static-semantics_4">Static semantics<a class="headerlink" href="#static-semantics_4" title="Permanent link">&para;</a></h4>
+<p>r[expr.prec.1]
+From highest to lowest, the operators bind in this order: postfix (call, index and slice, <code>.</code>, <code>x++</code>,
+<code>x--</code>); <code>**</code>, which is right-associative and binds tighter than a unary operator on its left, so
+<code>-2 ** 2</code> is <code>-4</code>, and its exponent may be unary; the prefix operators (<code>+</code>, <code>-</code>, <code>!</code>, <code>~</code>, <code>++</code>, <code>--</code>,
+<code>move</code>, <code>&amp;</code>, <code>&amp;mut</code>); <code>*</code>, <code>/</code>, <code>%</code>; <code>+</code>, <code>-</code>; <code>&lt;&lt;</code>, <code>&gt;&gt;</code>; <code>&amp;</code>; <code>^</code>; <code>|</code>; the ordering comparisons;
+<code>==</code> and <code>!=</code>; <code>&amp;&amp;</code>; <code>||</code>; and <code>a if c else b</code>.</p>
+<h2 id="45-assignment-increment-and-decrement">4.5 Assignment, increment, and decrement<a class="headerlink" href="#45-assignment-increment-and-decrement" title="Permanent link">&para;</a></h2>
+<h3 id="assignment">Assignment<a class="headerlink" href="#assignment" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h4>
+<p>r[expr.assign.1]
+<code>place = expression;</code> assigns, and <code>place op= expression;</code> is the compound assignment, for <code>op</code> one of
+<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>**</code>, <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>&lt;&lt;</code>, and <code>&gt;&gt;</code>.</p>
+<h4 id="static-semantics_5">Static semantics<a class="headerlink" href="#static-semantics_5" title="Permanent link">&para;</a></h4>
+<p>r[expr.assign.2]
+Assignment is a statement and not an expression. <code>x op= e</code> means <code>x = x op e</code>, with the [[place]] of <code>x</code>
+evaluated once, and the result MUST convert to the type of <code>x</code> by an implicit conversion, so a result
+that is wider than <code>x</code> is an error.</p>
+<h4 id="legality_4">Legality<a class="headerlink" href="#legality_4" title="Permanent link">&para;</a></h4>
+<p>r[expr.assign.3]
+An assignment MUST NOT be used as an expression (FS-EXPR-0009).</p>
+<p>```firescript invalid FS-EXPR-0009
+if (x = 5) { }</p>
+<pre><code>
+#### Dynamic semantics
+
+r[expr.assign.4]
+An assignment evaluates the [[place]], then the expression, then [[drop|drops]] the previous [[value]]
+of the [[place]] ([[value.drop.6]]) and stores the new one.
+
+### Increment and decrement
+
+#### Syntax
+
+r[expr.inc.1]
+`x++` and `x--` are the postfix forms and `++x` and `--x` are the prefix forms. All four are expressions.
+
+#### Static semantics
+
+r[expr.inc.2]
+`x++` has the old [[value]] of `x` and then adds one; `++x` adds one and has the new [[value]]. `--`
+subtracts. The operand is a [[place]] holding an integer.
+
+#### Legality
+
+r[expr.inc.3]
+The operand of `++` or `--` MUST be a [[place]] of an integer type (FS-EXPR-0010).
+
+```firescript invalid FS-EXPR-0010
+f: float64 = 1.0;
+f++;
+</code></pre>
+<h4 id="dynamic-semantics_7">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_7" title="Permanent link">&para;</a></h4>
+<p>r[expr.inc.4]
+<code>++</code> and <code>--</code> throw when the result is not representable ([[err.op.4]]).</p>
+<h2 id="46-comprehensions-and-f-strings">4.6 Comprehensions and f-strings<a class="headerlink" href="#46-comprehensions-and-f-strings" title="Permanent link">&para;</a></h2>
+<h3 id="iteration-sources">Iteration sources<a class="headerlink" href="#iteration-sources" title="Permanent link">&para;</a></h3>
+<h4 id="static-semantics_6">Static semantics<a class="headerlink" href="#static-semantics_6" title="Permanent link">&para;</a></h4>
+<p>r[expr.iter.1]
+A <code>for</code> clause, here and in a loop statement, takes a source that is an array, a <code>string</code>, a slice, a
+generator, or a type that implements <code>Iterable</code> (chapter 11). The source is evaluated once.</p>
+<p>r[expr.iter.2]
+When the source is a plain [[place]], the variable is a [[shared reference]] to each element in turn.
+When it is <code>&amp;mut</code> followed by a [[place]], the variable is a [[mutable reference]] to each element.
+When it is <code>move</code> followed by a [[place]], or a temporary, the variable owns each element, and the
+source is consumed. For a generator, each produced element is owned by the variable.</p>
+<p>r[expr.iter.3]
+A variable may be written with an annotation, <code>x: T</code>. Unannotated, it has the type described above;
+annotated, it is a [[binding]] of type <code>T</code> initialized from each element by the implicit conversions, so
+<code>s: string</code> copies each element, <code>s: &amp;string</code> borrows it, and <code>n: int64</code> widens an <code>int32</code> element.</p>
+<h4 id="legality_5">Legality<a class="headerlink" href="#legality_5" title="Permanent link">&para;</a></h4>
+<p>r[expr.iter.4]
+The source of a <code>for</code> clause MUST be iterable (FS-EXPR-0011).</p>
+<p>```firescript invalid FS-EXPR-0011
+xs: ArrayList<int32> = [n for n in 5];</p>
+<pre><code>
+### Comprehensions
+
+#### Syntax
+
+r[expr.comp.1]
+`[e for x in source ...]` is a list comprehension. After the first `for` clause come any number of
+further `for` clauses and `if` clauses, which nest from left to right.
+
+```firescript valid
+squares: ArrayList&lt;int32&gt; = [n * n for n in nums];
+positives: ArrayList&lt;int32&gt; = [n for n in nums if n &gt; 0];
+clamped: ArrayList&lt;int32&gt; = [n if n &gt; 0 else 0 for n in nums];
+flat: ArrayList&lt;int32&gt; = [v for row in grid for v in row];
+texts: ArrayList&lt;string&gt; = [i.toString() for i in ints];
+</code></pre>
+<h4 id="static-semantics_7">Static semantics<a class="headerlink" href="#static-semantics_7" title="Permanent link">&para;</a></h4>
+<p>r[expr.comp.2]
+A comprehension has type <code>ArrayList&lt;T&gt;</code>, where <code>T</code> is the type of its element expression. Each variable
+is scoped to the comprehension.</p>
+<h4 id="dynamic-semantics_8">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_8" title="Permanent link">&para;</a></h4>
+<p>r[expr.comp.3]
+A comprehension builds its list eagerly, in order: for each element of the first source, the nested
+clauses run, and each element expression that passes every <code>if</code> clause is appended. Each appended
+element is a [[copy]] of the [[value]] of the element expression.</p>
+<p>r[expr.comp.4]
+If evaluating an element throws, the partial list is [[drop|dropped]] and the [[exception]] propagates.</p>
+<h3 id="f-strings">f-strings<a class="headerlink" href="#f-strings" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_3">Syntax<a class="headerlink" href="#syntax_3" title="Permanent link">&para;</a></h4>
+<p>r[expr.fstr.1]
+<code>f"..."</code> and <code>f"""..."""</code> are f-string literals. Inside one, <code>{expression}</code> and <code>{expression:spec}</code>
+embed an expression, and <code>{{</code> and <code>}}</code> are a literal <code>{</code> and <code>}</code>. The expression may be any
+expression, including a string literal.</p>
+<p>```firescript valid
+s: string = f"Count: {n}, padded: {n:05}, braces: {{}}";</p>
+<pre><code>
+#### Static semantics
+
+r[expr.fstr.2]
+An f-string has type `string`.
+
+#### Legality
+
+r[expr.fstr.3]
+The type of an embedded expression MUST have a method `toString()`, and, when a `spec` is given, a
+method `format(spec: string)` (FS-EXPR-0012).
+
+```firescript invalid FS-EXPR-0012
+s: string = f&quot;{Handle()}&quot;;
+</code></pre>
+<h4 id="dynamic-semantics_9">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_9" title="Permanent link">&para;</a></h4>
+<p>r[expr.fstr.4]
+The pieces of an f-string are evaluated from left to right. <code>{e}</code> contributes <code>e.toString()</code> and
+<code>{e:spec}</code> contributes <code>e.format("spec")</code>. The result is all the pieces joined.</p>
+<h2 id="47-lambdas-and-closures">4.7 Lambdas and closures<a class="headerlink" href="#47-lambdas-and-closures" title="Permanent link">&para;</a></h2>
+<h3 id="lambda-expressions">Lambda expressions<a class="headerlink" href="#lambda-expressions" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_4">Syntax<a class="headerlink" href="#syntax_4" title="Permanent link">&para;</a></h4>
+<p>r[expr.lam.1]
+A lambda is <code>fn(parameters) -&gt; T { body }</code>, optionally preceded by <code>move</code>. A parameter is <code>name</code> or
+<code>name: Type</code>, and <code>-&gt; T</code> may be left out.</p>
+<p>```firescript valid
+double: fn(int32) -&gt; int32 = fn(x) { return x * 2; };
+add: fn(int32) -&gt; int32 = fn(x: int32) -&gt; int32 { return x + 1; };</p>
+<pre><code>
+#### Static semantics
+
+r[expr.lam.2]
+The parameter types and the return type of a lambda come from its [[expected type]], which is a
+function type or a function interface type. Annotations are allowed and MUST agree with it.
+
+r[expr.lam.3]
+A lambda captures the variables of enclosing scopes that its body uses.
+
+r[expr.lam.4]
+A lambda without `move` captures by [[reference]]: a [[shared reference]] to a variable that its body
+only reads, and a [[mutable reference]] to a variable that its body assigns to or borrows mutably. It is
+[[reference-carrying]]. A lambda with `move` owns what it captures: a variable of a type that is not
+[[move-only]] is [[copy|copied]] into it, and one of a [[move-only]] type is [[move|moved]] into it.
+
+r[expr.lam.5]
+A lambda that captures nothing is a function [[value]]. Any lambda may be passed by [[value]] for a
+parameter of a function type, in which case the parameter takes the type of the lambda; it may also be
+borrowed with `&amp;` or `&amp;mut`, or put in a `Box&lt;fn(...)&gt;`.
+
+r[expr.lam.6]
+A lambda that only reads its captures may be called through a [[shared reference]]. A lambda that assigns
+to its captures may be called through a [[mutable reference]], or when owned. A lambda that moves a
+captured [[value]] out of itself may be called once, when owned.
+
+#### Legality
+
+r[expr.lam.7]
+A lambda whose parameter types cannot be determined from its [[expected type]] MUST annotate them
+(FS-EXPR-0013).
+
+```firescript invalid FS-EXPR-0013
+f = fn(x) { return x; };
+</code></pre>
+<p>r[expr.lam.8]
+A lambda that captures a variable MUST NOT be stored by [[value]] in a variable, a field, or an array
+element (FS-EXPR-0014).</p>
+<p>```firescript invalid FS-EXPR-0014
+limit: int32 = 10;
+f: fn(int32) -&gt; bool = fn(n) { return n &gt; limit; };</p>
+<pre><code>
+r[expr.lam.9]
+A lambda that assigns to its captures MUST NOT be called through a [[shared reference]]
+(FS-EXPR-0015).
+
+```firescript invalid FS-EXPR-0015
+fn run(f: &amp;fn(int32) -&gt; void) -&gt; void { f(1); }
+count: int32 = 0;
+run(fn(n) { count += 1; });
+</code></pre>
+<h4 id="dynamic-semantics_10">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_10" title="Permanent link">&para;</a></h4>
+<p>r[expr.lam.10]
+Calling a lambda runs its body with the parameters set to the arguments. A <code>return</code> in the body
+returns from the lambda only.</p>
+<h2 id="48-operators-of-types">4.8 Operators of types<a class="headerlink" href="#48-operators-of-types" title="Permanent link">&para;</a></h2>
+<h4 id="static-semantics_8">Static semantics<a class="headerlink" href="#static-semantics_8" title="Permanent link">&para;</a></h4>
+<p>r[expr.opif.1]
+Each operator that has no meaning built into the language for a type is provided by a method of a core
+interface, as [[lib.num.2]] lists: <code>Equatable</code> for <code>==</code> and <code>!=</code>, <code>Comparable</code> for the ordering
+comparisons, and <code>Number</code>, <code>Signed</code>, and <code>Integer</code> for the arithmetic, bitwise, and unary operators.
+The primitive types implement them ([[lib.num.3]]).</p>
+<p>r[expr.opif.2]
+A user-defined class or enum may implement these interfaces, and then the operator applies to it. In this
+draft the arithmetic and bitwise operators are defined only on two operands of the same type, giving a
+result of that type.</p>
+<p>r[expr.opif.3]
+Inside a generic definition, an operator applies to a [[value]] of a type parameter only if a [[bound]] of
+the parameter provides it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 Alec Jensen
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.path", "navigation.instant", "navigation.instant.prefetch", "navigation.instant.preview", "navigation.tracking", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

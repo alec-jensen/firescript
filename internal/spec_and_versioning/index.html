@@ -1400,6 +1400,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#decisions-continued-2026-11-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisions (continued, 2026-11-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#open-questions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1568,14 +1579,31 @@ platform API.</p>
 <li>The terminology (fls, fsc) is added to <code>CLAUDE.md</code> and used across the docs once the project
   starts changing the terminology everywhere, not before.</li>
 </ul>
+<h2 id="decisions-continued-2026-11-19">Decisions (continued, 2026-11-19)<a class="headerlink" href="#decisions-continued-2026-11-19" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One fls major per fsc major.</strong> An fsc is pinned to a single fls major and implements <em>every</em>
+  minor and patch of it up to its newest, for example an fsc implementing fls 1.11.4 supports
+  fls 1.0.0 through 1.11.4. There is no multi-major compatibility mode; dropping or adding an fls
+  major is a reason to bump the fsc major. (This is what makes feature gating necessary: fsc must
+  be able to behave as any older minor of its major.)</li>
+<li><strong>Standard library.</strong> The std library is bundled with fsc until there is a package manager with
+  a server, so the fls target and the std version do not interact yet. Revisit when kiln gains a
+  registry.</li>
+<li><strong>Reference split.</strong> The spec text carries no status markers; implementation status lives in a
+  table generated from the feature registry.</li>
+<li><strong>Diagnostic codes.</strong> The spec owns the <code>FS-AREA-NNNN</code> codes: each Legality rule states exactly
+  one code and a code belongs to exactly one rule, so a code identifies the violated rule. Areas
+  follow the spec chapters, not compiler phases. Codes are never reused. Diagnostics that are not
+  language-rule violations (internal errors, platform limits, directives) use a separate <code>FSC-*</code>
+  prefix and are not in the spec. The existing phase-named codes (<code>FS-PARSE-0001</code>, ...) must be
+  migrated; tests that annotate <code>//~ ERROR &lt;CODE&gt;</code> follow.</li>
+<li><strong>Conformance suite.</strong> Each <code>.fire</code> test records the spec section it covers, via a test-harness
+  directive (to be designed when the spec work starts).</li>
+</ul>
 <h2 id="open-questions">Open questions<a class="headerlink" href="#open-questions" title="Permanent link">&para;</a></h2>
 <ul>
-<li>How an fsc that implements several fls major versions (a compatibility mode) is expressed, if
-  that is ever wanted.</li>
-<li>How the target version interacts with the versions of the separately versioned standard library
-  that kiln pulls.</li>
 <li>How the existing <code>docs/reference</code> pages are split into normative specification text and the
-  implementation-status table.</li>
+  implementation-status table (mechanics; the principle is decided above).</li>
 </ul>
 
 
