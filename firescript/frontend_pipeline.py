@@ -5,6 +5,7 @@ stay in sync.
 """
 
 import os
+import re
 from typing import Tuple
 
 from lexer import Lexer, Token
@@ -15,11 +16,14 @@ from errors import (
     ImportSymbolNotFoundError,
     ImportSymbolNotExportedError,
     ImportSymbolConflictError,
+    SymbolNotImportedError,
 )
 from imports import (
     ModuleResolver,
     Module,
     build_merged_ast,
+    find_unimported_references,
+    import_statement_for,
     apply_symbol_aliases,
     CyclicImportException,
     ImportNotFoundException,
@@ -104,6 +108,13 @@ def tokenize_and_parse(source_text: str, file_path: str) -> Tuple[Parser, ASTNod
     )
     ast = parser_instance.parse()
     return parser_instance, ast, has_import_tokens
+
+
+def _locate_name(source: str, name: str, start: int) -> int:
+    """Offset of the first whole-word `name` at or after `start`, so a
+    diagnostic about a type annotation points at the type, not the variable."""
+    match = re.compile(r"\b" + re.escape(name) + r"\b").search(source or "", start)
+    return match.start() if match else start
 
 
 def resolve_imports_and_deferred_identifiers(
@@ -216,6 +227,16 @@ def resolve_imports_and_deferred_identifiers(
                 source_file=entry_mod.path,
             ),
             token=Token("IMPORT", "import", anchor.span[0]),
+        )
+    for name, node, module in find_unimported_references(merged_ast, entry_mod, topo):
+        parser_instance.report_error(
+            SymbolNotImportedError(
+                symbol=name,
+                module=module,
+                suggestion=import_statement_for(module, name),
+                source_file=entry_mod.path,
+            ),
+            token=Token("IDENTIFIER", name, _locate_name(parser_instance.file, name, node.index)),
         )
     setattr(merged_ast, "_resolver", resolver)
     _hydrate_parser_symbols_from_merged_ast(parser_instance, merged_ast)

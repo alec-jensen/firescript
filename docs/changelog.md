@@ -4,6 +4,9 @@ firescript follows [Semantic Versioning](https://semver.org/). This makes it eas
 
 ## Currently in Development
 
+### Breaking Changes
+- **Names must be imported.** Importing one name from a module no longer makes the rest of that module usable. Using a top-level name that only another module defines (a class, function or variable) without importing it, such as `HashMap` after `import @firescript/std.collections.ArrayList;` or `FileResult` after only `import @firescript/std.fs.File;`, is now the compile error `FS-IMP-0006` (`'HashMap' is defined in module '...' but not imported; add 'import @firescript/std.collections.HashMap;'`). It was previously accepted silently. Add the missing import, or import several names at once with `import @firescript/std.fs.{File, FileResult};`. Only the file you compile is checked.
+
 ### Bug Fixes
 - A generic function whose parameter is a generic class over the function's own type parameter (`fn printList<T>(&list: ArrayList<T>)`) can now be called with explicit type arguments (`printList<int32>(keys)`); it failed with `expected type ArrayList<T>, got ArrayList<int32>`.
 - Calling a method that an imported class does not have (`keys.length()` on an `ArrayList`, which has `size()`) no longer crashes the compiler with an internal "FIR verification failed" error; it is the normal `Type 'ArrayList<int32>' has no method 'length'` error.

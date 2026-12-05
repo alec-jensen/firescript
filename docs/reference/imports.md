@@ -149,6 +149,7 @@ import src.utils.utils.{helper, CONSTANT}
 - The compiler will resolve imports from the project root and report missing files or symbols.
 - Cyclic imports are reported as `FS-IMP-0002`; a missing module is `FS-IMP-0001`; importing a name a module does not define is `FS-IMP-0003`; importing a name it defines but does not `export` is `FS-IMP-0004`.
 - Two imported modules exporting the same top-level name, or the entry file defining a name it also explicitly imports, is `FS-IMP-0005`.
+- Importing one name from a module does not make the module's other names available: using a name that another module defines, without importing it (or wildcard-importing its module), is `FS-IMP-0006` (e.g. using `HashMap` after only `import @firescript/std.collections.ArrayList;`).
 
 ## Implementation Status
 

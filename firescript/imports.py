@@ -1,4 +1,5 @@
 import os
+import re
 import logging
 from typing import Dict, List, Optional, Tuple, Iterable
 from dataclasses import dataclass, field
@@ -263,6 +264,113 @@ class ModuleResolver:
 
         topo = [self.modules[d] for d in order]
         return entry_mod, topo
+
+
+_REFERENCE_DEFINITIONS = (
+    NodeTypes.FUNCTION_DEFINITION,
+    NodeTypes.GENERATOR_DEFINITION,
+    NodeTypes.CLASS_DEFINITION,
+    NodeTypes.VARIABLE_DECLARATION,
+)
+_TYPE_NAME = re.compile(r"[A-Za-z_]\w*")
+
+
+def import_statement_for(dotted_module: str, symbol: str) -> str:
+    """The `import` line that brings `symbol` of `dotted_module` into scope."""
+    if dotted_module.startswith("firescript."):
+        return f"import @firescript/{dotted_module[len('firescript.'):]}.{symbol};"
+    return f"import {dotted_module}.{symbol};"
+
+
+def find_unimported_references(
+    root: ASTNode, entry: Module, ordered: List[Module]
+) -> List[Tuple[str, ASTNode, str]]:
+    """References in the entry file to a top-level name that only another
+    module defines and the entry never imports.
+
+    Merging pulls in every export of each imported module (plus the private
+    helpers those need), so such a name resolves in the merged AST even though
+    the entry never asked for it. Returns (name, node, defining module), at
+    most one per name, in source order.
+    """
+    module_of_path = {m.path: m.dotted for m in ordered}
+    defined_elsewhere: Dict[str, str] = {}
+    for child in root.children or []:
+        name = getattr(child, "name", None)
+        source = getattr(child, "source_file", None)
+        if (
+            name
+            and child.node_type in _REFERENCE_DEFINITIONS
+            and source is not None
+            and source != entry.path
+        ):
+            defined_elsewhere.setdefault(name, module_of_path.get(source, source))
+    if not defined_elsewhere:
+        return []
+
+    modules = {m.dotted: m for m in ordered}
+    visible = {
+        c.name
+        for c in entry.ast.children
+        if c.node_type in _REFERENCE_DEFINITIONS and getattr(c, "name", None)
+    }
+    for imp in entry.imports:
+        if imp.kind == "symbols":
+            for sym in imp.symbols:
+                visible.add(sym.get("name"))
+                if sym.get("alias"):
+                    visible.add(sym["alias"])
+        else:
+            target = modules.get(imp.module_path)
+            if target is not None:
+                visible.update(target.exports)
+
+    type_params: set[str] = set()
+    found: Dict[str, Tuple[ASTNode, str]] = {}
+
+    def note(name: str, node: ASTNode) -> None:
+        if name in defined_elsewhere and name not in visible and name not in type_params:
+            found.setdefault(name, (node, defined_elsewhere[name]))
+
+    def note_type(type_str: Optional[str], node: ASTNode) -> None:
+        if type_str:
+            for name in _TYPE_NAME.findall(type_str):
+                note(name, node)
+
+    def collect_type_params(node: ASTNode) -> None:
+        type_params.update(getattr(node, "type_params", None) or [])
+        for child in node.children or []:
+            if child is not None:
+                collect_type_params(child)
+
+    def walk(node: ASTNode) -> None:
+        nt = node.node_type
+        if nt in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
+            note(node.name.split("<", 1)[0], node)
+        elif nt == NodeTypes.TYPE_METHOD_CALL:
+            note((getattr(node, "class_name", None) or "").split("<", 1)[0], node)
+        elif nt in (NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER, NodeTypes.CLASS_FIELD):
+            note_type(node.var_type, node)
+        elif nt in (
+            NodeTypes.FUNCTION_DEFINITION,
+            NodeTypes.GENERATOR_DEFINITION,
+            NodeTypes.CLASS_METHOD_DEFINITION,
+        ):
+            note_type(node.return_type, node)
+        elif nt == NodeTypes.CLASS_DEFINITION:
+            note_type(getattr(node, "base_class", None), node)
+        for child in node.children or []:
+            if child is not None:
+                walk(child)
+
+    for child in root.children or []:
+        if getattr(child, "source_file", None) == entry.path:
+            collect_type_params(child)
+    for child in root.children or []:
+        if getattr(child, "source_file", None) == entry.path:
+            walk(child)
+
+    return [(name, node, module) for name, (node, module) in sorted(found.items(), key=lambda kv: kv[1][0].index)]
 
 
 def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:

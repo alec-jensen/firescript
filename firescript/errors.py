@@ -132,6 +132,12 @@ class ImportSymbolConflictError(CompileTimeError):
     message_template = "Conflicting top-level symbol '{symbol}': defined in both '{first}' and '{second}'"
 
 
+class SymbolNotImportedError(CompileTimeError):
+    code = "FS-IMP-0006"
+    category = ErrorCategory.IMPORT
+    message_template = "'{symbol}' is defined in module '{module}' but not imported; add '{suggestion}'"
+
+
 # Additional Parser Errors for specific syntax issues
 class ExpectedTokenError(CompileTimeError):
     code = "FS-PARSE-0010"

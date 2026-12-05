@@ -1,0 +1,13 @@
+// Importing one name from a module does not import the rest of it: merging
+// pulls in every export of an imported module, so HashMap (same module as
+// ArrayList) and FileResult (same module as File) used to resolve without an
+// import of their own. FS-IMP-0006 now reports each name that is only
+// defined by another module and never imported, once, at its first use.
+import @firescript/std.collections.ArrayList;
+import @firescript/std.fs.File;
+
+fn main() -> void {
+    counts: HashMap<int32, int32> = HashMap<int32, int32>();  //~ ERROR FS-IMP-0006 @13
+    counts.set(1, 2);
+    result: FileResult = File("x.txt").read();  //~ ERROR FS-IMP-0006 @13
+}
