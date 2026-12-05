@@ -2295,6 +2295,17 @@ class FIRToFLIRLowering:
             else:
                 ret_type = ret
             result = self.rt_call(rt_name, args, ret_type, ctx)
+            if (
+                result is not None
+                and isinstance(ret, FLIRType)
+                and result.value_type != ret_type
+                and result.value_type.kind in _INT_KIND_NAMES
+                and ret_type.kind in _INT_KIND_NAMES
+            ):
+                # The runtime registry's return type wins inside rt_call (so
+                # fs_rt_str_char_code_at yields u8), but the intrinsic's own
+                # type is what its consumer declared (a `char` is an i8).
+                result = self._cvt_to(result, result.value_type, ret_type, ctx)
             if name == "free_shallow":
                 # ast_to_fir.py's _convert_super_call releases the
                 # temporary base-class object after splicing its fields

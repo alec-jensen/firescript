@@ -1,0 +1,37 @@
+// Regression: `for (ch: char in <string>)` failed to compile with an internal
+// FLIR verifier error ("slotstore('ch') value type 'u8' does not match
+// declared type 'i8'"): the per-character read returns the runtime's u8 but a
+// char variable is an i8, and no conversion was emitted between them. Only
+// `for (c: string in ...)` was covered before.
+import @firescript/std.io.println;
+
+fn word() -> string {
+    return "xyz";
+}
+
+s: string = "abc";
+for (ch: char in s) {
+    println(ch as string);
+}
+
+for (ch: char in word()) {
+    println(ch as string);
+}
+
+found: int32 = 0;
+for (ch: char in "banana") {
+    if ((ch as string) == "a") {
+        found += 1;
+    }
+}
+println(found);
+
+/* EXPECT
+a
+b
+c
+x
+y
+z
+3
+*/
