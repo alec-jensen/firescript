@@ -12,7 +12,7 @@ from harness.config import REPO_ROOT
 sys.path.insert(0, REPO_ROOT)
 sys.path.insert(0, os.path.join(REPO_ROOT, "firescript"))
 
-from firescript.lsp.lsp_members import member_completions, member_context  # noqa: E402
+from firescript.lsp.lsp_members import call_follows, call_snippet, member_completions, member_context  # noqa: E402
 from firescript.lsp.lsp_utils import try_parse  # noqa: E402
 
 _FILE = os.path.join(REPO_ROOT, "tests", "python", "lsp", "_probe.fire")
@@ -189,3 +189,23 @@ def test_builtin_methods_get_positional_parameter_names():
     entries = _complete('s: string = "x";\ns.|\n')
     t.require_eq(_params(entries, "trim"), [])
     t.require_eq(_params(entries, "substring"), ["arg1", "arg2"])
+
+
+def test_call_snippet_puts_a_tab_stop_on_each_parameter():
+    t.require_eq(call_snippet("readBytes", ["bytes"], False), "readBytes(${1:bytes})")
+    t.require_eq(call_snippet("pair", ["a", "b"], False), "pair(${1:a}, ${2:b})")
+
+
+def test_call_snippet_for_no_parameters_is_empty_parentheses():
+    t.require_eq(call_snippet("read", [], False), "read()")
+
+
+def test_call_snippet_is_none_for_non_callables_and_existing_calls():
+    t.require(call_snippet("status", None, False) is None)
+    t.require(call_snippet("read", [], True) is None)
+
+
+def test_call_follows_looks_past_the_word_at_the_cursor():
+    t.require(call_follows("helper(1, 2)", 3))
+    t.require(not call_follows("helper", 3))
+    t.require(not call_follows("helper + (1)", 3))

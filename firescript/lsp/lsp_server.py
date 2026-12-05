@@ -67,7 +67,11 @@ from lsprotocol.types import (
     Range,
 )
 
-from firescript.lsp.lsp_members import member_completions as _member_completions
+from firescript.lsp.lsp_members import (
+    call_follows as _call_follows,
+    call_snippet as _call_snippet,
+    member_completions as _member_completions,
+)
 from firescript.lsp.lsp_symbols import (
     build_symbol_map as _build_symbol_map,
     collect_import_symbols as _collect_import_symbols,
@@ -343,15 +347,6 @@ def goto_definition(ls: LanguageServer, params: DefinitionParams) -> Optional[Lo
     return None
 
 
-def _call_follows(source: str, offset: int) -> bool:
-    """True when the word at the cursor is already followed by `(`, so a
-    completion must not add a second pair."""
-    i = min(offset, len(source))
-    while i < len(source) and (source[i].isalnum() or source[i] == "_"):
-        i += 1
-    return source[i : i + 1] == "("
-
-
 def _completion_item(
     name: str,
     kind: Optional[CompletionItemKind],
@@ -362,13 +357,10 @@ def _completion_item(
     """A completion item; a callable inserts `name(...)`, with the cursor
     inside the parentheses (one tab stop per parameter) when it takes any."""
     item = CompletionItem(label=name, kind=kind, detail=detail or None)
-    if params is not None and not call_follows:
+    snippet = _call_snippet(name, params, call_follows)
+    if snippet is not None:
         item.insert_text_format = InsertTextFormat.Snippet
-        if params:
-            stops = ", ".join(f"${{{i}:{p}}}" for i, p in enumerate(params, start=1))
-            item.insert_text = f"{name}({stops})"
-        else:
-            item.insert_text = f"{name}()"
+        item.insert_text = snippet
     return item
 
 

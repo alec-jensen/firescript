@@ -363,7 +363,8 @@ Plain `assert` also works. Covers:
   server's member completion after `.`: receiver extraction (`member_context`), then the offered fields and
   methods for a variable of an imported class, a class imported by symbol, method-call and field-access
   chains, `this`, static vs instance members, enum variants, generic type-argument substitution
-  (`ArrayList<int32>.get`), and the `string`/array built-in methods; plus the empty-list and `None`
+  (`ArrayList<int32>.get`), the `string`/array built-in methods, and the call snippets inserted for a
+  method or function (`name(${1:param})`, `name()`, none when a `(` already follows); plus the empty-list and `None`
   (not a member position) fallbacks.
 - `tests/python/semantic/test_semantic_analyzer_internals.py` -- direct unit
   tests for `firescript/semantic_analyzer.py`'s less-common branches:

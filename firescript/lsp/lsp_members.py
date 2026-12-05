@@ -36,6 +36,27 @@ class _Type:
     is_array: bool = False
 
 
+def call_follows(source: str, offset: int) -> bool:
+    """True when the word at the cursor is already followed by `(`, so a
+    completion must not add a second pair."""
+    i = min(offset, len(source))
+    while i < len(source) and (source[i].isalnum() or source[i] == "_"):
+        i += 1
+    return source[i : i + 1] == "("
+
+
+def call_snippet(name: str, params: Optional[list[str]], already_called: bool) -> Optional[str]:
+    """LSP snippet text that inserts a call: `name(${1:a}, ${2:b})` with one
+    tab stop per parameter, or `name()` when there are none. None (insert the
+    bare name) for something that is not callable or is already followed by `(`."""
+    if params is None or already_called:
+        return None
+    if not params:
+        return f"{name}()"
+    stops = ", ".join("${" + f"{i}:{p}" + "}" for i, p in enumerate(params, start=1))
+    return f"{name}({stops})"
+
+
 def member_context(source: str, offset: int) -> Optional[tuple[str, str]]:
     """If the cursor sits right after `receiver.prefix`, return (receiver, prefix)."""
     offset = min(offset, len(source))
