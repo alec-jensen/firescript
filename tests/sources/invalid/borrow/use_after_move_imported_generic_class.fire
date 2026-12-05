@@ -1,0 +1,26 @@
+// Regression: a value of an imported generic class type (ArrayList<int32>)
+// passed to a function by value is moved, and using it afterwards is a
+// use-after-move error. The type was not recognized as Owned when the
+// generic template arrived with an import (only the bare template name was
+// registered), so no move was recorded and the mistake reached the FIR
+// verifier as an internal compiler error.
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+fn consume(list: ArrayList<int32>) -> void {
+    println(list.size());
+}
+
+fn consumeAny<T>(list: ArrayList<T>) -> void {
+    println(list.size());
+}
+
+fn main() -> void {
+    a: ArrayList<int32> = ArrayList<int32>();
+    consume(a);
+    println(a.size());  //~ ERROR FS-SEM-0001 @13
+
+    b: ArrayList<int32> = ArrayList<int32>();
+    consumeAny<int32>(b);
+    println(b.size());  //~ ERROR FS-SEM-0001 @13
+}

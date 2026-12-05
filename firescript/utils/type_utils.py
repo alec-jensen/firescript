@@ -34,6 +34,18 @@ def register_class(class_name: str, is_copyable: bool = False) -> None:
         _COPYABLE_CLASSES.remove(class_name)
 
 
+def _registered_name(base_type: str) -> str:
+    """The registry key for a class type. A generic instantiation such as
+    `ArrayList<int32>` is registered by the parser only when the template was
+    known while parsing; for a template that arrives with an import it is not,
+    so fall back to the template's own (bare) name, whose ownership category
+    every instantiation shares."""
+    if base_type in _USER_CLASSES or "<" not in base_type:
+        return base_type
+    template = base_type.split("<", 1)[0]
+    return template if template in _USER_CLASSES else base_type
+
+
 def is_copyable(base_type: str | None, is_array: bool) -> bool:
     """Return True if a value with the given base type and array flag is Copyable.
 
@@ -51,7 +63,7 @@ def is_copyable(base_type: str | None, is_array: bool) -> bool:
     if base_type in _COPYABLE_BASE:
         return True
     # Check copyable classes
-    if base_type in _COPYABLE_CLASSES:
+    if _registered_name(base_type) in _COPYABLE_CLASSES:
         return True
     return False
 
@@ -75,8 +87,9 @@ def is_owned(base_type: str | None, is_array: bool) -> bool:
     if base_type == "string":
         return True
     # User-defined classes are Owned unless copyable
-    if base_type in _USER_CLASSES:
-        return base_type not in _COPYABLE_CLASSES
+    name = _registered_name(base_type)
+    if name in _USER_CLASSES:
+        return name not in _COPYABLE_CLASSES
     # Everything else (primitives) is not Owned
     return False
 
