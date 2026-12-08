@@ -1020,6 +1020,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../types/" class="md-nav__link">
         
   
@@ -1329,6 +1357,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#iterating-keys-and-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Iterating: keys() and values()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#key-type-restrictions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1506,10 +1545,37 @@ for (pair: Pair&lt;int32, int32&gt; in enumerate(v)) {
     fn has(&amp;this, key: K) -&gt; bool;
     fn get(&amp;mut this, key: K) -&gt; V;
     fn remove(&amp;mut this, key: K) -&gt; V;
+
+    fn keys(&amp;this) -&gt; ArrayList&lt;K&gt;;
+    fn values(&amp;this) -&gt; ArrayList&lt;V&gt;;
 }
 </code></pre>
 <p>An open-addressing hash table with linear probing and tombstones, growing (capacity
 doubles, starting at 8) when the load factor crosses 70%.</p>
+<h3 id="iterating-keys-and-values">Iterating: <code>keys()</code> and <code>values()</code><a class="headerlink" href="#iterating-keys-and-values" title="Permanent link">&para;</a></h3>
+<p><code>keys()</code> returns a new <code>ArrayList&lt;K&gt;</code> with a copy of every key, and <code>values()</code> a new
+<code>ArrayList&lt;V&gt;</code> with every value. Both list entries in the table's internal slot order
+(not insertion order), and <code>values()[i]</code> belongs to <code>keys()[i]</code> as long as the map is not
+changed between the two calls. Loop over the result with an index loop or <code>enumerate</code>:</p>
+<pre><code class="language-firescript">import @firescript/std.collections.HashMap;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+counts: HashMap&lt;string, int32&gt; = HashMap&lt;string, int32&gt;();
+counts.set(&quot;apple&quot;, 3);
+counts.set(&quot;pear&quot;, 5);
+
+ks: ArrayList&lt;string&gt; = counts.keys();
+for (i: int32 = 0; i &lt; ks.size(); i++) {
+    println(ks.get(i));
+}
+</code></pre>
+<ul>
+<li><code>keys()</code> duplicates each key (a fresh string for a <code>string</code> key), so the returned list and the
+  map each own their keys: it is safe for any <code>K</code>, and the list stays valid when the map changes.</li>
+<li><code>values()</code> reads each value out <em>without</em> removing it, so, like <code>get()</code>, it is only safe for
+  Copyable-ish <code>V</code> (numeric types, <code>bool</code>, <code>char</code>).</li>
+</ul>
 <p><strong>Example:</strong></p>
 <pre><code class="language-firescript">import @firescript/std.collections.HashMap;
 import @firescript/std.io.println;

@@ -1020,6 +1020,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/std/process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/std/types/" class="md-nav__link">
         
   
@@ -1460,7 +1488,7 @@
 </tr>
 <tr>
 <td><code>syscall_exit(code)</code></td>
-<td><em>(planned)</em> Exits the process with exit code <code>code</code>.</td>
+<td>Exits the process with exit code <code>code</code> (returns <code>void</code>, never returns; no destructors run). Wrapped by <code>std.process.exit</code>.</td>
 <td>does not return</td>
 <td>does not return</td>
 </tr>

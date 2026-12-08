@@ -1216,6 +1216,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../std/process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../std/types/" class="md-nav__link">
         
   
@@ -1830,6 +1858,7 @@ import @firescript/std.math.sqrt as squareRoot
 <li>The compiler will resolve imports from the project root and report missing files or symbols.</li>
 <li>Cyclic imports are reported as <code>FS-IMP-0002</code>; a missing module is <code>FS-IMP-0001</code>; importing a name a module does not define is <code>FS-IMP-0003</code>; importing a name it defines but does not <code>export</code> is <code>FS-IMP-0004</code>.</li>
 <li>Two imported modules exporting the same top-level name, or the entry file defining a name it also explicitly imports, is <code>FS-IMP-0005</code>.</li>
+<li>Importing one name from a module does not make the module's other names available: using a name that another module defines, without importing it (or wildcard-importing its module), is <code>FS-IMP-0006</code> (e.g. using <code>HashMap</code> after only <code>import @firescript/std.collections.ArrayList;</code>).</li>
 </ul>
 <h2 id="implementation-status">Implementation Status<a class="headerlink" href="#implementation-status" title="Permanent link">&para;</a></h2>
 <ul>
