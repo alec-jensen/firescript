@@ -470,6 +470,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/style_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/variables/" class="md-nav__link">
         
   
@@ -817,10 +845,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
         
           
-          <label class="md-nav__link" for="__nav_2_14" id="__nav_2_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
             
   
   
@@ -838,8 +866,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_14">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1099,10 +1127,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_16" >
         
           
-          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_2_16" id="__nav_2_16_label" tabindex="0">
             
   
   
@@ -1120,8 +1148,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_15">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2172,6 +2200,7 @@
 <h2 id="currently-in-development">Currently in Development<a class="headerlink" href="#currently-in-development" title="Permanent link">&para;</a></h2>
 <h3 id="new-language-features">New Language Features<a class="headerlink" href="#new-language-features" title="Permanent link">&para;</a></h3>
 <ul>
+<li>Strings can be indexed: <code>s[i]</code> is the <code>char</code> at position <code>i</code>, with negative indices counting from the end. An out-of-range index traps with <code>IndexOutOfBounds</code>, and assigning to an element is a compile error. See <code>docs/reference/type_system.md</code>.</li>
 <li>Added <code>@firescript/std.process</code> with <code>exit(status: int32)</code>, which ends the program immediately with the given exit status from any depth of calls. Like a runtime trap it does not unwind: no destructors run and nothing is dropped. Output already printed is kept. See <code>docs/reference/std/process.md</code>.</li>
 <li>Added <code>keys()</code> and <code>values()</code> to <code>HashMap&lt;K,V&gt;</code>, each returning a new <code>ArrayList</code> (in the table's internal slot order, not insertion order; <code>values()[i]</code> matches <code>keys()[i]</code>). <code>keys()</code> copies every key, so it is safe for any <code>K</code> including <code>string</code>; <code>values()</code> has the same Copyable-only caveat as <code>get()</code>. <code>HashMap</code>'s internal <code>keys</code>/<code>values</code> storage fields were renamed <code>_keys</code>/<code>_values</code> to free the names. See <code>docs/reference/std/collections.md</code>.</li>
 </ul>
@@ -2187,6 +2216,8 @@
 </ul>
 <h3 id="bug-fixes">Bug Fixes<a class="headerlink" href="#bug-fixes" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>char</code> can now be used as a type in a file with no imports (<code>c: char = 'a';</code>, <code>-&gt; char</code>); it was rejected with <code>Expected type</code> because it had no type keyword.</li>
+<li>Two <code>char</code> values can now be compared with <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> (<code>if (ch == letter)</code>, <code>ch &gt;= 'a' &amp;&amp; ch &lt;= 'z'</code>); this was rejected with <code>Cannot compare types char and char</code>. Chars are ordered by their code.</li>
 <li><code>for (ch: char in someString)</code> now compiles; iterating a string with a <code>char</code> loop variable failed with an internal "FLIR verification failed" error (iterating with a <code>string</code> variable was unaffected).</li>
 <li>Using a value of an imported generic class (<code>ArrayList&lt;int32&gt;</code>, <code>HashMap&lt;K,V&gt;</code>, ...) after passing it to a function by value now reports the normal use-after-move error; it was not tracked as moved and crashed the compiler with an internal "FIR verification failed (FIRV-O1)" error. (Take it as <code>&amp;list</code> to borrow instead.)</li>
 <li>A generic function whose parameter is a generic class over the function's own type parameter (<code>fn printList&lt;T&gt;(&amp;list: ArrayList&lt;T&gt;)</code>) can now be called with explicit type arguments (<code>printList&lt;int32&gt;(keys)</code>); it failed with <code>expected type ArrayList&lt;T&gt;, got ArrayList&lt;int32&gt;</code>.</li>

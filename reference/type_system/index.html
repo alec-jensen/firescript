@@ -477,6 +477,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../style_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../variables/" class="md-nav__link">
         
   
@@ -916,6 +944,17 @@
   
     <nav class="md-nav" aria-label="String Type (string)">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#indexing-implemented" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Indexing [IMPLEMENTED]
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#string-methods-implemented" class="md-nav__link">
@@ -1614,10 +1653,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
         
           
-          <label class="md-nav__link" for="__nav_2_14" id="__nav_2_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
             
   
   
@@ -1635,8 +1674,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_14">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1896,10 +1935,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_16" >
         
           
-          <label class="md-nav__link" for="__nav_2_15" id="__nav_2_15_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_2_16" id="__nav_2_16_label" tabindex="0">
             
   
   
@@ -1917,8 +1956,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_15">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2290,6 +2329,17 @@
   
     <nav class="md-nav" aria-label="String Type (string)">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#indexing-implemented" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Indexing [IMPLEMENTED]
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#string-methods-implemented" class="md-nav__link">
@@ -3111,6 +3161,15 @@ string&quot;;
 <li>Concatenation: <code>+</code></li>
 <li>Comparison: <code>==</code>, <code>!=</code></li>
 </ul>
+<h4 id="indexing-implemented">Indexing [IMPLEMENTED]<a class="headerlink" href="#indexing-implemented" title="Permanent link">&para;</a></h4>
+<p><code>s[i]</code> is the <code>char</code> at position <code>i</code>, where <code>i</code> is any integer type. A negative <code>i</code> counts from the
+end (<code>s[-1]</code> is the last character). An index outside <code>[-length, length)</code> traps with
+<code>IndexOutOfBounds</code>. Strings are immutable, so <code>s[i] = c</code> is a compile error. A string literal cannot
+be indexed directly; store it in a variable first.</p>
+<pre><code class="language-firescript">colors: string = &quot;roygbv&quot;;
+first: char = colors[0];    // 'r'
+last: char = colors[-1];    // 'v'
+</code></pre>
 <h4 id="string-methods-implemented">String methods [IMPLEMENTED]<a class="headerlink" href="#string-methods-implemented" title="Permanent link">&para;</a></h4>
 <p>All methods borrow the string and return a new value; the receiver is never changed.</p>
 <table>
