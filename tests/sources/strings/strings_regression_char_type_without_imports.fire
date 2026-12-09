@@ -1,0 +1,23 @@
+// Regression: `char` had no type keyword, so in a file with no imports every
+// `char` annotation was rejected ("Expected type", "Return type 'char' is not
+// a declared type parameter"); files with imports only accepted it because
+// unknown type names are tolerated there. Deliberately imports nothing.
+class Holder {
+    c: char;
+
+    fn Holder(&mut this, c: char) {
+        this.c = c;
+    }
+}
+
+fn same(c: char) -> char {
+    return c;
+}
+
+h: Holder = Holder(same('h'));
+letters: char[2] = ['a', 'b'];
+second: char = letters[1];
+
+/* EXPECT
+
+*/

@@ -64,6 +64,7 @@ class Lexer:
         "FLOAT128": r"float128\b",
         "BOOL": r"bool\b",
         "STRING": r"string\b",
+        "CHAR": r"char\b",
         "VOID": r"void\b",
     }
 

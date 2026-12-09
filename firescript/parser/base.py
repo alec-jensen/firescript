@@ -63,7 +63,7 @@ class ParserBase:
         "INT8", "INT16", "INT32", "INT64",
         "UINT8", "UINT16", "UINT32", "UINT64",
         "FLOAT32", "FLOAT64", "FLOAT128",
-        "BOOL", "STRING", "VOID",
+        "BOOL", "STRING", "CHAR", "VOID",
     }
 
     # No legacy type aliases: require explicit widths like 'float32' and 'float64'.
