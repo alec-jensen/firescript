@@ -1,0 +1,17 @@
+// The substituted return type is still checked against the declared type.
+class Cell<T>
+{
+    value: T;
+
+    fn Cell(&mut this, value: T)
+    {
+        this.value = value;
+    }
+}
+
+fn build<T>(v: T) -> Cell<T>
+{
+    return Cell<T>(v);
+}
+
+wrong: Cell<string> = build<int32>(7);  //~ ERROR FS-SEM-0002 @1

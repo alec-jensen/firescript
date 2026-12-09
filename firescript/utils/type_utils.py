@@ -1,4 +1,5 @@
 from __future__ import annotations
+import re
 from typing import Optional
 
 # Utility helpers for value category queries used by semantic analysis and codegen.
@@ -23,6 +24,34 @@ _COPYABLE_BASE = _NUMERIC_INTS | _NUMERIC_FLOATS | {"bool", "char"}
 _COPYABLE_CLASSES: set[str] = set()
 # Set of all user-defined class names (Owned unless in _COPYABLE_CLASSES)
 _USER_CLASSES: set[str] = set()
+
+
+def substitute_type(type_str: str, type_map: dict[str, str]) -> str:
+    """Replace type parameters in a type string, including ones nested in a
+    composite type (`ArrayList<Cell<T>>` -> `ArrayList<Cell<int32>>`)."""
+    if not type_str or not type_map:
+        return type_str
+    return re.sub(r"\w+", lambda m: type_map.get(m.group(0), m.group(0)), type_str)
+
+
+def split_type_args(text: str) -> list[str]:
+    """Split a generic type-argument list on its top-level commas only."""
+    args: list[str] = []
+    depth = 0
+    current = ""
+    for ch in text:
+        if ch == "<":
+            depth += 1
+        elif ch == ">":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            args.append(current.strip())
+            current = ""
+            continue
+        current += ch
+    if current.strip():
+        args.append(current.strip())
+    return args
 
 
 def register_class(class_name: str, is_copyable: bool = False) -> None:

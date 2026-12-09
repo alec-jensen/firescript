@@ -1,0 +1,27 @@
+// Regression: as generics_regression_generic_return_type.fire, with the
+// generic classes and function imported from another module. Explicit type
+// arguments on an imported generic function are a separate bug (T-IF-01b).
+import @firescript/std.io.println;
+import generics_return_type_helper.Cell;
+import generics_return_type_helper.Maker;
+import generics_return_type_helper.build;
+
+inferred: Cell<string> = build("seven");
+println(inferred.get());
+
+built: Cell<int32> = build(9);
+println(built.get());
+println(build(10).value);
+
+maker: Maker<int32> = Maker<int32>(13);
+wrapped: Cell<int32> = maker.wrap();
+println(wrapped.get());
+println(maker.wrap().get());
+
+/* EXPECT
+seven
+9
+10
+13
+13
+*/

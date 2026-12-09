@@ -2,7 +2,7 @@ import logging
 import re
 from typing import Optional
 
-from utils.type_utils import is_owned, is_copyable
+from utils.type_utils import is_owned, is_copyable, substitute_type
 from utils.literal_utils import (
     unsuffixed_literal_of, literal_range_error, coerce_literal, int_literal_value, INT_RANGES,
 )
@@ -452,11 +452,7 @@ class TypeSystemMixin(StatementsMixin):
 
     @staticmethod
     def _param_type_str(param: ASTNode, subst: Optional[dict] = None) -> str:
-        base = param.var_type or ""
-        if subst:
-            # Word by word, so a type parameter nested in a composite type
-            # ("ArrayList<T>" -> "ArrayList<int32>") is substituted too.
-            base = re.sub(r"\w+", lambda m: subst.get(m.group(0), m.group(0)), base)
+        base = substitute_type(param.var_type or "", subst or {})
         return f"{base}[]" if param.is_array else base
 
     def _enclosing_callable(self, node: ASTNode) -> Optional[ASTNode]:
@@ -1560,19 +1556,8 @@ class TypeSystemMixin(StatementsMixin):
                     if generic_return_type:
                         # Create type substitution map
                         type_subst = dict(zip(type_params, node.type_args))
-                        # Substitute return type if it's a type parameter,
-                        # including a bare type parameter used as an array
-                        # element type (e.g. "T[]", for generic intrinsics
-                        # like fs_rt_array_new<T> that return T[]).
-                        if generic_return_type in type_subst:
-                            node.return_type = type_subst[generic_return_type]
-                            node_type_str = node.return_type
-                        elif generic_return_type.endswith("[]") and generic_return_type[:-2] in type_subst:
-                            node.return_type = type_subst[generic_return_type[:-2]] + "[]"
-                            node_type_str = node.return_type
-                        else:
-                            node.return_type = generic_return_type
-                            node_type_str = generic_return_type
+                        node.return_type = substitute_type(generic_return_type, type_subst)
+                        node_type_str = node.return_type
             
             if func_name in self._local_functions and func_name not in self.user_types:
                 self._check_local_function_call(node, child_types)
@@ -1711,6 +1696,7 @@ class TypeSystemMixin(StatementsMixin):
                 self._dispatch_builtin_method(node, "string", None, object_type, method_name, arg_types)
             else:
                 # Class instance methods
+                self._ensure_generic_instance(object_type)
                 if object_type in self.user_methods and method_name in self.user_methods[object_type]:
                     sig = self.user_methods[object_type][method_name]
                     node._signature_checked = True
@@ -1897,12 +1883,7 @@ class TypeSystemMixin(StatementsMixin):
                         for param_t, arg_t in zip(expected_params, child_types):
                             if param_t in type_params and arg_t and arg_t != "null":
                                 type_map.setdefault(param_t, arg_t)
-                    if ret in type_map:
-                        ret = type_map[ret]
-                    elif "<" in ret and ret.endswith(">"):
-                        base, args_text = ret.split("<", 1)
-                        inner = [type_map.get(a.strip(), a.strip()) for a in args_text[:-1].split(",")]
-                        ret = f"{base}<{', '.join(inner)}>"
+                    ret = substitute_type(ret, type_map)
                 node.return_type = ret
                 node_type_str = ret
             else:
@@ -1947,6 +1928,7 @@ class TypeSystemMixin(StatementsMixin):
             if obj_type is None:
                 return None
             # Only support user-defined classes for now
+            self._ensure_generic_instance(obj_type)
             if obj_type in self.user_classes:
                 fields = self.user_classes[obj_type]
                 if field_name in fields:

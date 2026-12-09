@@ -1,0 +1,29 @@
+// Regression: in a file with no imports, a generic function returning a
+// same-file generic class was rejected with "Return type 'Cell' is not a
+// declared type parameter". Nothing is printed because that needs an import.
+class Cell<T>
+{
+    value: T;
+
+    fn Cell(&mut this, value: T)
+    {
+        this.value = value;
+    }
+
+    fn get(&this) -> T
+    {
+        return this.value;
+    }
+}
+
+fn build<T>(v: T) -> Cell<T>
+{
+    return Cell<T>(v);
+}
+
+built: Cell<int32> = build<int32>(7);
+got: int32 = build(8).get();
+
+/* EXPECT
+
+*/

@@ -1,0 +1,104 @@
+// Regression: a type parameter nested in a return type (`-> Cell<T>`) was not
+// substituted at the call site ("Expected Cell<int32>, got Cell<T>").
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+class Cell<T>
+{
+    value: T;
+
+    fn Cell(&mut this, value: T)
+    {
+        this.value = value;
+    }
+
+    fn get(&this) -> T
+    {
+        return this.value;
+    }
+}
+
+class Maker<T>
+{
+    seed: T;
+
+    fn Maker(&mut this, seed: T)
+    {
+        this.seed = seed;
+    }
+
+    static fn of(seed: T) -> Cell<T>
+    {
+        return Cell<T>(seed);
+    }
+
+    fn wrap(&this) -> Cell<T>
+    {
+        return Cell<T>(this.seed);
+    }
+
+    fn wrapTwice(&this) -> Cell<Cell<T>>
+    {
+        return Cell<Cell<T>>(Cell<T>(this.seed));
+    }
+}
+
+fn build<T>(v: T) -> Cell<T>
+{
+    return Cell<T>(v);
+}
+
+fn forward<U>(v: U) -> Cell<U>
+{
+    return build<U>(v);
+}
+
+fn many<T>(v: T) -> ArrayList<Cell<T>>
+{
+    list: ArrayList<Cell<T>> = ArrayList<Cell<T>>();
+    list.add(Cell<T>(v));
+    return list;
+}
+
+explicit: Cell<int32> = build<int32>(7);
+println(explicit.get());
+
+inferred: Cell<string> = build("seven");
+println(inferred.get());
+
+forwarded: Cell<int32> = forward(8);
+println(forwarded.get());
+
+println(build<int32>(9).get());
+println(build(10).value);
+
+explicitList: ArrayList<Cell<int32>> = many<int32>(11);
+println(explicitList.size());
+inferredList: ArrayList<Cell<int32>> = many(12);
+println(inferredList.size());
+
+maker: Maker<int32> = Maker<int32>(13);
+wrapped: Cell<int32> = maker.wrap();
+println(wrapped.get());
+println(maker.wrap().get());
+println(maker.wrapTwice().get().get());
+
+made: Cell<int32> = Maker<int32>.of(14);
+println(made.get());
+inferredMade: Cell<int32> = Maker.of(15);
+println(inferredMade.get());
+
+/* EXPECT
+7
+seven
+8
+9
+10
+1
+1
+13
+13
+13
+14
+15
+*/

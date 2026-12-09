@@ -2,6 +2,7 @@ import logging
 from typing import Optional
 
 from lexer import Token
+from utils.type_utils import split_type_args, substitute_type
 from utils.file_utils import get_line_and_coumn_from_index, get_line
 from enums import NodeTypes, CompilerDirective
 from errors import (
@@ -866,7 +867,7 @@ class ParserBase:
         is_copyable_class = getattr(template, "is_copyable", False)
 
         def substitute(t: str) -> str:
-            return type_map.get(t, t) if t else t
+            return substitute_type(t, type_map)
 
         # Build concrete field types from stored template field nodes
         field_types: dict[str, str] = {}
@@ -896,6 +897,14 @@ class ParserBase:
         register_class(composite, is_copyable_class)
 
         return composite
+
+    def _ensure_generic_instance(self, type_str: str) -> None:
+        """Register a generic instance that no source text spelled out, such
+        as the `Cell<int32>` returned by `build<int32>(7)`, before looking up
+        its members."""
+        base, _, rest = type_str.partition("<")
+        if rest.endswith(">") and base in self.generic_class_templates:
+            self._register_generic_class_instance(base, split_type_args(rest[:-1]))
 
     def _infer_literal_type(self, token: Token) -> str:
         """Infer type for numeric literal based on suffix and defaults.

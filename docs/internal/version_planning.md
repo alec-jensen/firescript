@@ -172,7 +172,7 @@ outcome here.
 
 ### Tasks
 
-#### T-IF-01: Fix generic functions returning a generic class (S) — `todo`
+#### T-IF-01: Fix generic functions returning a generic class (S) — `in-progress (task/T-IF-01)`
 
 Depends on: nothing.
 `fn build<T>(v: T) -> Cell<T>` called as `built: Cell<int32> = build<int32>(7);` fails with
@@ -180,6 +180,22 @@ Depends on: nothing.
 type parameter is not substituted at the call site. Cover inferred and explicit type arguments,
 nesting (`ArrayList<Cell<T>>`), and a generic class method returning another generic class.
 **Done:** each case runs; regression test in `tests/sources/generics/`.
+
+#### T-IF-01b: Type-check calls into imported modules (M) — `todo`
+
+Depends on: T-IF-01. Split from it: all three predate it and are wider than its return-type fix.
+With `same<T>(v: T) -> T`, `num() -> int32` and a generic class `Maker<T>` whose `wrap()` returns
+`Cell<T>`, all imported from another module:
+- `x: int32 = same<int32>(7);` fails with "got same<int32>": the parser reads an imported generic
+  function called with explicit type arguments as a generic class constructor.
+- `x: string = num();` and `x: string = same(7);` are internal "FLIR verification failed" errors:
+  nothing checks an imported call's return type after the merge.
+- `w: Cell<string> = m.wrap();` on a `Maker<int32>` compiles without any error.
+
+Fix the post-merge check first: today the first case is the only reason a mismatch with explicit
+type arguments is reported at all.
+**Done:** the first case runs; the others are compile errors; tests in `tests/sources/generics/`
+and `tests/sources/invalid/generics/`.
 
 #### T-IF-02: Parse interface declarations and `implements` (M) — `todo`
 
@@ -205,7 +221,7 @@ compile-fail test, same-file and imported.
 
 #### T-IF-04: Interface bounds on generics (M) — `todo`
 
-Depends on: T-IF-01, T-IF-03. The riskiest task; split it if it grows.
+Depends on: T-IF-01b, T-IF-03. The riskiest task; split it if it grows.
 `<T: A + B>` on functions **and classes** (check what class type parameters accept today). A type
 argument must implement every bound (`type.gen.6`); a bound must be an interface or an existing
 constraint (`type.gen.7`). Inside the generic, a method call on a `T` resolves through the bounds

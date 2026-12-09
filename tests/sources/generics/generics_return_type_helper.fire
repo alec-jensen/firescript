@@ -1,0 +1,35 @@
+//@ helper
+export class Cell<T>
+{
+    value: T;
+
+    fn Cell(&mut this, value: T)
+    {
+        this.value = value;
+    }
+
+    fn get(&this) -> T
+    {
+        return this.value;
+    }
+}
+
+export class Maker<T>
+{
+    seed: T;
+
+    fn Maker(&mut this, seed: T)
+    {
+        this.seed = seed;
+    }
+
+    fn wrap(&this) -> Cell<T>
+    {
+        return Cell<T>(this.seed);
+    }
+}
+
+export fn build<T>(v: T) -> Cell<T>
+{
+    return Cell<T>(v);
+}

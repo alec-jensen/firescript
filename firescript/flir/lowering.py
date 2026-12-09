@@ -168,6 +168,7 @@ def _round_half_even(x: Fraction) -> int:
     return floor_x + 1
 
 from fir.ir_module import FIRFunction, FIRModule, TypeDef
+from utils.type_utils import substitute_type
 from fir.ir_node import (
     AllocateInst,
     ArrayAllocInst,
@@ -454,9 +455,7 @@ class FIRToFLIRLowering:
         return args
 
     def subst(self, type_str: str, type_map: dict[str, str]) -> str:
-        if type_str in type_map:
-            return type_map[type_str]
-        return type_str
+        return substitute_type(type_str, type_map)
 
     def _ensure_f128(self) -> FLIRType:
         """Ensure the __f128 builtin struct exists in the FLIR module and return its type."""

@@ -22,6 +22,7 @@ from typing import Optional
 from enums import NodeTypes
 from parser import ASTNode
 from preprocessor import promoted_global_decls
+from utils.type_utils import substitute_type
 
 from fir.ir_builder import FIRBuilder
 from fir.ir_module import EnumVariantDef, FIRFunction, FIRModule, GlobalConstant, GlobalVariable, TypeDef
@@ -1045,8 +1046,7 @@ class ASTToFIRConverter:
                 func_def = self.function_defs.get(node.name)
                 if func_def is not None and type_args and len(type_args) == len(type_params):
                     subst = dict(zip(type_params, type_args))
-                    ret = func_def.return_type or "void"
-                    return subst.get(ret, ret)
+                    return substitute_type(func_def.return_type or "void", subst)
             annotated = getattr(node, "return_type", None)
             if annotated:
                 return annotated
@@ -1078,7 +1078,7 @@ class ASTToFIRConverter:
                 if "<" in object_type and object_type.endswith(">"):
                     args = self._split_type_args(object_type.split("<", 1)[1][:-1])
                     subst = dict(zip(self.class_generic_params.get(base, []), args))
-                    return subst.get(ret, ret)
+                    return substitute_type(ret, subst)
                 return ret
             # No user-defined method: a dot-method on a primitive receiver
             # (string/array) is a @builtin_method. node.return_type is unset
@@ -1125,14 +1125,7 @@ class ASTToFIRConverter:
                 ret = method_def.return_type or "void"
                 if type_args:
                     subst = dict(zip(self.class_generic_params.get(base_name, []), type_args))
-                    if ret in subst:
-                        return subst[ret]
-                    if ret.endswith("[]") and ret[:-2] in subst:
-                        return subst[ret[:-2]] + "[]"
-                    if "<" in ret and ret.endswith(">"):
-                        base, args_text = ret.split("<", 1)
-                        inner = [subst.get(a, a) for a in self._split_type_args(args_text[:-1])]
-                        return f"{base}<{', '.join(inner)}>"
+                    return substitute_type(ret, subst)
                 return ret
             annotated = getattr(node, "return_type", None)
             if annotated:
@@ -1171,7 +1164,7 @@ class ASTToFIRConverter:
                     if field_name == node.name:
                         base_ft = field_type[:-1] if field_type.endswith("?") else field_type
                         suffix = "?" if field_type.endswith("?") else ""
-                        result = subst.get(base_ft, base_ft) + suffix
+                        result = substitute_type(base_ft, subst) + suffix
                         break
             if is_nullable_scalar_field and not result.endswith("?"):
                 result = f"{result}?"

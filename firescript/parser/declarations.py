@@ -425,6 +425,7 @@ class DeclarationsMixin(TypeSystemMixin):
             and ret_parsed.token.value not in self.TYPE_TOKEN_NAMES
             and ret_parsed.token.value not in type_params
             and ret_parsed.token.value not in self.user_types
+            and ret_parsed.token.value not in self.generic_class_templates
             and not self.defer_undefined_identifiers
         ):
             self.invalid_expression_error(
