@@ -226,7 +226,7 @@ error with a new FS-DECL code. Add `public` to every existing member used from o
 the stdlib, tests and examples; keep internals private. Interface methods are implicitly public.
 **Done:** same-file and imported violations are compile-fail tests; the full suite passes.
 
-#### T-IF-03: Check conformance (M) — `done (uncommitted)`
+#### T-IF-03: Check conformance (M) — `done (25bee88)`
 
 Depends on: T-IF-02b.
 A class that `implements I` declares every prototype of `I` and of `I`'s `from` interfaces, with
