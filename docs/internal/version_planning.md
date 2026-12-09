@@ -426,7 +426,7 @@ The places that currently treat a bare IDENTIFIER as an implicit move and must n
 semantic analyzer's declaration/assignment/call-argument checks, `preprocessor._move_source_identifier` and
 `_apply_move_semantics`, and the `ast_to_fir` assignment and argument sites that call `_mark_owned_identifier_moved`.
 
-##### T-IF-05b-4a: Implicit copy for locals and arguments (M, riskiest) — `done (uncommitted)`
+##### T-IF-05b-4a: Implicit copy for locals and arguments (M, riskiest) — `done (e9c23bf)`
 
 Depends on: T-IF-05b-3. `a = b` and by-value arguments emit a copy for copyable types; move-only
 types are "cannot be copied; use move"; `return x` stays an implicit move. Rewrite the existing
