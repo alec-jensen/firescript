@@ -41,6 +41,8 @@ theme:
     - content.action.edit
 nav:
   - Home: README.md
+  - Getting Started: getting_started.md
+  - Philosophy: firescript_philosophy.md
   - Reference:
     - Overview: reference/overview.md
     - Style Guide: reference/style_guide.md
@@ -50,12 +52,15 @@ nav:
     - Control Flow: reference/control_flow.md
     - Functions & Methods: reference/functions.md
     - Classes & Inheritance: reference/classes.md
+    - Enums: reference/enums.md
+    - Match: reference/match.md
     - Scoping Rules: reference/scoping.md
     - Type System: reference/type_system.md
     - Memory Management: reference/memory_management.md
     - Error Handling: reference/error_handling.md
     - Modules: reference/modules.md
     - Imports: reference/imports.md
+    - Project Structure: reference/project_structure.md
     - Standard Library:
       - Overview: reference/std/overview.md
       - I/O: reference/std/io.md
@@ -65,12 +70,14 @@ nav:
       - Command-Line Arguments: reference/std/cli_args.md
       - Process: reference/std/process.md
       - Types: reference/std/types.md
+      - Collections: reference/std/collections.md
+      - Text: reference/std/text.md
+    - Config Language (FCL): reference/fcl/overview.md
     - kiln:
       - Overview: reference/kiln/overview.md
       - Manifest: reference/kiln/manifest.md
   - Glossary: glossary.md
   - Changelog: changelog.md
-  - Benchmarks: benchmarks.md
 markdown_extensions:
   - toc:
       permalink: True

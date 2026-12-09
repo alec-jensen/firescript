@@ -358,6 +358,7 @@ Plain `assert` also works. Covers:
   resolving guard, stdlib sibling-relative-import resolution, and
   `append_symbol_with_deps`/`append_export` dedup branches (asserting no
   spurious conflict is logged).
+- `tests/python/docs/test_docs_navigation.py` -- every user-facing page under `docs/` (the reference, Getting Started, Philosophy, Glossary, Changelog) is listed in `mkdocs.yml`'s navigation (regression: the Collections page among others was never shown on the site), and every navigation entry points at an existing file. `docs/internal/` and the draft `docs/spec/` are not part of the site navigation.
 - `tests/python/lsp/test_document_text.py` -- `lsp_utils.current_text`: the language server (incremental sync) gets the full workspace document, not the edited fragment, on every change (regression: diagnostics, hover and completion were computed from a single typed character), with the fallback for an untracked document.
 - `tests/python/lsp/test_member_completion.py` -- `firescript/lsp/lsp_members.py`, the language
   server's member completion after `.`: receiver extraction (`member_context`), then the offered fields and
