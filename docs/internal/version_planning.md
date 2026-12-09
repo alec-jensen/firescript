@@ -172,7 +172,7 @@ outcome here.
 
 ### Tasks
 
-#### T-IF-01: Fix generic functions returning a generic class (S) — `in-progress (task/T-IF-01)`
+#### T-IF-01: Fix generic functions returning a generic class (S) — `done (9140249)`
 
 Depends on: nothing.
 `fn build<T>(v: T) -> Cell<T>` called as `built: Cell<int32> = build<int32>(7);` fails with
