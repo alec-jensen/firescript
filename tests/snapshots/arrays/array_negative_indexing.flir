@@ -117,9 +117,45 @@ func @fs_main() -> void {
     call.void @println__int32(%51)
     %52 = slotload.ptr nums
     %53 = const.i32 4
-    %54 = call.i32 @last(%52, %53)
-    call.void @println__int32(%54)
+    %54 = call.ptr @__copy_arr_int32(%52, %53, %53)
+    %55 = const.i32 4
+    %56 = call.i32 @last(%54, %55)
+    call.void @println__int32(%56)
+    %57 = slotload.ptr nums
+    call.void @impl_fs_rt_free(%57)
     ret
+}
+
+func @__copy_arr_int32(src: ptr, len: i32, cap: i32) -> ptr {
+  L0:
+    %0 = slotload.i32 len
+    %1 = cvt.i32_to_i64 %0
+    %2 = slotload.i32 cap
+    %3 = cvt.i32_to_i64 %2
+    slot __count: i64
+    slotstore __count, %3
+    %4 = lt.i64 %3, %1
+    br %4, L1, L2
+
+  L1:
+    slotstore __count, %1
+    jmp L2
+
+  L2:
+    %5 = slotload.i64 __count
+    %6 = const.i64 4
+    %7 = mul.i64 %5, %6
+    slot __dst: ptr
+    %8 = call.ptr @impl_fs_rt_alloc_zeroed(%7)
+    slotstore __dst, %8
+    %9 = const.i64 4
+    %10 = mul.i64 %1, %9
+    %11 = cvt.i64_to_u64 %10
+    %12 = slotload.ptr __dst
+    %13 = slotload.ptr src
+    call.void @fs_rt_mem_copy(%12, %13, %11)
+    %14 = slotload.ptr __dst
+    ret %14
 }
 
 func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {

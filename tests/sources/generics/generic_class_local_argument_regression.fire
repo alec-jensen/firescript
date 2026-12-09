@@ -1,0 +1,72 @@
+// Regression: a generic class built from a local owned variable (`Box<Color>(g1)`) used to fail
+// with an internal FIRV-O2 "use of moved" error. The argument is now copied, so the local stays
+// usable and is dropped on its own; the same holds for a class and a string argument.
+import @firescript/std.io.println;
+
+enum Color
+{
+    Red,
+    Green,
+    Custom(r: int32, g: int32, b: int32)
+}
+
+class Point
+{
+    public x: int32;
+    public y: int32;
+}
+
+class Box<T>
+{
+    public value: T;
+
+    public fn Box(&mut this, value: T)
+    {
+        this.value = value;
+    }
+}
+
+fn show(&c: Color) -> string
+{
+    match c
+    {
+        Color.Red -> { return "red"; }
+        Color.Green -> { return "green"; }
+        Color.Custom(r, g, b) -> { return "custom " + (r as string) + " " + (g as string) + " " + (b as string); }
+    }
+}
+
+g1: Color = Color.Custom(1, 2, 3);
+b1: Box<Color> = Box<Color>(g1);
+println(show(g1));
+println(show(b1.value));
+b1.value = Color.Green;
+println(show(g1));
+println(show(b1.value));
+
+p: Point = Point(4, 5);
+b2: Box<Point> = Box<Point>(p);
+b2.value.x = 40;
+println(p.x);
+println(b2.value.x);
+
+s: string = "text";
+b3: Box<string> = Box<string>(s);
+b3.value = "changed";
+println(s);
+println(b3.value);
+
+inferred: Box<Color> = Box(g1);
+println(show(inferred.value));
+
+/* EXPECT
+custom 1 2 3
+custom 1 2 3
+custom 1 2 3
+green
+4
+40
+text
+changed
+custom 1 2 3
+*/

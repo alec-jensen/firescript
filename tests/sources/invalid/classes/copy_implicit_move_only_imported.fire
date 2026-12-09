@@ -1,0 +1,12 @@
+// The same rule for move-only classes imported from another module.
+import copy_move_only_provider.{Handle, Holds};
+
+fn take(h: Handle) -> void
+{
+}
+
+h: Handle = Handle(1);
+k: Handle = h;  //~ ERROR FS-VAL-0001
+take(h);  //~ ERROR FS-VAL-0001
+w: Holds = Holds(Handle(2));
+w2: Holds = w;  //~ ERROR FS-VAL-0001

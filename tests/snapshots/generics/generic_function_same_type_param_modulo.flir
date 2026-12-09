@@ -52,6 +52,8 @@ func @modT__int32(a: i32, b: i32) -> i32 {
 
   L4:
     %17 = mod.i32 %0, %1
+    %18 = slotload.i32 a
+    %19 = slotload.i32 b
     ret %17
 }
 

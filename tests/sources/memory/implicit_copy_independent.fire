@@ -1,0 +1,145 @@
+// `a = b`, a declaration initializer and a by-value argument copy the value: the copy is
+// independent of its source (changing one never shows through the other) and the source stays
+// usable. Covers string, array, class, nested class, enum with a payload and ArrayList, in an
+// initializer, an assignment, a by-value argument and a generic constructor argument.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+class Inner
+{
+    public n: int32;
+    public label: string;
+}
+
+class Outer
+{
+    public inner: Inner;
+    public name: string;
+}
+
+enum Shape
+{
+    Circle(radius: float64),
+    Named(name: string, sides: int32),
+    Empty
+}
+
+class Box<T>
+{
+    public value: T;
+
+    public fn Box(&mut this, value: T)
+    {
+        this.value = value;
+    }
+}
+
+fn bump(o: Outer) -> int32
+{
+    o.inner.n = o.inner.n + 100;
+    return o.inner.n;
+}
+
+fn shout(s: string) -> string
+{
+    t: string = s;
+    t = t + "!";
+    return t;
+}
+
+fn first(xs: int32[]) -> int32
+{
+    xs[0] = 42;
+    return xs[0];
+}
+
+// string
+a: string = "hello";
+b: string = a;
+b = b + " world";
+println(a);
+println(b);
+c: string = "x";
+c = a;
+c = c + "?";
+println(a);
+println(c);
+println(shout(a));
+println(a);
+
+// class, nested class
+o: Outer = Outer(Inner(1, "in"), "out");
+o2: Outer = o;
+o2.inner.n = 50;
+o2.name = "changed";
+println(o.inner.n);
+println(o.name);
+println(o2.inner.n);
+println(bump(o));
+println(o.inner.n);
+
+// array
+xs: int32[] = [1, 2, 3];
+ys: int32[] = xs;
+ys[0] = 99;
+println(xs[0]);
+println(ys[0]);
+println(first(xs));
+println(xs[0]);
+
+// enum with a payload
+s: Shape = Shape.Named("tri", 3);
+s2: Shape = s;
+s2 = Shape.Empty;
+match s
+{
+    Shape.Circle(radius) -> { println("circle"); }
+    Shape.Named(name, sides) -> { println(name + " " + (sides as string)); }
+    Shape.Empty -> { println("empty"); }
+}
+
+// ArrayList
+list: ArrayList<int32> = ArrayList<int32>();
+list.add(1);
+list.add(2);
+list2: ArrayList<int32> = list;
+list2.add(3);
+println(list.size());
+println(list2.size());
+
+// generic constructor argument
+g: string = "boxed";
+bx: Box<string> = Box<string>(g);
+bx.value = "other";
+println(g);
+println(bx.value);
+og: Outer = Outer(Inner(7, "g"), "gen");
+bo: Box<Outer> = Box<Outer>(og);
+bo.value.inner.n = 8;
+println(og.inner.n);
+println(bo.value.inner.n);
+
+/* EXPECT
+hello
+hello world
+hello
+hello?
+hello!
+hello
+1
+out
+50
+101
+1
+1
+99
+42
+1
+tri 3
+2
+3
+boxed
+other
+7
+8
+*/

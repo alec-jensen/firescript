@@ -51,7 +51,42 @@ func @fs_main() -> void {
     %8 = load.i32 %7, 4
     call.void @println__int32(%8)
     %9 = slotload.ptr<Point> p1
-    call.void @consumePoint(%9)
+    %10 = call.ptr<Point> @__copy_Point(%9)
+    call.void @consumePoint(%10)
+    %11 = slotload.ptr<Point> p1
+    call.void @impl_fs_rt_free(%11)
+    ret
+}
+
+func @__copy_Point(src: ptr<Point>) -> ptr<Point> {
+  L0:
+    %0 = slotload.ptr<Point> src
+    %1 = nullconst
+    %2 = ne.ptr %0, %1
+    br %2, L1, L2
+
+  L1:
+    %3 = const.i64 8
+    %4 = call.ptr<Point> @impl_fs_rt_alloc_zeroed(%3)
+    %5 = slotload.ptr<Point> src
+    call.void @__copy_into_Point(%4, %5)
+    ret %4
+
+  L2:
+    %6 = nullconst
+    ret %6
+}
+
+func @__copy_into_Point(dst: ptr, src: ptr) -> void {
+  L0:
+    %0 = slotload.ptr dst
+    %1 = slotload.ptr src
+    %2 = load.i32 %1, 0
+    store.i32 %0, 0, %2
+    %3 = slotload.ptr dst
+    %4 = slotload.ptr src
+    %5 = load.i32 %4, 4
+    store.i32 %3, 4, %5
     ret
 }
 

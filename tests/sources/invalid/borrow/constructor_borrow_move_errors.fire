@@ -11,8 +11,8 @@ class Wrapper {
 }
 
 fn badMoves(&s: string) -> void {
-    a: Wrapper = Wrapper(s);      // Error: cannot move borrowed value into constructor param  //~ ERROR FS-SEM-0001 @26
-    b: Wrapper = new Wrapper(s);  // Error: cannot move borrowed value into constructor param  //~ ERROR FS-SEM-0001 @30
+    a: Wrapper = Wrapper(move s);      // Error: cannot move borrowed value into constructor param  //~ ERROR FS-VAL-0004 @31
+    b: Wrapper = new Wrapper(move s);  // Error: cannot move borrowed value into constructor param  //~ ERROR FS-VAL-0004 @35
     println(a.text);
     println(b.text);
 }

@@ -66,9 +66,9 @@ Returns:
 - Returning `&T` (Owned) only allowed if the referenced value is owned by the caller (non-escaping). Borrow returns of Copyable types are invalid (they cannot be borrowed).
 
 Notes:
-- For owned types, `T` means move semantics. If you want to borrow, you **must** use `&T`.
+- A by-value parameter `T` receives a **copy** of a value named at the call site [IMPLEMENTED]: `f(x)` copies `x` (the caller keeps and drops its own); `f(move x)` hands `x` over. A value that is not named (a call result, a constructor call) is passed on directly. A move-only type (a `unique` class, or one holding one) cannot be copied, so `f(x)` is `FS-VAL-0001` ("cannot be copied; use move"). If you want to borrow, you **must** use `&T`.
 - There is no implicit borrowing - borrowing must be explicitly requested with the `&` marker.
-- At call sites, passing an owned value to a function expecting `T` moves ownership; passing to `&T` borrows.
+- At call sites, passing a named owned value to a function expecting `T` copies it (write `move x` to hand it over); passing to `&T` borrows.
 - Attempting to pass a Copyable value where `&T` is required is a type error (cannot borrow Copyable).
 - **Generic Parameters Exception**: For generic type parameters (e.g., `&T` in a generic function), Copyable values are implicitly copied rather than borrowed. This allows generic functions to accept both Copyable and Owned types. For concrete (non-generic) Owned types, the borrow restriction still applies.
 
@@ -96,11 +96,23 @@ TL;DR: Borrowing passes a read-only pointer.
 parameter (a `const` binding may be moved from); a field, array element, call result, module-level
 variable inside a function, borrowed parameter or any other expression is `FS-VAL-0004`. After
 `move x`, `x` is unusable (the existing use-after-move error, including a move inside a loop body that
-would repeat). The source is not dropped; the new owner drops the value once. `move` of a value that is
-not owned (an integer, a `bool`) is allowed and only reads it. Passing `move x` to a borrowed (`&`)
-parameter is an error. For now assignment `a = b` still moves an owned value, so `move` is redundant
-there; it becomes the way to hand over a copyable value once assignment copies. `move` is a reserved
-word. See [07-values](../spec/07-values.md) (`value.move.*`).
+would repeat); use after `move` is `FS-VAL-0003`. A moved variable can be assigned a new value and is
+usable again afterwards. The source is not dropped; the new owner drops the value once. `move` of a value
+that is not owned (an integer, a `bool`) is allowed and only reads it. Passing `move x` to a borrowed (`&`)
+parameter is an error. `move` is a reserved word. See [07-values](../spec/07-values.md) (`value.move.*`).
+
+### 5c. Assignment copies [IMPLEMENTED]
+
+`b = a`, `T b = a;`, a field or element assignment `o.f = a;`, a by-value argument (function, method,
+constructor, `this.super(...)`, enum variant payload) and `yield a` **copy** a value named by a bare
+local or parameter: the copy is independent of `a` (a `string` is duplicated, an array element by element,
+a class field by field or through its `copy` hook, an enum by its active variant), `a` stays usable and each
+of the two is dropped once. A value that is not named (a call or constructor result) becomes the new value
+directly. `return x;` with `x` exactly a local or by-value parameter is an implicit move. Only a bare
+identifier is handled so far: reading a field, array element or enum payload out of a value still aliases it
+([PLANNED], T-IF-05b-4b). A move-only value used where a copy would be made is `FS-VAL-0001`; a generic class
+or function that copies a value of its type parameter cannot be instantiated with a move-only type
+(`FS-VAL-0002`). Copying a borrowed parameter is allowed (the copy is owned).
 
 ### 6. Destruction and `Drop`
 

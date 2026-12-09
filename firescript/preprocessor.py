@@ -291,6 +291,15 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         if child.node_type == NodeTypes.VARIABLE_DECLARATION and getattr(child, "is_const", False)
     }
 
+    # Names that are (or were, before a move) dropped at scope exit, and the scope_stack frame
+    # each was last moved out of (so a reassignment can track the variable again).
+    tracked_names: set = set()
+    moved_from: Dict[str, int] = {}
+
+    # Type parameters of the generic function or class being processed: a by-value parameter of
+    # such a type is owned by the callee (and dropped there) like any other.
+    type_param_stack: List[set] = [set()]
+
     # Each scope (for Owned locals): list of (name, var_type, is_array)
     scope_stack: List[List[Tuple[str, Optional[str], bool]]] = [[]]
     # Variable maps for lookup: stack of dicts name -> (var_type, is_array, origin)
@@ -325,13 +334,10 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         return names
 
     def _return_transferred_identifiers(expr: Optional[ASTNode]) -> set[str]:
-        """Names within a return expression that are actually
-        ownership-transferred: the bare returned identifier, or an
-        identifier passed to a non-borrowed function/constructor
-        parameter. An identifier passed only to *borrowed* parameters
-        (including every intrinsic -- unknown to func_sigs/ctor_sigs,
-        since intrinsics all borrow their arguments) is not transferred.
-        """
+        """Names within a return expression whose ownership is actually transferred out: the
+        bare returned identifier (an implicit move, value.move.7) and any `move x` operand.
+        Every other identifier the expression reads is copied or borrowed, so it is still
+        owned here and is dropped after the returned value has been built."""
         if expr is None:
             return set()
         if expr.node_type == NodeTypes.IDENTIFIER:
@@ -342,57 +348,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         def walk(node: Optional[ASTNode]) -> None:
             if node is None:
                 return
-            if node.node_type == NodeTypes.FUNCTION_CALL:
-                # Bare `ClassName(args)` construction parses as a
-                # FUNCTION_CALL (not a distinct CONSTRUCTOR_CALL node) --
-                # check ctor_sigs first so a constructor's own borrow
-                # flags are consulted instead of silently missing (falling
-                # through to the "unknown callee" default).
-                flags = ctor_sigs.get(node.name) if node.name in ctor_sigs else func_sigs.get(node.name)
-                for i, arg in enumerate(node.children):
-                    borrowed = flags[i] if flags is not None and i < len(flags) else True
-                    if arg is not None and arg.node_type == NodeTypes.IDENTIFIER and not borrowed:
-                        transferred.add(arg.name)
-                    walk(arg)
-                return
-            if node.node_type == NodeTypes.CONSTRUCTOR_CALL:
-                flags = ctor_sigs.get(node.name)
-                for i, arg in enumerate(node.children):
-                    borrowed = flags[i] if flags is not None and i < len(flags) else True
-                    if arg is not None and arg.node_type == NodeTypes.IDENTIFIER and not borrowed:
-                        transferred.add(arg.name)
-                    walk(arg)
-                return
-            if node.node_type == NodeTypes.METHOD_CALL:
-                receiver = node.children[0] if node.children else None
-                args = node.children[1:]
-                class_name: Optional[str] = None
-                if receiver is not None and receiver.node_type == NodeTypes.CONSTRUCTOR_CALL:
-                    class_name = receiver.name
-                elif (
-                    receiver is not None
-                    and receiver.node_type == NodeTypes.FUNCTION_CALL
-                    and receiver.name in ctor_sigs
-                ):
-                    # Bare `ClassName(args)` construction parses as
-                    # FUNCTION_CALL (see the FUNCTION_CALL branch above).
-                    class_name = receiver.name
-                elif receiver is not None and receiver.node_type == NodeTypes.IDENTIFIER:
-                    for frame in reversed(var_maps):
-                        if receiver.name in frame:
-                            class_name = frame[receiver.name][0]
-                            break
-                flags = method_sigs.get(class_name or "", {}).get(node.name) if class_name else None
-                for i, arg in enumerate(args):
-                    # Unresolved receiver class or method: conservatively
-                    # treat as transferred (matches the prior, blanket-
-                    # exempt behavior for this one case).
-                    borrowed = flags[i] if flags is not None and i < len(flags) else False
-                    if arg is not None and arg.node_type == NodeTypes.IDENTIFIER and not borrowed:
-                        transferred.add(arg.name)
-                    walk(arg)
-                walk(receiver)
-                return
+            if node.node_type == NodeTypes.IDENTIFIER and getattr(node, "is_explicit_move", False):
+                transferred.add(node.name)
             for c in node.children or []:
                 walk(c)
 
@@ -407,31 +364,30 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 drops.append(_make_drop_call(nm, vt, ia))
         return drops
 
+    def is_dropped_type(vt: Optional[str], ia: bool) -> bool:
+        """Whether a binding of this type is dropped by its owner: an Owned type, or a
+        by-value parameter of a type-parameter type (whose concrete type may be Owned)."""
+        return is_owned(vt, ia) or (vt in type_param_stack[-1] and not ia)
+
     def _remove_from_scope_stack(name: str) -> None:
         """Remove a variable from the scope_stack (it was moved, so no drop needed)."""
-        for frame in reversed(scope_stack):
+        for index in range(len(scope_stack) - 1, -1, -1):
+            frame = scope_stack[index]
             for i, (nm, vt, ia) in enumerate(frame):
                 if nm == name:
                     frame.pop(i)
+                    moved_from[name] = index
                     return
 
-    def _apply_move_semantics(args: List[ASTNode], is_borrowed_flags: Optional[List[bool]]) -> None:
-        """For each argument that is an owned-type identifier passed to a non-borrowed param,
-        remove it from scope_stack (ownership transferred to callee) -- including when the
-        argument is itself an own-mode parameter of the enclosing function/method, which is
-        now scope-tracked too (see the FUNCTION_DEFINITION handler above)."""
-        if is_borrowed_flags is None:
-            return
-        for i, arg in enumerate(args):
-            borrowed = is_borrowed_flags[i] if i < len(is_borrowed_flags) else False
-            if not borrowed and arg is not None and arg.node_type == NodeTypes.IDENTIFIER:
-                # Check if this identifier is an owned variable in our scope
-                for frame in reversed(var_maps):
-                    if arg.name in frame:
-                        vt, ia, origin = frame[arg.name]
-                        if is_owned(vt, ia):
-                            _remove_from_scope_stack(arg.name)
-                        break
+    def _is_tracked(name: str) -> bool:
+        return any(nm == name for frame in scope_stack for nm, _vt, _ia in frame)
+
+    def _retrack(name: str, vt: Optional[str], ia: bool) -> None:
+        """A moved variable got a new value: it is dropped at scope exit again."""
+        index = moved_from.get(name, len(scope_stack) - 1)
+        if index >= len(scope_stack):
+            index = len(scope_stack) - 1
+        scope_stack[index].append((name, vt, ia))
 
     def _move_source_identifier(rhs: Optional[ASTNode]) -> None:
         """If `rhs` is a bare identifier naming an owned local, it is being moved
@@ -442,7 +398,7 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         for frame in reversed(var_maps):
             if rhs.name in frame:
                 vt, ia, origin = frame[rhs.name]
-                if is_owned(vt, ia):
+                if is_dropped_type(vt, ia):
                     _remove_from_scope_stack(rhs.name)
                 return
 
@@ -459,38 +415,25 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 len(var_maps) == 1 and node.name in static_global_names
             ):
                 scope_stack[-1].append((node.name, node.var_type, node.is_array))
+                tracked_names.add(node.name)
             if var_maps:
                 var_maps[-1][node.name] = (node.var_type, node.is_array, "local")
             new_children = []
             for c in node.children:
                 new_children.append(process_node(c) if c is not None else None)
             node.children = new_children
-            # A bare-identifier initializer of an owned local is a move.
-            _move_source_identifier(node.children[0] if node.children else None)
+            # A bare-identifier initializer is copied, not moved (only `move x`, handled when
+            # the identifier itself is processed, transfers ownership).
             return node
 
-        # General assignment (field/array/identifier target, e.g.
-        # `this.field = param;` in a constructor): a bare-identifier RHS
-        # naming an owned param/local is a move into the target, same as
-        # VARIABLE_ASSIGNMENT's RHS below -- just with no "drop the old
-        # value" step, since the target isn't a tracked local's own scope
-        # entry. Without this, a constructor moving an owned parameter
-        # into `this.field` never removed that parameter from scope
-        # tracking, so it looked doubly-consumed once params started
-        # being auto-dropped at scope exit (FIRV-O2).
+        # General assignment (field/array/identifier target, e.g. `this.field = param;`): a
+        # bare-identifier right-hand side is copied into the target, so the source stays
+        # tracked and is dropped normally; only `move x` transfers it.
         if node.node_type == NodeTypes.ASSIGNMENT:
             new_children = []
             for c in node.children:
                 new_children.append(process_node(c) if c is not None else None)
             node.children = new_children
-            rhs = node.children[1] if len(node.children) > 1 else None
-            if rhs is not None and rhs.node_type == NodeTypes.IDENTIFIER:
-                for frame in reversed(var_maps):
-                    if rhs.name in frame:
-                        vt, ia, origin = frame[rhs.name]
-                        if is_owned(vt, ia):
-                            _remove_from_scope_stack(rhs.name)
-                        break
             return node
 
         # Variable assignment: drop old value if assigning to an Owned local
@@ -505,11 +448,14 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             for c in node.children:
                 new_children.append(process_node(c) if c is not None else None)
             node.children = new_children
-            # A bare-identifier RHS that names an owned local is a move.
-            _move_source_identifier(node.children[0] if node.children else None)
             if sym is not None:
                 vt, ia, origin = sym
                 if is_owned(vt, ia):
+                    if target in tracked_names and not _is_tracked(target):
+                        # The variable was moved out earlier (`move x`): there is no old value
+                        # to drop, and the new one is owned (and dropped) from here on.
+                        _retrack(target, vt, ia)
+                        return node
                     wrap = ASTNode(NodeTypes.SCOPE, node.token, "scope", [], node.index)
                     wrap.children.append(_make_drop_call(target, vt, ia))
                     wrap.children.append(node)
@@ -549,12 +495,18 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 if inferred_class is not None and is_owned(inferred_class, False):
                     var_maps[-1][target] = (inferred_class, False, "local")
                     scope_stack[-1].append((target, inferred_class, False))
+                    tracked_names.add(target)
             return node
 
         # Function/method definition: process body
         if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.CLASS_METHOD_DEFINITION, NodeTypes.GENERATOR_DEFINITION):
             new_kids = []
             var_maps.append(dict())
+            saved_tracked = set(tracked_names)
+            tracked_names.clear()
+            type_param_stack.append(
+                type_param_stack[-1] | set(getattr(node, "type_params", None) or [])
+            )
             # Isolate scope_stack so returns inside the function don't drain outer scopes
             saved_scope_stack = scope_stack.copy()
             saved_loop_boundaries = loop_boundaries.copy()
@@ -589,9 +541,13 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                     if (
                         not is_ctor_this_receiver
                         and not getattr(c, "is_borrowed", False)
-                        and is_owned(c.var_type, c.is_array)
+                        and (
+                            is_owned(c.var_type, c.is_array)
+                            or (c.var_type in type_param_stack[-1] and not c.is_array)
+                        )
                     ):
                         scope_stack[-1].append((c.name, c.var_type, c.is_array))
+                        tracked_names.add(c.name)
             body = node.children[-1] if node.children else None
             if body is not None:
                 processed_body = process_node(body)
@@ -612,6 +568,9 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             loop_boundaries.clear()
             loop_boundaries.extend(saved_loop_boundaries)
             var_maps.pop()
+            type_param_stack.pop()
+            tracked_names.clear()
+            tracked_names.update(saved_tracked)
             return node
 
         # Scope: push new frame, process children, append drops, run last-use optimization
@@ -626,7 +585,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             # Move those trailing drops to just after the last use of each variable
             node.children = _reorganize_drops(new_children, trailing_drops)
             scope_stack.pop()
-            var_maps.pop()
+            for declared in var_maps.pop():
+                tracked_names.discard(declared)
             return node
 
         # Return: drop all owned vars in all active scopes, skipping vars
@@ -825,101 +785,24 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 for frame in reversed(var_maps):
                     if target.name in frame:
                         vt, ia, origin = frame[target.name]
-                        if is_owned(vt, ia):
+                        if is_dropped_type(vt, ia):
                             _remove_from_scope_stack(target.name)
                         break
             return node
 
-        # Call sites: apply move semantics to arguments of owned types
-        if node.node_type == NodeTypes.FUNCTION_CALL:
-            # A bare `ClassName(args)` may be parsed as a function call; fall back
-            # to the constructor signature so owned arguments are still moved.
-            flags = func_sigs.get(node.name)
-            if flags is None:
-                flags = ctor_sigs.get(node.name)
-            new_children = [process_node(c) if c is not None else None for c in node.children]
-            node.children = new_children
-            _apply_move_semantics(new_children, flags)
-            return node
+        # Call sites, `this.super(args)` and enum variant construction: a by-value argument that
+        # is a bare identifier is copied into the callee, so the caller keeps (and drops) its
+        # own; only a `move x` argument (handled when the identifier itself is processed)
+        # hands ownership over. Nothing here to track beyond the arguments themselves.
 
-        if node.node_type == NodeTypes.CONSTRUCTOR_CALL:
-            flags = ctor_sigs.get(node.name)
-            new_children = [process_node(c) if c is not None else None for c in node.children]
+        # A class: its methods see the class's type parameters
+        if node.node_type == NodeTypes.CLASS_DEFINITION:
+            type_param_stack.append(type_param_stack[-1] | set(getattr(node, "type_params", None) or []))
+            new_children = []
+            for c in node.children:
+                new_children.append(process_node(c) if c is not None else None)
             node.children = new_children
-            _apply_move_semantics(new_children, flags)
-            return node
-
-        if node.node_type == NodeTypes.METHOD_CALL:
-            new_children = [process_node(c) if c is not None else None for c in node.children]
-            node.children = new_children
-            # Resolve receiver type to look up method signature
-            receiver = new_children[0] if new_children else None
-            receiver_type = None
-            if receiver is not None and receiver.node_type == NodeTypes.IDENTIFIER:
-                for frame in reversed(var_maps):
-                    if receiver.name in frame:
-                        vt, _ia, _origin = frame[receiver.name]
-                        receiver_type = vt
-                        break
-            elif receiver is not None:
-                # A non-identifier receiver (e.g. a field access like
-                # this.sink.take(...)) has no var_maps entry to look up --
-                # fall back to the type parser/type_system.py already
-                # resolved onto the node. Without this, receiver_type
-                # stayed None for any such receiver, so an owned argument
-                # moved through it (e.g. this.parts.add(s)) never had
-                # _apply_move_semantics applied -- it was never removed
-                # from scope tracking, so it looked doubly consumed once
-                # params/locals started being auto-dropped at scope exit
-                # (FIRV-O2), same root shape as the this.super(...) case
-                # handled above.
-                expr_type = getattr(receiver, "return_type", None)
-                if isinstance(expr_type, str) and expr_type:
-                    receiver_type = expr_type[:-2] if expr_type.endswith("[]") else expr_type
-            if receiver_type and "<" in receiver_type:
-                # method_sigs is keyed by the bare declared class name
-                # (e.g. "ArrayList"), never a generic instantiation string --
-                # same normalization ast_to_fir.py's _convert_method_call
-                # already does for its own receiver_base lookup.
-                receiver_type = receiver_type.split("<", 1)[0]
-            if receiver_type and receiver_type in method_sigs:
-                flags = method_sigs[receiver_type].get(node.name)
-                if flags:
-                    _apply_move_semantics(new_children[1:], flags)
-            return node
-
-        if node.node_type == NodeTypes.TYPE_METHOD_CALL:
-            new_children = [process_node(c) if c is not None else None for c in node.children]
-            node.children = new_children
-            class_name = getattr(node, "class_name", None)
-            if class_name and class_name in method_sigs:
-                flags = method_sigs[class_name].get(node.name)
-                if flags:
-                    _apply_move_semantics(new_children, flags)
-            return node
-
-        # this.super(args): ast_to_fir.py::_convert_super_call always passes
-        # every argument "own" (base = self.builder.call(f"{super_class}.
-        # {super_class}", args, ["own"] * len(args), ...)) regardless of
-        # the base constructor's own borrow flags, so every argument is
-        # unconditionally moved -- same as enum variant construction.
-        # Without this, an owned argument threaded through a super() call
-        # (common in constructor chains: B.B calling this.super(id)) was
-        # never removed from scope tracking, so it looked doubly consumed
-        # once params started being auto-dropped at scope exit (FIRV-O2).
-        if node.node_type == NodeTypes.SUPER_CALL:
-            new_children = [process_node(c) if c is not None else None for c in node.children]
-            node.children = new_children
-            _apply_move_semantics(new_children, [False] * len(new_children))
-            return node
-
-        # Enum variant construction (EnumName.Variant(args)): payload fields
-        # are always owned by value (no borrow syntax for them), so every
-        # argument is unconditionally moved into the payload.
-        if node.node_type == NodeTypes.ENUM_VARIANT_CONSTRUCT:
-            new_children = [process_node(c) if c is not None else None for c in node.children]
-            node.children = new_children
-            _apply_move_semantics(new_children, [False] * len(new_children))
+            type_param_stack.pop()
             return node
 
         # Other nodes: recurse into children

@@ -32,28 +32,58 @@ func @fs_main() -> void {
     %1 = call.ptr<i8> @impl_fs_rt_str_dup(%0)
     slotstore s1, %1
     %2 = slotload.ptr<i8> s1
-    call.void @take_ownership(%2)
-    %3 = strconst "world"
-    slot s2: ptr<i8>
-    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%3)
-    slotstore s2, %4
-    %5 = slotload.ptr<i8> s2
-    call.void @borrow_only(%5)
-    %6 = slotload.ptr<i8> s2
-    call.void @println__string(%6)
-    %7 = slotload.ptr<i8> s2
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %2
+    %3 = nullconst
+    %4 = ne.ptr %2, %3
+    br %4, L1, L2
+
+  L1:
+    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
+    slotstore __cpstr1, %5
+    jmp L2
+
+  L2:
+    %6 = slotload.ptr<i8> __cpstr1
+    call.void @take_ownership(%6)
+    %7 = slotload.ptr<i8> s1
     call.void @impl_fs_rt_free(%7)
-    %8 = strconst "test"
-    slot s3: ptr<i8>
+    %8 = strconst "world"
+    slot s2: ptr<i8>
     %9 = call.ptr<i8> @impl_fs_rt_str_dup(%8)
-    slotstore s3, %9
-    %10 = slotload.ptr<i8> s3
-    slot s4: ptr<i8>
-    slotstore s4, %10
-    %11 = slotload.ptr<i8> s4
+    slotstore s2, %9
+    %10 = slotload.ptr<i8> s2
+    call.void @borrow_only(%10)
+    %11 = slotload.ptr<i8> s2
     call.void @println__string(%11)
-    %12 = slotload.ptr<i8> s4
+    %12 = slotload.ptr<i8> s2
     call.void @impl_fs_rt_free(%12)
+    %13 = strconst "test"
+    slot s3: ptr<i8>
+    %14 = call.ptr<i8> @impl_fs_rt_str_dup(%13)
+    slotstore s3, %14
+    %15 = slotload.ptr<i8> s3
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %15
+    %16 = nullconst
+    %17 = ne.ptr %15, %16
+    br %17, L3, L4
+
+  L3:
+    %18 = call.ptr<i8> @impl_fs_rt_str_dup(%15)
+    slotstore __cpstr2, %18
+    jmp L4
+
+  L4:
+    %19 = slotload.ptr<i8> __cpstr2
+    slot s4: ptr<i8>
+    slotstore s4, %19
+    %20 = slotload.ptr<i8> s3
+    call.void @impl_fs_rt_free(%20)
+    %21 = slotload.ptr<i8> s4
+    call.void @println__string(%21)
+    %22 = slotload.ptr<i8> s4
+    call.void @impl_fs_rt_free(%22)
     ret
 }
 

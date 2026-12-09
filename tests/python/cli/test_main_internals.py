@@ -211,7 +211,7 @@ def test_compile_runtime_file_semantic_error_raises():
         with open(bad, "w", encoding="utf-8") as f:
             f.write(
                 "owned_str: string = \"hello\";\n"
-                "moved_str: string = owned_str;\n"
+                "moved_str: string = move owned_str;\n"
                 "len: int32 = owned_str.length();\n"
             )
         try:
@@ -367,11 +367,11 @@ def test_lint_text_reports_semantic_analysis_errors():
         "import @firescript/std.io.println;\n\n"
         "fn consume(s: string) -> void {\n    println(s);\n}\n\n"
         'value: string = "x";\n'
-        "consume(value);\n"
+        "consume(move value);\n"
         "println(value);\n"
     )
     errors = lint_text(source)
-    t.require_eq([e.code for e in errors], ["FS-SEM-0001"])
+    t.require_eq([e.code for e in errors], ["FS-VAL-0003"])
     t.require("Use-after-move" in errors[0].message, errors[0].message)
     t.require_eq((errors[0].line, errors[0].column), (9, 9))
 

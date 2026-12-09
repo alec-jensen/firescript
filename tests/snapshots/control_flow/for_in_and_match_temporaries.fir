@@ -146,33 +146,37 @@ function @main() -> void {
     %47 = arrayconst.int32[3] [%44, %45, %46]
     local src: int32[3] = %47
     %48 = loadvar.int32[3] src
-    local fromExpr: int32[3] = %48
-    %49 = loadvar.int32[3] fromExpr
-    %50 = const.int32 2
-    %51 = indexarray.int32 %49, %50
-    call @println(%51 borrow)
+    %49 = const.int32 3
+    %50 = copy %48, %49
+    local fromExpr: int32[3] = %50
+    %51 = loadvar.int32[3] src
+    drop %51
     %52 = loadvar.int32[3] fromExpr
-    drop %52
+    %53 = const.int32 2
+    %54 = indexarray.int32 %52, %53
+    call @println(%54 borrow)
+    %55 = loadvar.int32[3] fromExpr
+    drop %55
     ret
 
   L10:
-    %53 = const.int32 0
-    storevar __match_result_1, %53
+    %56 = const.int32 0
+    storevar __match_result_1, %56
     jmp L9
 
   L11:
-    %54 = loadvar.Status __match_scrutinee_1
-    %55 = extracttag.int32 %54
-    %56 = const.int32 1
-    %57 = binop "==", %55, %56
-    br %57, L12, L13
+    %57 = loadvar.Status __match_scrutinee_1
+    %58 = extracttag.int32 %57
+    %59 = const.int32 1
+    %60 = binop "==", %58, %59
+    br %60, L12, L13
 
   L12:
-    %58 = loadvar.Status __match_scrutinee_1
-    %59 = extractfield.int32 %58, "Failed", 0
-    local code: int32 = %59
-    %60 = loadvar.int32 code
-    storevar __match_result_1, %60
+    %61 = loadvar.Status __match_scrutinee_1
+    %62 = extractfield.int32 %61, "Failed", 0
+    local code: int32 = %62
+    %63 = loadvar.int32 code
+    storevar __match_result_1, %63
     jmp L9
 
   L13:

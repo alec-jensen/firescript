@@ -76,7 +76,11 @@ function @main() -> void {
     %24 = indexarray.int32 %22, %23
     call @println(%24 borrow)
     %25 = loadvar.int32[4] nums
-    %26 = call.int32 @last(%25 own)
-    call @println(%26 borrow)
+    %26 = const.int32 4
+    %27 = copy %25, %26
+    %28 = call.int32 @last(%27 own)
+    call @println(%28 borrow)
+    %29 = loadvar.int32[4] nums
+    drop %29
     ret
 }

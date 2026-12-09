@@ -40,13 +40,19 @@ function @Config.Config(host: string, port: string) -> Config {
     %0 = alloc.Config()
     local this: Config = %0
     %1 = loadvar.string host
-    %2 = loadvar.Config this
-    storefield %2, "host", %1
-    %3 = loadvar.string port
-    %4 = loadvar.Config this
-    storefield %4, "port", %3
-    %5 = loadvar.Config this
-    ret %5
+    %2 = copy %1
+    %3 = loadvar.Config this
+    storefield %3, "host", %2
+    %4 = loadvar.string port
+    %5 = copy %4
+    %6 = loadvar.Config this
+    storefield %6, "port", %5
+    %7 = loadvar.string host
+    drop %7
+    %8 = loadvar.string port
+    drop %8
+    %9 = loadvar.Config this
+    ret %9
 }
 
 function @Config.address(this: &Config) -> string {

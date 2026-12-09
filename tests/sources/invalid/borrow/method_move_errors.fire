@@ -16,9 +16,9 @@ class Sink {
 
 s: Sink = Sink("init");
 
-owned: string = "moved";
-s.take(owned);    // Move into method parameter
-println(owned);   // Error: used after move  //~ ERROR FS-SEM-0001 @9
+payload: string = "moved";
+s.take(move payload);    // Move into method parameter
+println(payload);   // Error: used after move  //~ ERROR FS-VAL-0003 @9
 
 borrowed: string = "still-here";
 s.keep(borrowed); // Borrow only

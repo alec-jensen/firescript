@@ -51,22 +51,28 @@ function @main() -> void {
     %0 = strconst "hello"
     local s1: string = %0
     %1 = loadvar.string s1
-    call @take_ownership(%1 own)
-    %2 = strconst "world"
-    local s2: string = %2
-    %3 = loadvar.string s2
-    call @borrow_only(%3 borrow)
-    %4 = loadvar.string s2
-    call @println(%4 borrow)
+    %2 = copy %1
+    call @take_ownership(%2 own)
+    %3 = loadvar.string s1
+    drop %3
+    %4 = strconst "world"
+    local s2: string = %4
     %5 = loadvar.string s2
-    drop %5
-    %6 = strconst "test"
-    local s3: string = %6
-    %7 = loadvar.string s3
-    local s4: string = %7
-    %8 = loadvar.string s4
-    call @println(%8 borrow)
-    %9 = loadvar.string s4
-    drop %9
+    call @borrow_only(%5 borrow)
+    %6 = loadvar.string s2
+    call @println(%6 borrow)
+    %7 = loadvar.string s2
+    drop %7
+    %8 = strconst "test"
+    local s3: string = %8
+    %9 = loadvar.string s3
+    %10 = copy %9
+    local s4: string = %10
+    %11 = loadvar.string s3
+    drop %11
+    %12 = loadvar.string s4
+    call @println(%12 borrow)
+    %13 = loadvar.string s4
+    drop %13
     ret
 }

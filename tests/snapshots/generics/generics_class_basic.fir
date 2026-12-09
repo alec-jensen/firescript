@@ -40,13 +40,19 @@ function<T, U> @Pair.Pair(first: T, second: U) -> Pair {
     %0 = alloc.Pair()
     local this: Pair = %0
     %1 = loadvar.T first
-    %2 = loadvar.Pair this
-    storefield %2, "first", %1
-    %3 = loadvar.U second
-    %4 = loadvar.Pair this
-    storefield %4, "second", %3
-    %5 = loadvar.Pair this
-    ret %5
+    %2 = copy %1
+    %3 = loadvar.Pair this
+    storefield %3, "first", %2
+    %4 = loadvar.U second
+    %5 = copy %4
+    %6 = loadvar.Pair this
+    storefield %6, "second", %5
+    %7 = loadvar.T first
+    drop %7
+    %8 = loadvar.U second
+    drop %8
+    %9 = loadvar.Pair this
+    ret %9
 }
 
 function @main() -> void {

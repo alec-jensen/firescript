@@ -8,16 +8,6 @@ import os
 
 from harness import pyunit as t
 
-_MOVE_GLOBAL = (
-    "import @firescript/std.io.println;\n"
-    "s: string = \"x\";\n"
-    "fn f() -> void {\n"
-    "    t: string = s;\n"
-    "    println(t);\n"
-    "}\n"
-    "f();\n"
-)
-
 _DIRECTIVE_IN_FN = (
     "fn f() -> void {\n"
     "    directive enable_lowlevel_runtime;\n"
@@ -40,7 +30,6 @@ def _diagnostics(proc):
 
 
 _CASES = {
-    "move_owned_global": (_MOVE_GLOBAL, 4),
     "directive_in_function": (_DIRECTIVE_IN_FN, 2),
 }
 

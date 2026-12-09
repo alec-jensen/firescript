@@ -1693,9 +1693,7 @@ class ASTToFIRConverter:
                 and node.children[0].children[0].name == node.children[1].name
             ):
                 assign = node.children[1]
-                value = self._require_value(assign.children[0])
-                if assign.children[0].node_type == NodeTypes.IDENTIFIER:
-                    self._mark_owned_identifier_moved(assign.children[0].name)
+                value = self._implicit_copy(assign.children[0], self._require_value(assign.children[0]))
                 old = self._convert_expression(node.children[0].children[0])
                 self.builder.drop(old)
                 if self._lookup(assign.name) is None:
@@ -1793,7 +1791,10 @@ class ASTToFIRConverter:
                 value = self._convert_expression(return_expr)
                 self._expected_type_str = prev_expected
                 if return_expr.node_type == NodeTypes.IDENTIFIER:
-                    self._reject_move_of_global(return_expr.name, return_expr)
+                    symbol = self._lookup(return_expr.name)
+                    if symbol is not None and symbol is self.global_symbols.get(return_expr.name):
+                        # `return g;` of a module-level variable copies it (value.move.7).
+                        value = self._implicit_copy(return_expr, value)
                 # preprocessor.py's RETURN_STATEMENT handler computes the
                 # names read (not transferred) by this return expression --
                 # e.g. a match/for-in scrutinee, an own-mode `this` read via
@@ -1841,7 +1842,7 @@ class ASTToFIRConverter:
             return
 
         if node_type == NodeTypes.YIELD_STATEMENT:
-            value = self._convert_expression(node.children[0])
+            value = self._implicit_copy(node.children[0], self._convert_expression(node.children[0]))
             self.builder.yield_value(value)
             return
 
@@ -1881,8 +1882,6 @@ class ASTToFIRConverter:
         type_str = node.var_type or "int32"
         declared_size = getattr(node, "array_size", None)
         init_node = node.children[0] if node.children else None
-        if init_node is not None and init_node.node_type == NodeTypes.IDENTIFIER:
-            self._reject_move_of_global(init_node.name, init_node)
 
         if node.is_array:
             size = declared_size
@@ -1900,7 +1899,7 @@ class ASTToFIRConverter:
                 elements = [self._require_value(c) for c in (init_node.children or [])]
                 init_value = self.builder.array_literal(elements, var_type)
             elif init_node is not None:
-                init_value = self._convert_expression(init_node)
+                init_value = self._implicit_copy(init_node, self._convert_expression(init_node))
             else:
                 # Sized array with no initializer: zero-initialized array literal.
                 init_value = self.builder.array_literal([], var_type)
@@ -1921,7 +1920,9 @@ class ASTToFIRConverter:
         # general binary/equality/relational fallback recurses into its
         # operands -- see that branch in _convert_expression.
         self._expected_type_str = type_str
-        init_value = self._convert_expression(init_node) if init_node is not None else None
+        init_value = (
+            self._implicit_copy(init_node, self._convert_expression(init_node)) if init_node is not None else None
+        )
         self._expected_type_str = None
         # Store nullable-ness in the scope table via the "?" suffix (see
         # _fir_type) so LoadVar/StoreVar sites re-deriving this local's
@@ -1948,8 +1949,7 @@ class ASTToFIRConverter:
         self._expected_type_str = prev_expected
         if value is None:
             raise FIRConversionError("Assignment without value", node)
-        if rhs is not None and rhs.node_type == NodeTypes.IDENTIFIER:
-            self._mark_owned_identifier_moved(rhs.name)
+        value = self._implicit_copy(rhs, value)
         if existing is None:
             # Implicit declaration (class-typed RHS assignments allow this).
             rhs_type = self._expr_type(node.children[0])
@@ -1991,10 +1991,8 @@ class ASTToFIRConverter:
                 None,
             )
             self._expected_type_str = self._expected_type_if_null(rhs, field_type)
-        value = self._convert_expression(rhs)
+        value = self._implicit_copy(rhs, self._convert_expression(rhs))
         self._expected_type_str = prev_expected
-        if rhs.node_type == NodeTypes.IDENTIFIER:
-            self._mark_owned_identifier_moved(rhs.name)
 
         if lhs.node_type == NodeTypes.IDENTIFIER:
             self.builder.store_var(self._local_name(lhs.name), value)
@@ -2298,6 +2296,30 @@ class ASTToFIRConverter:
                 f"program (borrow it instead, or assign a new value to it)",
                 node,
             )
+
+    def _implicit_copy(self, node: Optional[ASTNode], value: Optional[Value]) -> Optional[Value]:
+        """`value` is the converted `node`, used where a copy of a place is made (an
+        initializer, an assigned value, a by-value argument, a yielded value): a bare
+        identifier naming an Owned value (or a value of a type-parameter type, which
+        lowering resolves per instantiation) is copied, and the source stays usable and
+        is dropped on its own. `move x` (a MoveInst) and every non-identifier expression
+        (a fresh value) are not copied."""
+        if (
+            value is None
+            or node is None
+            or node.node_type != NodeTypes.IDENTIFIER
+            or getattr(node, "is_explicit_move", False)
+        ):
+            return value
+        value_type = getattr(value, "result_type", None)
+        if value_type is None or not value_type.is_owned():
+            return value
+        if isinstance(value_type, GeneratorType):
+            return value  # move-only; reported by the semantic analyzer
+        length = None
+        if isinstance(value_type, ArrayType):
+            length = self._array_length_value(node, value)
+        return self.builder.copy(value, length)
 
     def _mark_owned_identifier_moved(self, name: str) -> None:
         """If `name` (a bare identifier just used as a move source/target --
@@ -2672,6 +2694,7 @@ class ASTToFIRConverter:
                     and moved_type.is_owned()
                     and moved_type.render() not in self.current_function.generic_params
                 ):
+                    self._mark_owned_identifier_moved(node.name)
                     return self.builder.move(loaded)
             return loaded
 
@@ -2837,7 +2860,7 @@ class ASTToFIRConverter:
                 f"got {len(node.children)}",
                 node,
             )
-        args = [self._convert_expression(child) for child in node.children]
+        args = [self._implicit_copy(child, self._convert_expression(child)) for child in node.children]
         enum_type = self._fir_type(enum_name)
         return self.builder.construct_variant(enum_type, node.name, args)
 
@@ -3170,6 +3193,7 @@ class ASTToFIRConverter:
             callee_generic_params = list(getattr(callee_def, "type_params", []) or [])
             subst = dict(zip(callee_generic_params, type_args)) if type_args else {}
 
+        modes = self._call_arg_modes(name, node)
         args: list[Value] = []
         for i, arg_node in enumerate(node.children):
             expected: Optional[str] = None
@@ -3181,7 +3205,10 @@ class ASTToFIRConverter:
                 expected = pt
             prev_expected = self._expected_type_str
             self._expected_type_str = self._expected_type_if_null(arg_node, expected)
-            args.append(self._require_value(arg_node))
+            arg_value = self._require_value(arg_node)
+            if i < len(modes) and modes[i] == "own":
+                arg_value = self._implicit_copy(arg_node, arg_value)
+            args.append(arg_value)
             self._expected_type_str = prev_expected
 
         hasval_extra = self._call_arg_hasvals(
@@ -3206,10 +3233,6 @@ class ASTToFIRConverter:
             return_type_str = self._expr_type(node)
             return_type = self._fir_type(return_type_str) if return_type_str != "void" else None
 
-        modes = self._call_arg_modes(name, node)
-        for arg_node, mode in zip(node.children, modes):
-            if mode == "own" and arg_node.node_type == NodeTypes.IDENTIFIER:
-                self._mark_owned_identifier_moved(arg_node.name)
         call = self.builder.call(name, args + hasval_extra, modes + ["own"] * len(hasval_extra), return_type)
 
         call_inst = call.instruction if call is not None else self.builder.current_block.instructions[-1]
@@ -3287,16 +3310,14 @@ class ASTToFIRConverter:
                 # arguments from the parameter's now-concrete type, exactly
                 # as a top-level one does from its binding's declared type.
                 self._expected_type_str = expected
-            args.append(self._require_value(arg_node))
+            arg_value = self._require_value(arg_node)
+            param = ctor_params[i] if has_constructor and i < len(ctor_params) else None
+            if param is None or not getattr(param, "is_borrowed", False):
+                arg_value = self._implicit_copy(arg_node, arg_value)
+            args.append(arg_value)
             self._expected_type_str = prev_expected
 
         hasval_extra = self._call_arg_hasvals(ctor_params, node.children, own_generic_params)
-
-        for i, arg_node in enumerate(node.children):
-            param = ctor_params[i] if has_constructor and i < len(ctor_params) else None
-            borrowed = param is not None and getattr(param, "is_borrowed", False)
-            if arg_node.node_type == NodeTypes.IDENTIFIER and not borrowed:
-                self._mark_owned_identifier_moved(arg_node.name)
 
         if has_constructor:
             # Each positional argument is passed in its parameter's own mode
@@ -3456,6 +3477,12 @@ class ASTToFIRConverter:
                 params, node.children[1:], set(self.class_generic_params.get(receiver_base, []))
             )
 
+        # A by-value argument naming a place is copied (see _implicit_copy).
+        args = [
+            self._implicit_copy(arg_node, arg_value) if mode == "own" else arg_value
+            for arg_node, arg_value, mode in zip(node.children[1:], args, modes)
+        ]
+
         method_call = self.builder.method_call(
             receiver,
             method_name,
@@ -3538,7 +3565,7 @@ class ASTToFIRConverter:
         super_class = getattr(node, "super_class", None)
         if not super_class:
             raise FIRConversionError("super() call without resolved super class", node)
-        args = [self._convert_expression(arg) for arg in (node.children or [])]
+        args = [self._implicit_copy(arg, self._convert_expression(arg)) for arg in (node.children or [])]
         base = self.builder.call(
             f"{super_class}.{super_class}", args, ["own"] * len(args), self._fir_type(super_class)
         )

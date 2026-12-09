@@ -4,5 +4,5 @@ fn consume(s: string) -> void {
 
 a: string = "x";
 while (true) {
-    consume(a);  //~ ERROR FS-SEM-0001 @5
+    consume(move a);  //~ ERROR FS-VAL-0003 @18
 }

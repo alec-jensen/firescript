@@ -1,0 +1,40 @@
+// Use after `move` is FS-VAL-0003, for every kind of operand and destination.
+import @firescript/std.io.println;
+
+class Wrapper
+{
+    public text: string;
+
+    public fn Wrapper(&mut this, text: string)
+    {
+        this.text = text;
+    }
+}
+
+fn consume(s: string) -> void
+{
+}
+
+a: string = "a";
+b: string = move a;
+println(a);  //~ ERROR FS-VAL-0003
+
+c: string = "c";
+consume(move c);
+println(c);  //~ ERROR FS-VAL-0003
+
+d: string = "d";
+w: Wrapper = Wrapper(move d);
+println(d);  //~ ERROR FS-VAL-0003
+
+e: string = "e";
+f: string = "f";
+f = move e;
+println(e);  //~ ERROR FS-VAL-0003
+
+g: string = "g";
+if (true)
+{
+    consume(move g);
+}
+println(g);  //~ ERROR FS-VAL-0003

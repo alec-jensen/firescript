@@ -20,7 +20,7 @@ unique class Owner
 
     public fn Owner(&mut this, p: Part, tag: string)
     {
-        this.part = p;
+        this.part = move p;
         this.tag = tag;
     }
 
@@ -48,7 +48,7 @@ class Derived from Base
     public fn Derived(&mut this, extra: Part)
     {
         this.id = 9;
-        this.extra = extra;
+        this.extra = move extra;
     }
 
     fn drop(&mut this)
@@ -64,7 +64,7 @@ fn consume(o: Owner) -> void
 
 o: Owner = Owner(Part("one"), "first");
 println("created o");
-consume(o);
+consume(move o);
 println("after consume");
 
 d: Derived = Derived(Part("two"));

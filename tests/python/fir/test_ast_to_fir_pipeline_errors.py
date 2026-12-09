@@ -280,12 +280,13 @@ def test_user_main_promotes_every_top_level_declaration():
     t.require(names == ["a", "b"], f"unexpected module-level variables: {names}")
 
 
-def test_moving_an_owned_module_variable_is_rejected():
-    _expect_conversion_error(
+def test_copying_an_owned_module_variable_is_accepted():
+    """`other: string = name;` copies the module-level variable (it is no longer a move), so
+    conversion succeeds."""
+    _convert(
         """
         name: string = "abc";
         fn show() -> string { return "x" + name; }
         other: string = name;
-        """,
-        "owned module-level variable 'name'",
+        """
     )

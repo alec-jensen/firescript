@@ -16,7 +16,7 @@ from member_visibility import VisibilityMixin
 from interface_conformance import ConformanceMixin
 from interface_bounds import BoundsMixin
 from ownership_hooks import OwnershipHooksMixin
-from errors import InvalidMoveOperandError
+from errors import InvalidMoveOperandError, UseAfterMoveError
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
@@ -179,6 +179,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         self._check_ownership_hooks()
         self._check_generic_bound_declarations()
         self._check_bounded_class_uses()
+        self._check_generic_copy_uses()
         if self.check_references:
             self._check_class_hierarchy()
             self._resolve_deferred_generic_calls(self.ast)
@@ -792,8 +793,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             borrowed_params = self._current_borrowed_params()
             is_borrow = False
             if rhs.node_type == NodeTypes.IDENTIFIER:
-                binding = self._lookup_binding(rhs.name)
-                is_borrow = bool(binding and binding.is_borrowed)
+                is_borrow = False  # `this.f = view;` stores a copy of the borrowed value
             else:
                 is_borrow = self._is_direct_borrow_view(rhs, borrowed_params)
             if is_borrow:
@@ -917,14 +917,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                     arg,
                 )
             if not param_is_borrowed:
-                if arg.node_type == NodeTypes.IDENTIFIER:
-                    arg_binding = self._lookup_binding(arg.name)
-                    if arg_binding and is_owned(arg_binding.var_type, arg_binding.is_array):
-                        if not self._is_illegal_borrow_move(arg_binding, arg):
-                            self._mark_moved(arg.name, call_node)
-                else:
+                # A by-value argument is a copy of the caller's value (a `move x` operand
+                # was already marked moved when the argument was analyzed).
+                if arg.node_type != NodeTypes.IDENTIFIER:
                     self._is_illegal_borrow_view_move(arg, arg)
-    
+                self._check_implicit_copy(arg)
+
     def _analyze_explicit_move(self, node: ASTNode) -> None:
         """`move x`: x must be a local binding or a by-value parameter (FS-VAL-0004), and is
         unusable afterwards. Works for every type; moving a trivially copyable value is a copy
@@ -932,12 +930,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         binding = self._lookup_binding(node.name)
         if binding is None:
             return  # an unknown name is reported elsewhere
-        if self._in_move_rhs:
-            self._check_use_after_move(node.name, node)
         reason: Optional[str] = None
         if binding.is_borrowed:
             reason = f"'{node.name}' is a borrowed parameter, reached through a reference"
-        elif self.callable_stack and self._binding_is_module_level(node.name):
+        elif (self.callable_stack and self._binding_is_module_level(node.name)) or (
+            self._binding_is_module_level(node.name) and node.name in self._promoted_global_names()
+        ):
             reason = f"'{node.name}' is a module-level variable"
         if reason is not None:
             self.report_error(
@@ -949,6 +947,16 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             )
             return
         self._mark_moved(node.name, node)
+
+    def _promoted_global_names(self) -> Set[str]:
+        """Module-level variables that live in static storage (see preprocessor.promoted_global_decls)."""
+        names = getattr(self, "_promoted_globals", None)
+        if names is None:
+            from preprocessor import promoted_global_decls
+
+            names = {d.name for d in promoted_global_decls(self.ast)}
+            self._promoted_globals = names
+        return names
 
     def _binding_is_module_level(self, name: str) -> bool:
         """True if `name` resolves to a binding in the outermost (module) scope."""
@@ -971,12 +979,18 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         if binding and binding.state == OwnershipState.MOVED:
             logging.debug(f"Use-after-move detected: {name} in node type {use_node.node_type}")
             self.report_error(
-                SemanticError(message=f"Use-after-move error: variable '{name}' was moved, cannot use it here"),
+                UseAfterMoveError(
+                    detail=f"Use-after-move error: variable '{name}' was moved, cannot use it here",
+                    source_file=self.source_file,
+                ),
                 use_node,
             )
         elif binding and binding.state == OwnershipState.MAYBE_MOVED:
             self.report_error(
-                SemanticError(message=f"Use-after-move error: variable '{name}' may have been moved on another control-flow path"),
+                UseAfterMoveError(
+                    detail=f"Use-after-move error: variable '{name}' may have been moved on another control-flow path",
+                    source_file=self.source_file,
+                ),
                 use_node,
             )
 
@@ -1139,11 +1153,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 continue
             if after.get(binding) in (OwnershipState.MOVED, OwnershipState.MAYBE_MOVED) and binding.move_node is not None:
                 self.report_error(
-                    SemanticError(
-                        message=(
+                    UseAfterMoveError(
+                        detail=(
                             f"Use-after-move error: variable '{binding.name}' is moved inside a loop "
                             f"and would be used again on the next iteration"
-                        )
+                        ),
+                        source_file=self.source_file,
                     ),
                     binding.move_node,
                 )
@@ -1389,36 +1404,16 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         
         # Variable declaration: register binding and check for moves in initializer
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
-            # Check if RHS is a move (identifier of Owned type) BEFORE analyzing children
-            # Copyable types are copied, not moved
-            will_move = False
+            # `Type b = a;` copies a (a `move a` initializer was marked moved when analyzed).
             if len(node.children) > 0:
                 init_expr = node.children[0]
-                if init_expr.node_type == NodeTypes.IDENTIFIER:
-                    # Check if we're moving an Owned value (not Copyable)
-                    source_binding = self._lookup_binding(init_expr.name)
-                    if source_binding:
-                        is_owned_value = is_owned(source_binding.var_type, source_binding.is_array)
-                        if is_owned_value:
-                            if self._is_illegal_borrow_move(source_binding, init_expr):
-                                will_move = False
-                            else:
-                                will_move = True
-                else:
+                if init_expr.node_type != NodeTypes.IDENTIFIER:
                     self._is_illegal_borrow_view_move(init_expr, init_expr)
-            
-            # Analyze initializer (but mark that we're in a move context if needed)
-            if will_move:
-                self._in_move_rhs = True
             for child in node.children:
                 self._analyze_node(child)
-            if will_move:
-                self._in_move_rhs = False
-                # Now mark the source as moved AFTER analyzing
-                init_expr = node.children[0]
-                if init_expr.node_type == NodeTypes.IDENTIFIER:
-                    self._mark_moved(init_expr.name, node)
-            
+            if node.children:
+                self._check_implicit_copy(node.children[0])
+
             if self.check_references:
                 self._check_deferred_initializer(node)
             if node.children:
@@ -1434,8 +1429,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         
         # Variable assignment: check for Owned type reassignment (drop old value)
         elif node.node_type == NodeTypes.VARIABLE_ASSIGNMENT:
-            # Check if target is valid (not moved)
-            self._check_use_after_move(node.name, node)
+            # Assigning to a moved variable is allowed: it gets a new value (value.move.4).
             if node.name == "this":
                 self.report_error(
                     SemanticError(
@@ -1458,19 +1452,21 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             for child in node.children:
                 self._analyze_node(child)
             
-            # Check if RHS is a move (identifier of Owned type)
+            # `x = y;` copies y (a `move y` right-hand side was marked moved when analyzed).
             if len(node.children) > 0:
                 rhs_expr = node.children[0]
-                if rhs_expr.node_type == NodeTypes.IDENTIFIER:
-                    # Check if we're moving an Owned value
-                    source_binding = self._lookup_binding(rhs_expr.name)
-                    if source_binding and is_owned(source_binding.var_type, source_binding.is_array):
-                        if not self._is_illegal_borrow_move(source_binding, rhs_expr):
-                            # This is a move - mark the source as moved
-                            self._mark_moved(rhs_expr.name, node)
-                else:
+                if rhs_expr.node_type != NodeTypes.IDENTIFIER:
                     self._is_illegal_borrow_view_move(rhs_expr, rhs_expr)
-            
+                self._check_implicit_copy(rhs_expr)
+
+            # The variable holds a new value now, whatever happened to the old one.
+            target_binding = self._lookup_binding(node.name)
+            if target_binding is not None and target_binding.state in (
+                OwnershipState.MOVED, OwnershipState.MAYBE_MOVED
+            ):
+                target_binding.state = OwnershipState.VALID
+                target_binding.move_node = None
+
             # Get target binding to check if we're dropping an Owned value
             binding = self._lookup_binding(node.name)
             if binding and is_owned(binding.var_type, binding.is_array):
@@ -1479,8 +1475,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         
         # Identifier use: check for use-after-move unless we're in a move RHS context
         elif node.node_type == NodeTypes.IDENTIFIER:
-            if not self._in_move_rhs:
-                self._check_use_after_move(node.name, node)
+            self._check_use_after_move(node.name, node)
             if getattr(node, "is_explicit_move", False):
                 self._analyze_explicit_move(node)
             # Track as potential last use (will be refined by control flow analysis)
@@ -1687,6 +1682,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._analyze_node(child)
             if self.callable_stack and node.children:
                 ret_expr = node.children[0]
+                self._check_implicit_copy(ret_expr, returning=True)
                 self._check_bound_result(
                     self.callable_stack[-1][0] or "", ret_expr, "Cannot return from this function", ret_expr
                 )
@@ -1697,6 +1693,13 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                         ret_expr,
                     )
         
+        # Yield: the operand is copied unless written `move x` (value.move.10)
+        elif node.node_type == NodeTypes.YIELD_STATEMENT:
+            for child in node.children:
+                self._analyze_node(child)
+            if node.children:
+                self._check_implicit_copy(node.children[0])
+
         # If-statement: merge ownership states from then/else paths
         elif node.node_type == NodeTypes.IF_STATEMENT:
             if not node.children:
@@ -1907,6 +1910,8 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                             )
             for child in node.children:
                 self._analyze_node(child)
+            if len(node.children) > 1:
+                self._check_implicit_copy(node.children[1])
 
         # `==` / `!=`: operands are only read; the operand type must be Equatable
         elif node.node_type == NodeTypes.EQUALITY_EXPRESSION:

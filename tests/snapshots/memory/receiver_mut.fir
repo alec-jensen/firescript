@@ -84,13 +84,19 @@ function @Pair.Pair(a: string, b: string) -> Pair {
     %0 = alloc.Pair()
     local this: Pair = %0
     %1 = loadvar.string a
-    %2 = loadvar.Pair this
-    storefield %2, "first", %1
-    %3 = loadvar.string b
-    %4 = loadvar.Pair this
-    storefield %4, "second", %3
-    %5 = loadvar.Pair this
-    ret %5
+    %2 = copy %1
+    %3 = loadvar.Pair this
+    storefield %3, "first", %2
+    %4 = loadvar.string b
+    %5 = copy %4
+    %6 = loadvar.Pair this
+    storefield %6, "second", %5
+    %7 = loadvar.string a
+    drop %7
+    %8 = loadvar.string b
+    drop %8
+    %9 = loadvar.Pair this
+    ret %9
 }
 
 function @Pair.swap(this: &mut Pair) -> void {
@@ -103,8 +109,11 @@ function @Pair.swap(this: &mut Pair) -> void {
     %4 = loadvar.Pair this
     storefield %4, "first", %3
     %5 = loadvar.string tmp
-    %6 = loadvar.Pair this
-    storefield %6, "second", %5
+    %6 = copy %5
+    %7 = loadvar.Pair this
+    storefield %7, "second", %6
+    %8 = loadvar.string tmp
+    drop %8
     ret
 }
 

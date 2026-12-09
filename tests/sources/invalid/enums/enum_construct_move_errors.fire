@@ -1,5 +1,5 @@
 // Regression test: passing an owned identifier as an enum variant payload
-// argument must move it, just like a function/constructor/method call would.
+// argument must move it when written `move`, just like a function/constructor/method call would.
 // Using the identifier afterward is a use-after-move error.
 import @firescript/std.io.println;
 
@@ -17,5 +17,5 @@ enum Slot {
 }
 
 b: Box = Box("boxed");
-s: Slot = Slot.Holds(b);
-println(b.label);  //~ ERROR FS-SEM-0001 @9
+s: Slot = Slot.Holds(move b);
+println(b.label);  //~ ERROR FS-VAL-0003 @9

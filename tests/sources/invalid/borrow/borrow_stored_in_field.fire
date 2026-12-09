@@ -7,6 +7,6 @@ class Holder {
     }
 
     fn keep(&mut this, &text: string) -> void {
-        this.text = text;  //~ ERROR FS-SEM-0001 @21
+        this.text = move text;  //~ ERROR FS-VAL-0004 @26
     }
 }

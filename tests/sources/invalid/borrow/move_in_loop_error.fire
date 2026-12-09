@@ -9,7 +9,7 @@ fn loopy() -> void
     h: Handle = Handle(1);
     i: int32 = 0;
     while (i < 3) {
-        k: Handle = move h;  //~ ERROR FS-SEM-0001
+        k: Handle = move h;  //~ ERROR FS-VAL-0003 @26
         i++;
     }
 }

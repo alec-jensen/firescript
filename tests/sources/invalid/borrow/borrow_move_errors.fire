@@ -7,12 +7,12 @@ fn takeOwned(s: string) -> void {
 }
 
 fn illegalAssign(&s: string) -> string {
-    copy: string = s; // Error: cannot move borrowed value into owned binding  //~ ERROR FS-SEM-0001 @20
+    copy: string = move s; // Error: cannot move borrowed value into owned binding  //~ ERROR FS-VAL-0004 @25
     return copy;
 }
 
 fn illegalPass(&s: string) -> void {
-    takeOwned(s); // Error: cannot move borrowed value into owned parameter  //~ ERROR FS-SEM-0001 @15
+    takeOwned(move s); // Error: cannot move borrowed value into owned parameter  //~ ERROR FS-VAL-0004 @20
 }
 
 source: string = "borrowed";

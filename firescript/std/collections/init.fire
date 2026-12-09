@@ -58,7 +58,7 @@ class ArrayList<T> {
             new_data: T[] = fs_rt_array_new<T>(new_cap);
             fs_rt_array_copy<T>(new_data, this.data, this._len);
             __drop(this.data);
-            this.data = new_data;
+            this.data = move new_data;
             this._cap = new_cap;
         }
         this._len = this._len + 1;
@@ -248,9 +248,9 @@ class HashMap<K: Equatable, V> {
         __drop(this._keys);
         __drop(this._values);
         __drop(this.states);
-        this._keys = new_keys;
-        this._values = new_values;
-        this.states = new_states;
+        this._keys = move new_keys;
+        this._values = move new_values;
+        this.states = move new_states;
         this._cap = new_cap;
     }
 
@@ -374,8 +374,8 @@ class Set<T: Equatable> {
 
         __drop(this._items);
         __drop(this._states);
-        this._items = new_items;
-        this._states = new_states;
+        this._items = move new_items;
+        this._states = move new_states;
         this._cap = new_cap;
     }
 

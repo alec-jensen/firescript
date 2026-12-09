@@ -278,6 +278,18 @@ class CopyOfMoveOnlyError(CompileTimeError):
     message_template = "{detail}"
 
 
+class GenericCopyOfMoveOnlyError(CompileTimeError):
+    code = "FS-VAL-0002"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class UseAfterMoveError(CompileTimeError):
+    code = "FS-VAL-0003"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class InvalidMoveOperandError(CompileTimeError):
     code = "FS-VAL-0004"
     category = ErrorCategory.SEMANTIC

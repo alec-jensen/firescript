@@ -1,0 +1,138 @@
+// Every copy made by `a = b`, an initializer or a by-value argument is dropped exactly once, and
+// so is every original: constructions plus copies equal drops once the scope is left.
+import @firescript/std.io.println;
+
+created: int32 = 0;
+copies: int32 = 0;
+drops: int32 = 0;
+
+class Tracked
+{
+    public id: int32;
+
+    public fn Tracked(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Tracked
+    {
+        copies = copies + 1;
+        return Tracked(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+class Box<T>
+{
+    public value: T;
+
+    public fn Box(&mut this, value: T)
+    {
+        this.value = value;
+    }
+}
+
+fn takes(t: Tracked) -> int32
+{
+    return t.id;
+}
+
+fn passes(t: Tracked) -> int32
+{
+    return takes(t);
+}
+
+fn report(label: string) -> void
+{
+    println(label + " created=" + (created as string) + " copies=" + (copies as string) + " drops=" + (drops as string));
+}
+
+fn initializer() -> void
+{
+    a: Tracked = Tracked(1);
+    b: Tracked = a;
+    println(a.id + b.id);
+}
+
+fn assignment() -> void
+{
+    a: Tracked = Tracked(2);
+    b: Tracked = Tracked(3);
+    b = a;
+    println(b.id);
+}
+
+fn argument() -> void
+{
+    a: Tracked = Tracked(4);
+    println(takes(a));
+    println(passes(a));
+    println(a.id);
+}
+
+fn genericConstructor() -> void
+{
+    a: Tracked = Tracked(5);
+    bx: Box<Tracked> = Box<Tracked>(a);
+    println(bx.value.id + a.id);
+}
+
+fn moved() -> void
+{
+    a: Tracked = Tracked(6);
+    b: Tracked = move a;
+    println(takes(move b));
+}
+
+fn reassigned() -> void
+{
+    a: Tracked = Tracked(7);
+    b: Tracked = move a;
+    a = Tracked(8);
+    println(a.id + b.id);
+}
+
+fn returned() -> Tracked
+{
+    a: Tracked = Tracked(9);
+    return a;
+}
+
+initializer();
+report("initializer");
+assignment();
+report("assignment");
+argument();
+report("argument");
+genericConstructor();
+report("generic");
+moved();
+report("moved");
+reassigned();
+report("reassigned");
+r: Tracked = returned();
+println(r.id);
+
+/* EXPECT
+2
+initializer created=2 copies=1 drops=2
+2
+assignment created=5 copies=2 drops=5
+4
+4
+4
+argument created=9 copies=5 drops=9
+10
+generic created=12 copies=7 drops=12
+6
+moved created=13 copies=7 drops=13
+15
+reassigned created=15 copies=7 drops=15
+9
+*/

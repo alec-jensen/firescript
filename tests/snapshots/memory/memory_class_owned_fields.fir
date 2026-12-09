@@ -40,13 +40,16 @@ function @Person.Person(name: string, age: int32) -> Person {
     %0 = alloc.Person()
     local this: Person = %0
     %1 = loadvar.string name
-    %2 = loadvar.Person this
-    storefield %2, "name", %1
-    %3 = loadvar.int32 age
-    %4 = loadvar.Person this
-    storefield %4, "age", %3
+    %2 = copy %1
+    %3 = loadvar.Person this
+    storefield %3, "name", %2
+    %4 = loadvar.int32 age
     %5 = loadvar.Person this
-    ret %5
+    storefield %5, "age", %4
+    %6 = loadvar.string name
+    drop %6
+    %7 = loadvar.Person this
+    ret %7
 }
 
 function @Person.greet(this: &Person) -> string {

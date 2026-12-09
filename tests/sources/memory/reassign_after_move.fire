@@ -1,0 +1,113 @@
+// A variable that was moved from can be assigned a new value (value.move.4): it is usable again
+// afterwards, and the new value is dropped once. The old value is not dropped at the
+// assignment, because it was already handed over.
+import @firescript/std.io.println;
+
+drops: int32 = 0;
+
+class Tracked
+{
+    public id: int32;
+
+    public fn Tracked(&mut this, id: int32)
+    {
+        this.id = id;
+    }
+
+    fn copy(&this) -> Tracked
+    {
+        return Tracked(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn take(t: Tracked) -> int32
+{
+    return t.id;
+}
+
+fn plain() -> void
+{
+    t: Tracked = Tracked(1);
+    u: Tracked = move t;
+    t = Tracked(2);
+    println(t.id + u.id);
+}
+
+fn viaCall() -> void
+{
+    t: Tracked = Tracked(10);
+    println(take(move t));
+    t = Tracked(20);
+    println(take(move t));
+    t = Tracked(30);
+    println(t.id);
+}
+
+fn branches(flag: bool) -> void
+{
+    t: Tracked = Tracked(100);
+    if (flag)
+    {
+        println(take(move t));
+        t = Tracked(200);
+    }
+    println(t.id);
+}
+
+fn loops() -> void
+{
+    t: Tracked = Tracked(1);
+    i: int32 = 0;
+    while (i < 3)
+    {
+        println(take(move t));
+        t = Tracked(i + 2);
+        i = i + 1;
+    }
+    println(t.id);
+}
+
+fn strings() -> void
+{
+    s: string = "first";
+    k: string = move s;
+    s = "second";
+    println(s + " " + k);
+}
+
+plain();
+println(drops);
+viaCall();
+println(drops);
+branches(true);
+println(drops);
+branches(false);
+println(drops);
+loops();
+println(drops);
+strings();
+
+/* EXPECT
+3
+2
+10
+20
+30
+5
+100
+200
+7
+100
+8
+1
+2
+3
+4
+12
+second first
+*/

@@ -11,9 +11,9 @@ class Wrapper {
 }
 
 s1: string = "first";
-w1: Wrapper = Wrapper(s1); // move into constructor parameter
-println(s1); // Error: used after move  //~ ERROR FS-SEM-0001 @9
+w1: Wrapper = Wrapper(move s1); // move into constructor parameter
+println(s1); // Error: used after move  //~ ERROR FS-VAL-0003 @9
 
 s2: string = "second";
-w2: Wrapper = new Wrapper(s2); // move into constructor parameter
-println(s2); // Error: used after move  //~ ERROR FS-SEM-0001 @9
+w2: Wrapper = new Wrapper(move s2); // move into constructor parameter
+println(s2); // Error: used after move  //~ ERROR FS-VAL-0003 @9

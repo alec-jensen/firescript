@@ -158,83 +158,119 @@ func @fs_main() -> void {
     slot src: ptr
     slotstore src, %63
     %64 = slotload.ptr src
+    %65 = const.i32 3
+    %66 = call.ptr @__copy_arr_int32(%64, %65, %65)
     slot fromExpr: ptr
-    slotstore fromExpr, %64
-    %65 = slotload.ptr fromExpr
-    %66 = const.i32 2
-    %67 = const.i32 3
-    %68 = const.i64 2
-    %69 = ptradd %65, %68, 4
-    %70 = load.i32 %69, 0
-    call.void @println__int32(%70)
-    %71 = slotload.ptr fromExpr
-    call.void @impl_fs_rt_free(%71)
+    slotstore fromExpr, %66
+    %67 = slotload.ptr src
+    call.void @impl_fs_rt_free(%67)
+    %68 = slotload.ptr fromExpr
+    %69 = const.i32 2
+    %70 = const.i32 3
+    %71 = const.i64 2
+    %72 = ptradd %68, %71, 4
+    %73 = load.i32 %72, 0
+    call.void @println__int32(%73)
+    %74 = slotload.ptr fromExpr
+    call.void @impl_fs_rt_free(%74)
     ret
 
   L10:
-    %72 = const.i32 0
-    slotstore __match_result_1, %72
+    %75 = const.i32 0
+    slotstore __match_result_1, %75
     jmp L9
 
   L11:
-    %73 = slotload.ptr<Status> __match_scrutinee_1
-    %74 = load.i32 %73, 0
-    %75 = const.i32 1
-    %76 = eq.i32 %74, %75
-    br %76, L12, L13
+    %76 = slotload.ptr<Status> __match_scrutinee_1
+    %77 = load.i32 %76, 0
+    %78 = const.i32 1
+    %79 = eq.i32 %77, %78
+    br %79, L12, L13
 
   L12:
-    %77 = slotload.ptr<Status> __match_scrutinee_1
-    %78 = load.i32 %77, 4
+    %80 = slotload.ptr<Status> __match_scrutinee_1
+    %81 = load.i32 %80, 4
     slot code: i32
-    slotstore code, %78
-    %79 = slotload.i32 code
-    slotstore __match_result_1, %79
+    slotstore code, %81
+    %82 = slotload.i32 code
+    slotstore __match_result_1, %82
     jmp L9
 
   L13:
     unreachable
 
   L14:
-    %80 = const.i32 3
-    %81 = strconst ""
-    call.void @impl_fs_rt_trap(%80, %81, %12, %13)
+    %83 = const.i32 3
+    %84 = strconst ""
+    call.void @impl_fs_rt_trap(%83, %84, %12, %13)
     unreachable
 
   L15:
-    %82 = ptradd %9, %18, 4
-    %83 = load.i32 %82, 0
+    %85 = ptradd %9, %18, 4
+    %86 = load.i32 %85, 0
     slot y: i32
-    slotstore y, %83
-    %84 = slotload.i32 y
-    call.void @println__int32(%84)
+    slotstore y, %86
+    %87 = slotload.i32 y
+    call.void @println__int32(%87)
     jmp L4
 
   L16:
-    %85 = const.i32 1
-    %86 = strconst "addition on int32"
-    %87 = const.i64 0
-    %88 = const.i64 0
-    call.void @impl_fs_rt_trap(%85, %86, %87, %88)
+    %88 = const.i32 1
+    %89 = strconst "addition on int32"
+    %90 = const.i64 0
+    %91 = const.i64 0
+    call.void @impl_fs_rt_trap(%88, %89, %90, %91)
     unreachable
 
   L17:
-    %89 = add.i32 %25, %26
-    slotstore __i_y, %89
+    %92 = add.i32 %25, %26
+    slotstore __i_y, %92
     jmp L1
 
   L18:
-    %90 = const.i32 1
-    %91 = strconst "addition on int32"
-    %92 = const.i64 0
-    %93 = const.i64 0
-    call.void @impl_fs_rt_trap(%90, %91, %92, %93)
+    %93 = const.i32 1
+    %94 = strconst "addition on int32"
+    %95 = const.i64 0
+    %96 = const.i64 0
+    call.void @impl_fs_rt_trap(%93, %94, %95, %96)
     unreachable
 
   L19:
-    %94 = add.i32 %44, %45
-    slotstore __i_c, %94
+    %97 = add.i32 %44, %45
+    slotstore __i_c, %97
     jmp L5
+}
+
+func @__copy_arr_int32(src: ptr, len: i32, cap: i32) -> ptr {
+  L0:
+    %0 = slotload.i32 len
+    %1 = cvt.i32_to_i64 %0
+    %2 = slotload.i32 cap
+    %3 = cvt.i32_to_i64 %2
+    slot __count: i64
+    slotstore __count, %3
+    %4 = lt.i64 %3, %1
+    br %4, L1, L2
+
+  L1:
+    slotstore __count, %1
+    jmp L2
+
+  L2:
+    %5 = slotload.i64 __count
+    %6 = const.i64 4
+    %7 = mul.i64 %5, %6
+    slot __dst: ptr
+    %8 = call.ptr @impl_fs_rt_alloc_zeroed(%7)
+    slotstore __dst, %8
+    %9 = const.i64 4
+    %10 = mul.i64 %1, %9
+    %11 = cvt.i64_to_u64 %10
+    %12 = slotload.ptr __dst
+    %13 = slotload.ptr src
+    call.void @fs_rt_mem_copy(%12, %13, %11)
+    %14 = slotload.ptr __dst
+    ret %14
 }
 
 func @impl_fs_rt_alloc_zeroed(n: i64) -> ptr<i8> {

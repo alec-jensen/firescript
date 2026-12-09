@@ -38,12 +38,16 @@ function<T> @max(a: T, b: T) -> T {
     br %2, L2, L1
 
   L1:
-    %3 = loadvar.T b
-    ret %3
+    %3 = loadvar.T a
+    drop %3
+    %4 = loadvar.T b
+    ret %4
 
   L2:
-    %4 = loadvar.T a
-    ret %4
+    %5 = loadvar.T b
+    drop %5
+    %6 = loadvar.T a
+    ret %6
 }
 
 function<T> @min(a: T, b: T) -> T {
@@ -54,12 +58,16 @@ function<T> @min(a: T, b: T) -> T {
     br %2, L2, L1
 
   L1:
-    %3 = loadvar.T b
-    ret %3
+    %3 = loadvar.T a
+    drop %3
+    %4 = loadvar.T b
+    ret %4
 
   L2:
-    %4 = loadvar.T a
-    ret %4
+    %5 = loadvar.T b
+    drop %5
+    %6 = loadvar.T a
+    ret %6
 }
 
 function<T> @abs(x: T, zero: T) -> T {
@@ -70,13 +78,19 @@ function<T> @abs(x: T, zero: T) -> T {
     br %2, L2, L1
 
   L1:
-    %3 = loadvar.T x
-    ret %3
+    %3 = loadvar.T zero
+    drop %3
+    %4 = loadvar.T x
+    ret %4
 
   L2:
-    %4 = loadvar.T x
-    %5 = unop "-", %4
-    ret %5
+    %5 = loadvar.T zero
+    drop %5
+    %6 = loadvar.T x
+    %7 = unop "-", %6
+    %8 = loadvar.T x
+    drop %8
+    ret %7
 }
 
 function @main() -> void {

@@ -67,8 +67,10 @@ func @Pair__Pair__int32_int32(first: i32, second: i32) -> %Pair__int32_int32 {
     %7 = slotload.%Pair__int32_int32 this
     %8 = slotaddr this
     store.i32 %8, 4, %6
-    %9 = slotload.%Pair__int32_int32 this
-    ret %9
+    %9 = slotload.i32 first
+    %10 = slotload.i32 second
+    %11 = slotload.%Pair__int32_int32 this
+    ret %11
 }
 
 func @Pair__Pair__int32_string(first: i32, second: ptr<i8>) -> %Pair__int32_string {
@@ -85,11 +87,27 @@ func @Pair__Pair__int32_string(first: i32, second: ptr<i8>) -> %Pair__int32_stri
     %5 = slotaddr this
     store.i32 %5, 0, %3
     %6 = slotload.ptr<i8> second
-    %7 = slotload.%Pair__int32_string this
-    %8 = slotaddr this
-    store.ptr<i8> %8, 8, %6
-    %9 = slotload.%Pair__int32_string this
-    ret %9
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
+
+  L1:
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
+    jmp L2
+
+  L2:
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.%Pair__int32_string this
+    %12 = slotaddr this
+    store.ptr<i8> %12, 8, %10
+    %13 = slotload.i32 first
+    %14 = slotload.ptr<i8> second
+    call.void @impl_fs_rt_free(%14)
+    %15 = slotload.%Pair__int32_string this
+    ret %15
 }
 
 func @println__int32(value: i32) -> void {
@@ -189,6 +207,104 @@ func @impl_fs_rt_zero_memory(p: ptr<i8>, n: i64) -> void {
     %24 = add.u64 %17, %18
     slotstore i, %24
     jmp L1
+}
+
+func @impl_fs_rt_str_dup(s: ptr<i8>) -> ptr<i8> {
+  L0:
+    %0 = slotload.ptr<i8> s
+    %1 = cvt.ptr_to_u64 %0
+    slot src: u64
+    slotstore src, %1
+    %2 = slotload.u64 src
+    %3 = call.u64 @rt_str_len_addr(%2)
+    slot len: u64
+    slotstore len, %3
+    %4 = slotload.u64 len
+    %5 = const.u64 1
+    %6 = ovf_add.u64 %4, %5
+    br %6, L3, L4
+
+  L1:
+    %7 = slotload.u64 dst
+    %8 = slotload.u64 len
+    %9 = ovf_add.u64 %7, %8
+    br %9, L5, L6
+
+  L2:
+    %10 = slotload.u64 dst
+    %11 = slotload.u64 src
+    %12 = slotload.u64 len
+    %13 = cvt.u64_to_ptr %10
+    %14 = cvt.u64_to_ptr %11
+    call.void @fs_rt_mem_copy(%13, %14, %12)
+    jmp L1
+
+  L3:
+    %15 = const.i32 1
+    %16 = strconst "addition on uint64"
+    %17 = const.i64 0
+    %18 = const.i64 0
+    call.void @impl_fs_rt_trap(%15, %16, %17, %18)
+    unreachable
+
+  L4:
+    %19 = add.u64 %4, %5
+    %20 = call.u64 @rt_raw_alloc(%19)
+    slot dst: u64
+    slotstore dst, %20
+    %21 = slotload.u64 dst
+    call.void @rt_reg_add(%21)
+    %22 = slotload.u64 len
+    %23 = const.u64 0
+    %24 = gt.u64 %22, %23
+    br %24, L2, L1
+
+  L5:
+    %25 = const.i32 1
+    %26 = strconst "addition on uint64"
+    %27 = const.i64 0
+    %28 = const.i64 0
+    call.void @impl_fs_rt_trap(%25, %26, %27, %28)
+    unreachable
+
+  L6:
+    %29 = add.u64 %7, %8
+    %30 = const.u8 0
+    %31 = cvt.u64_to_ptr %29
+    store.u8 %31, 0, %30
+    %32 = slotload.u64 dst
+    %33 = cvt.u64_to_ptr %32
+    ret %33
+}
+
+func @impl_fs_rt_free(p: ptr<i8>) -> void {
+  L0:
+    %0 = slotload.ptr<i8> p
+    %1 = cvt.ptr_to_u64 %0
+    slot addr: u64
+    slotstore addr, %1
+    %2 = slotload.u64 addr
+    %3 = const.u64 0
+    %4 = eq.u64 %2, %3
+    br %4, L2, L1
+
+  L1:
+    %5 = slotload.u64 addr
+    %6 = call.bool @rt_reg_remove(%5)
+    br %6, L4, L3
+
+  L2:
+    ret
+
+  L3:
+    ret
+
+  L4:
+    %7 = call.u64 @rt_heap()
+    %8 = const.u32 0
+    %9 = slotload.u64 addr
+    %10 = call.u32 @HeapFree(%7, %8, %9)
+    jmp L3
 }
 
 func @impl_fs_rt_i32_to_str(v: i32) -> ptr<i8> {
@@ -332,36 +448,6 @@ func @impl_fs_rt_str_concat(a: ptr<i8>, b: ptr<i8>) -> ptr<i8> {
     jmp L3
 }
 
-func @impl_fs_rt_free(p: ptr<i8>) -> void {
-  L0:
-    %0 = slotload.ptr<i8> p
-    %1 = cvt.ptr_to_u64 %0
-    slot addr: u64
-    slotstore addr, %1
-    %2 = slotload.u64 addr
-    %3 = const.u64 0
-    %4 = eq.u64 %2, %3
-    br %4, L2, L1
-
-  L1:
-    %5 = slotload.u64 addr
-    %6 = call.bool @rt_reg_remove(%5)
-    br %6, L4, L3
-
-  L2:
-    ret
-
-  L3:
-    ret
-
-  L4:
-    %7 = call.u64 @rt_heap()
-    %8 = const.u32 0
-    %9 = slotload.u64 addr
-    %10 = call.u32 @HeapFree(%7, %8, %9)
-    jmp L3
-}
-
 func @impl_fs_rt_stdout(s: ptr<i8>) -> void {
   L0:
     %0 = slotload.ptr<i8> s
@@ -422,74 +508,6 @@ func @impl_fs_rt_stdout(s: ptr<i8>) -> void {
     ret
 }
 
-func @impl_fs_rt_str_dup(s: ptr<i8>) -> ptr<i8> {
-  L0:
-    %0 = slotload.ptr<i8> s
-    %1 = cvt.ptr_to_u64 %0
-    slot src: u64
-    slotstore src, %1
-    %2 = slotload.u64 src
-    %3 = call.u64 @rt_str_len_addr(%2)
-    slot len: u64
-    slotstore len, %3
-    %4 = slotload.u64 len
-    %5 = const.u64 1
-    %6 = ovf_add.u64 %4, %5
-    br %6, L3, L4
-
-  L1:
-    %7 = slotload.u64 dst
-    %8 = slotload.u64 len
-    %9 = ovf_add.u64 %7, %8
-    br %9, L5, L6
-
-  L2:
-    %10 = slotload.u64 dst
-    %11 = slotload.u64 src
-    %12 = slotload.u64 len
-    %13 = cvt.u64_to_ptr %10
-    %14 = cvt.u64_to_ptr %11
-    call.void @fs_rt_mem_copy(%13, %14, %12)
-    jmp L1
-
-  L3:
-    %15 = const.i32 1
-    %16 = strconst "addition on uint64"
-    %17 = const.i64 0
-    %18 = const.i64 0
-    call.void @impl_fs_rt_trap(%15, %16, %17, %18)
-    unreachable
-
-  L4:
-    %19 = add.u64 %4, %5
-    %20 = call.u64 @rt_raw_alloc(%19)
-    slot dst: u64
-    slotstore dst, %20
-    %21 = slotload.u64 dst
-    call.void @rt_reg_add(%21)
-    %22 = slotload.u64 len
-    %23 = const.u64 0
-    %24 = gt.u64 %22, %23
-    br %24, L2, L1
-
-  L5:
-    %25 = const.i32 1
-    %26 = strconst "addition on uint64"
-    %27 = const.i64 0
-    %28 = const.i64 0
-    call.void @impl_fs_rt_trap(%25, %26, %27, %28)
-    unreachable
-
-  L6:
-    %29 = add.u64 %7, %8
-    %30 = const.u8 0
-    %31 = cvt.u64_to_ptr %29
-    store.u8 %31, 0, %30
-    %32 = slotload.u64 dst
-    %33 = cvt.u64_to_ptr %32
-    ret %33
-}
-
 func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
   L0:
     %0 = strconst "firescript runtime error: "
@@ -530,32 +548,6 @@ func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
     %17 = cvt.ptr_to_u64 %16
     call.void @rt_trap_write_stderr(%17)
     jmp L1
-}
-
-func @impl_fs_rt_i64_to_str(v: i64) -> ptr<i8> {
-  L0:
-    %0 = slotload.i64 v
-    %1 = const.i64 0
-    %2 = lt.i64 %0, %1
-    br %2, L2, L1
-
-  L1:
-    %3 = slotload.i64 v
-    %4 = cvt.i64_to_u64 %3
-    %5 = bconst false
-    %6 = call.ptr<i8> @rt_u64_to_str_impl(%4, %5)
-    ret %6
-
-  L2:
-    %7 = slotload.i64 v
-    %8 = cvt.i64_to_u64 %7
-    %9 = call.u64 @rt_neg_u64(%8)
-    slot magnitude: u64
-    slotstore magnitude, %9
-    %10 = slotload.u64 magnitude
-    %11 = bconst true
-    %12 = call.ptr<i8> @rt_u64_to_str_impl(%10, %11)
-    ret %12
 }
 
 func @rt_str_len_addr(addr: u64) -> u64 {
@@ -1223,6 +1215,32 @@ func @rt_heap() -> u64 {
     ret %3
 }
 
+func @impl_fs_rt_i64_to_str(v: i64) -> ptr<i8> {
+  L0:
+    %0 = slotload.i64 v
+    %1 = const.i64 0
+    %2 = lt.i64 %0, %1
+    br %2, L2, L1
+
+  L1:
+    %3 = slotload.i64 v
+    %4 = cvt.i64_to_u64 %3
+    %5 = bconst false
+    %6 = call.ptr<i8> @rt_u64_to_str_impl(%4, %5)
+    ret %6
+
+  L2:
+    %7 = slotload.i64 v
+    %8 = cvt.i64_to_u64 %7
+    %9 = call.u64 @rt_neg_u64(%8)
+    slot magnitude: u64
+    slotstore magnitude, %9
+    %10 = slotload.u64 magnitude
+    %11 = bconst true
+    %12 = call.ptr<i8> @rt_u64_to_str_impl(%10, %11)
+    ret %12
+}
+
 func @rt_state() -> u64 {
   L0:
     %0 = gload.u64 @__fs_runtime_state
@@ -1391,339 +1409,6 @@ func @rt_trap_write_i64(v: i64) -> void {
     %4 = slotload.ptr<i8> s
     call.void @impl_fs_rt_free(%4)
     ret
-}
-
-func @rt_u64_to_str_impl(v: u64, negative: bool) -> ptr<i8> {
-  L0:
-    %0 = const.u64 22
-    %1 = call.u64 @rt_raw_alloc(%0)
-    slot buf: u64
-    slotstore buf, %1
-    %2 = slotload.u64 buf
-    call.void @rt_reg_add(%2)
-    %3 = const.u64 21
-    slot pos: u64
-    slotstore pos, %3
-    %4 = slotload.u64 buf
-    %5 = slotload.u64 pos
-    %6 = ovf_add.u64 %4, %5
-    br %6, L11, L12
-
-  L1:
-    jmp L3
-
-  L2:
-    %7 = slotload.u64 pos
-    %8 = const.u64 1
-    %9 = ovf_sub.u64 %7, %8
-    br %9, L13, L14
-
-  L3:
-    %10 = slotload.u64 v
-    %11 = const.u64 0
-    %12 = gt.u64 %10, %11
-    br %12, L4, L5
-
-  L4:
-    %13 = slotload.u64 pos
-    %14 = const.u64 1
-    %15 = ovf_sub.u64 %13, %14
-    br %15, L17, L18
-
-  L5:
-    %16 = slotload.bool negative
-    br %16, L7, L6
-
-  L6:
-    %17 = const.u64 21
-    %18 = slotload.u64 pos
-    %19 = ovf_sub.u64 %17, %18
-    br %19, L27, L28
-
-  L7:
-    %20 = slotload.u64 pos
-    %21 = const.u64 1
-    %22 = ovf_sub.u64 %20, %21
-    br %22, L29, L30
-
-  L8:
-    %23 = slotload.u64 i
-    %24 = slotload.u64 out_len
-    %25 = lt.u64 %23, %24
-    br %25, L9, L10
-
-  L9:
-    %26 = slotload.u64 buf
-    %27 = slotload.u64 i
-    %28 = ovf_add.u64 %26, %27
-    br %28, L33, L34
-
-  L10:
-    %29 = slotload.u64 buf
-    %30 = slotload.u64 out_len
-    %31 = ovf_add.u64 %29, %30
-    br %31, L41, L42
-
-  L11:
-    %32 = const.i32 1
-    %33 = strconst "addition on uint64"
-    %34 = const.i64 0
-    %35 = const.i64 0
-    call.void @impl_fs_rt_trap(%32, %33, %34, %35)
-    unreachable
-
-  L12:
-    %36 = add.u64 %4, %5
-    %37 = const.u8 0
-    %38 = cvt.u64_to_ptr %36
-    store.u8 %38, 0, %37
-    %39 = slotload.u64 v
-    %40 = const.u64 0
-    %41 = eq.u64 %39, %40
-    br %41, L2, L1
-
-  L13:
-    %42 = const.i32 1
-    %43 = strconst "subtraction on uint64"
-    %44 = const.i64 0
-    %45 = const.i64 0
-    call.void @impl_fs_rt_trap(%42, %43, %44, %45)
-    unreachable
-
-  L14:
-    %46 = sub.u64 %7, %8
-    slotstore pos, %46
-    %47 = slotload.u64 buf
-    %48 = slotload.u64 pos
-    %49 = ovf_add.u64 %47, %48
-    br %49, L15, L16
-
-  L15:
-    %50 = const.i32 1
-    %51 = strconst "addition on uint64"
-    %52 = const.i64 0
-    %53 = const.i64 0
-    call.void @impl_fs_rt_trap(%50, %51, %52, %53)
-    unreachable
-
-  L16:
-    %54 = add.u64 %47, %48
-    %55 = const.u8 48
-    %56 = cvt.u64_to_ptr %54
-    store.u8 %56, 0, %55
-    jmp L1
-
-  L17:
-    %57 = const.i32 1
-    %58 = strconst "subtraction on uint64"
-    %59 = const.i64 0
-    %60 = const.i64 0
-    call.void @impl_fs_rt_trap(%57, %58, %59, %60)
-    unreachable
-
-  L18:
-    %61 = sub.u64 %13, %14
-    slotstore pos, %61
-    %62 = slotload.u64 buf
-    %63 = slotload.u64 pos
-    %64 = ovf_add.u64 %62, %63
-    br %64, L19, L20
-
-  L19:
-    %65 = const.i32 1
-    %66 = strconst "addition on uint64"
-    %67 = const.i64 0
-    %68 = const.i64 0
-    call.void @impl_fs_rt_trap(%65, %66, %67, %68)
-    unreachable
-
-  L20:
-    %69 = add.u64 %62, %63
-    %70 = slotload.u64 v
-    %71 = const.u64 10
-    %72 = const.u64 0
-    %73 = eq.u64 %71, %72
-    br %73, L21, L22
-
-  L21:
-    %74 = const.i32 2
-    %75 = strconst "remainder on uint64"
-    %76 = const.i64 0
-    %77 = const.i64 0
-    call.void @impl_fs_rt_trap(%74, %75, %76, %77)
-    unreachable
-
-  L22:
-    %78 = mod.u64 %70, %71
-    %79 = cvt.u64_to_u8 %78
-    %80 = const.u8 48
-    %81 = ovf_add.u8 %79, %80
-    br %81, L23, L24
-
-  L23:
-    %82 = const.i32 1
-    %83 = strconst "addition on uint8"
-    %84 = const.i64 0
-    %85 = const.i64 0
-    call.void @impl_fs_rt_trap(%82, %83, %84, %85)
-    unreachable
-
-  L24:
-    %86 = add.u8 %79, %80
-    %87 = cvt.u64_to_ptr %69
-    store.u8 %87, 0, %86
-    %88 = slotload.u64 v
-    %89 = const.u64 10
-    %90 = const.u64 0
-    %91 = eq.u64 %89, %90
-    br %91, L25, L26
-
-  L25:
-    %92 = const.i32 2
-    %93 = strconst "division on uint64"
-    %94 = const.i64 0
-    %95 = const.i64 0
-    call.void @impl_fs_rt_trap(%92, %93, %94, %95)
-    unreachable
-
-  L26:
-    %96 = div.u64 %88, %89
-    slotstore v, %96
-    jmp L3
-
-  L27:
-    %97 = const.i32 1
-    %98 = strconst "subtraction on uint64"
-    %99 = const.i64 0
-    %100 = const.i64 0
-    call.void @impl_fs_rt_trap(%97, %98, %99, %100)
-    unreachable
-
-  L28:
-    %101 = sub.u64 %17, %18
-    slot out_len: u64
-    slotstore out_len, %101
-    %102 = const.u64 0
-    slot i: u64
-    slotstore i, %102
-    jmp L8
-
-  L29:
-    %103 = const.i32 1
-    %104 = strconst "subtraction on uint64"
-    %105 = const.i64 0
-    %106 = const.i64 0
-    call.void @impl_fs_rt_trap(%103, %104, %105, %106)
-    unreachable
-
-  L30:
-    %107 = sub.u64 %20, %21
-    slotstore pos, %107
-    %108 = slotload.u64 buf
-    %109 = slotload.u64 pos
-    %110 = ovf_add.u64 %108, %109
-    br %110, L31, L32
-
-  L31:
-    %111 = const.i32 1
-    %112 = strconst "addition on uint64"
-    %113 = const.i64 0
-    %114 = const.i64 0
-    call.void @impl_fs_rt_trap(%111, %112, %113, %114)
-    unreachable
-
-  L32:
-    %115 = add.u64 %108, %109
-    %116 = const.u8 45
-    %117 = cvt.u64_to_ptr %115
-    store.u8 %117, 0, %116
-    jmp L6
-
-  L33:
-    %118 = const.i32 1
-    %119 = strconst "addition on uint64"
-    %120 = const.i64 0
-    %121 = const.i64 0
-    call.void @impl_fs_rt_trap(%118, %119, %120, %121)
-    unreachable
-
-  L34:
-    %122 = add.u64 %26, %27
-    %123 = slotload.u64 buf
-    %124 = slotload.u64 pos
-    %125 = ovf_add.u64 %123, %124
-    br %125, L35, L36
-
-  L35:
-    %126 = const.i32 1
-    %127 = strconst "addition on uint64"
-    %128 = const.i64 0
-    %129 = const.i64 0
-    call.void @impl_fs_rt_trap(%126, %127, %128, %129)
-    unreachable
-
-  L36:
-    %130 = add.u64 %123, %124
-    %131 = slotload.u64 i
-    %132 = ovf_add.u64 %130, %131
-    br %132, L37, L38
-
-  L37:
-    %133 = const.i32 1
-    %134 = strconst "addition on uint64"
-    %135 = const.i64 0
-    %136 = const.i64 0
-    call.void @impl_fs_rt_trap(%133, %134, %135, %136)
-    unreachable
-
-  L38:
-    %137 = add.u64 %130, %131
-    %138 = cvt.u64_to_ptr %137
-    %139 = load.u8 %138, 0
-    %140 = cvt.u64_to_ptr %122
-    store.u8 %140, 0, %139
-    %141 = slotload.u64 i
-    %142 = const.u64 1
-    %143 = ovf_add.u64 %141, %142
-    br %143, L39, L40
-
-  L39:
-    %144 = const.i32 1
-    %145 = strconst "addition on uint64"
-    %146 = const.i64 0
-    %147 = const.i64 0
-    call.void @impl_fs_rt_trap(%144, %145, %146, %147)
-    unreachable
-
-  L40:
-    %148 = add.u64 %141, %142
-    slotstore i, %148
-    jmp L8
-
-  L41:
-    %149 = const.i32 1
-    %150 = strconst "addition on uint64"
-    %151 = const.i64 0
-    %152 = const.i64 0
-    call.void @impl_fs_rt_trap(%149, %150, %151, %152)
-    unreachable
-
-  L42:
-    %153 = add.u64 %29, %30
-    %154 = const.u8 0
-    %155 = cvt.u64_to_ptr %153
-    store.u8 %155, 0, %154
-    %156 = slotload.u64 buf
-    %157 = cvt.u64_to_ptr %156
-    ret %157
-}
-
-func @rt_neg_u64(x: u64) -> u64 {
-  L0:
-    %0 = const.u64 0
-    %1 = slotload.u64 x
-    %2 = sub.u64 %0, %1
-    ret %2
 }
 
 func @rt_reg_hash(p: u64, cap: u64) -> u64 {
@@ -2089,6 +1774,339 @@ func @rt_reg_grow() -> void {
     %155 = cvt.u64_to_ptr %153
     store.u64 %155, 0, %154
     jmp L8
+}
+
+func @rt_u64_to_str_impl(v: u64, negative: bool) -> ptr<i8> {
+  L0:
+    %0 = const.u64 22
+    %1 = call.u64 @rt_raw_alloc(%0)
+    slot buf: u64
+    slotstore buf, %1
+    %2 = slotload.u64 buf
+    call.void @rt_reg_add(%2)
+    %3 = const.u64 21
+    slot pos: u64
+    slotstore pos, %3
+    %4 = slotload.u64 buf
+    %5 = slotload.u64 pos
+    %6 = ovf_add.u64 %4, %5
+    br %6, L11, L12
+
+  L1:
+    jmp L3
+
+  L2:
+    %7 = slotload.u64 pos
+    %8 = const.u64 1
+    %9 = ovf_sub.u64 %7, %8
+    br %9, L13, L14
+
+  L3:
+    %10 = slotload.u64 v
+    %11 = const.u64 0
+    %12 = gt.u64 %10, %11
+    br %12, L4, L5
+
+  L4:
+    %13 = slotload.u64 pos
+    %14 = const.u64 1
+    %15 = ovf_sub.u64 %13, %14
+    br %15, L17, L18
+
+  L5:
+    %16 = slotload.bool negative
+    br %16, L7, L6
+
+  L6:
+    %17 = const.u64 21
+    %18 = slotload.u64 pos
+    %19 = ovf_sub.u64 %17, %18
+    br %19, L27, L28
+
+  L7:
+    %20 = slotload.u64 pos
+    %21 = const.u64 1
+    %22 = ovf_sub.u64 %20, %21
+    br %22, L29, L30
+
+  L8:
+    %23 = slotload.u64 i
+    %24 = slotload.u64 out_len
+    %25 = lt.u64 %23, %24
+    br %25, L9, L10
+
+  L9:
+    %26 = slotload.u64 buf
+    %27 = slotload.u64 i
+    %28 = ovf_add.u64 %26, %27
+    br %28, L33, L34
+
+  L10:
+    %29 = slotload.u64 buf
+    %30 = slotload.u64 out_len
+    %31 = ovf_add.u64 %29, %30
+    br %31, L41, L42
+
+  L11:
+    %32 = const.i32 1
+    %33 = strconst "addition on uint64"
+    %34 = const.i64 0
+    %35 = const.i64 0
+    call.void @impl_fs_rt_trap(%32, %33, %34, %35)
+    unreachable
+
+  L12:
+    %36 = add.u64 %4, %5
+    %37 = const.u8 0
+    %38 = cvt.u64_to_ptr %36
+    store.u8 %38, 0, %37
+    %39 = slotload.u64 v
+    %40 = const.u64 0
+    %41 = eq.u64 %39, %40
+    br %41, L2, L1
+
+  L13:
+    %42 = const.i32 1
+    %43 = strconst "subtraction on uint64"
+    %44 = const.i64 0
+    %45 = const.i64 0
+    call.void @impl_fs_rt_trap(%42, %43, %44, %45)
+    unreachable
+
+  L14:
+    %46 = sub.u64 %7, %8
+    slotstore pos, %46
+    %47 = slotload.u64 buf
+    %48 = slotload.u64 pos
+    %49 = ovf_add.u64 %47, %48
+    br %49, L15, L16
+
+  L15:
+    %50 = const.i32 1
+    %51 = strconst "addition on uint64"
+    %52 = const.i64 0
+    %53 = const.i64 0
+    call.void @impl_fs_rt_trap(%50, %51, %52, %53)
+    unreachable
+
+  L16:
+    %54 = add.u64 %47, %48
+    %55 = const.u8 48
+    %56 = cvt.u64_to_ptr %54
+    store.u8 %56, 0, %55
+    jmp L1
+
+  L17:
+    %57 = const.i32 1
+    %58 = strconst "subtraction on uint64"
+    %59 = const.i64 0
+    %60 = const.i64 0
+    call.void @impl_fs_rt_trap(%57, %58, %59, %60)
+    unreachable
+
+  L18:
+    %61 = sub.u64 %13, %14
+    slotstore pos, %61
+    %62 = slotload.u64 buf
+    %63 = slotload.u64 pos
+    %64 = ovf_add.u64 %62, %63
+    br %64, L19, L20
+
+  L19:
+    %65 = const.i32 1
+    %66 = strconst "addition on uint64"
+    %67 = const.i64 0
+    %68 = const.i64 0
+    call.void @impl_fs_rt_trap(%65, %66, %67, %68)
+    unreachable
+
+  L20:
+    %69 = add.u64 %62, %63
+    %70 = slotload.u64 v
+    %71 = const.u64 10
+    %72 = const.u64 0
+    %73 = eq.u64 %71, %72
+    br %73, L21, L22
+
+  L21:
+    %74 = const.i32 2
+    %75 = strconst "remainder on uint64"
+    %76 = const.i64 0
+    %77 = const.i64 0
+    call.void @impl_fs_rt_trap(%74, %75, %76, %77)
+    unreachable
+
+  L22:
+    %78 = mod.u64 %70, %71
+    %79 = cvt.u64_to_u8 %78
+    %80 = const.u8 48
+    %81 = ovf_add.u8 %79, %80
+    br %81, L23, L24
+
+  L23:
+    %82 = const.i32 1
+    %83 = strconst "addition on uint8"
+    %84 = const.i64 0
+    %85 = const.i64 0
+    call.void @impl_fs_rt_trap(%82, %83, %84, %85)
+    unreachable
+
+  L24:
+    %86 = add.u8 %79, %80
+    %87 = cvt.u64_to_ptr %69
+    store.u8 %87, 0, %86
+    %88 = slotload.u64 v
+    %89 = const.u64 10
+    %90 = const.u64 0
+    %91 = eq.u64 %89, %90
+    br %91, L25, L26
+
+  L25:
+    %92 = const.i32 2
+    %93 = strconst "division on uint64"
+    %94 = const.i64 0
+    %95 = const.i64 0
+    call.void @impl_fs_rt_trap(%92, %93, %94, %95)
+    unreachable
+
+  L26:
+    %96 = div.u64 %88, %89
+    slotstore v, %96
+    jmp L3
+
+  L27:
+    %97 = const.i32 1
+    %98 = strconst "subtraction on uint64"
+    %99 = const.i64 0
+    %100 = const.i64 0
+    call.void @impl_fs_rt_trap(%97, %98, %99, %100)
+    unreachable
+
+  L28:
+    %101 = sub.u64 %17, %18
+    slot out_len: u64
+    slotstore out_len, %101
+    %102 = const.u64 0
+    slot i: u64
+    slotstore i, %102
+    jmp L8
+
+  L29:
+    %103 = const.i32 1
+    %104 = strconst "subtraction on uint64"
+    %105 = const.i64 0
+    %106 = const.i64 0
+    call.void @impl_fs_rt_trap(%103, %104, %105, %106)
+    unreachable
+
+  L30:
+    %107 = sub.u64 %20, %21
+    slotstore pos, %107
+    %108 = slotload.u64 buf
+    %109 = slotload.u64 pos
+    %110 = ovf_add.u64 %108, %109
+    br %110, L31, L32
+
+  L31:
+    %111 = const.i32 1
+    %112 = strconst "addition on uint64"
+    %113 = const.i64 0
+    %114 = const.i64 0
+    call.void @impl_fs_rt_trap(%111, %112, %113, %114)
+    unreachable
+
+  L32:
+    %115 = add.u64 %108, %109
+    %116 = const.u8 45
+    %117 = cvt.u64_to_ptr %115
+    store.u8 %117, 0, %116
+    jmp L6
+
+  L33:
+    %118 = const.i32 1
+    %119 = strconst "addition on uint64"
+    %120 = const.i64 0
+    %121 = const.i64 0
+    call.void @impl_fs_rt_trap(%118, %119, %120, %121)
+    unreachable
+
+  L34:
+    %122 = add.u64 %26, %27
+    %123 = slotload.u64 buf
+    %124 = slotload.u64 pos
+    %125 = ovf_add.u64 %123, %124
+    br %125, L35, L36
+
+  L35:
+    %126 = const.i32 1
+    %127 = strconst "addition on uint64"
+    %128 = const.i64 0
+    %129 = const.i64 0
+    call.void @impl_fs_rt_trap(%126, %127, %128, %129)
+    unreachable
+
+  L36:
+    %130 = add.u64 %123, %124
+    %131 = slotload.u64 i
+    %132 = ovf_add.u64 %130, %131
+    br %132, L37, L38
+
+  L37:
+    %133 = const.i32 1
+    %134 = strconst "addition on uint64"
+    %135 = const.i64 0
+    %136 = const.i64 0
+    call.void @impl_fs_rt_trap(%133, %134, %135, %136)
+    unreachable
+
+  L38:
+    %137 = add.u64 %130, %131
+    %138 = cvt.u64_to_ptr %137
+    %139 = load.u8 %138, 0
+    %140 = cvt.u64_to_ptr %122
+    store.u8 %140, 0, %139
+    %141 = slotload.u64 i
+    %142 = const.u64 1
+    %143 = ovf_add.u64 %141, %142
+    br %143, L39, L40
+
+  L39:
+    %144 = const.i32 1
+    %145 = strconst "addition on uint64"
+    %146 = const.i64 0
+    %147 = const.i64 0
+    call.void @impl_fs_rt_trap(%144, %145, %146, %147)
+    unreachable
+
+  L40:
+    %148 = add.u64 %141, %142
+    slotstore i, %148
+    jmp L8
+
+  L41:
+    %149 = const.i32 1
+    %150 = strconst "addition on uint64"
+    %151 = const.i64 0
+    %152 = const.i64 0
+    call.void @impl_fs_rt_trap(%149, %150, %151, %152)
+    unreachable
+
+  L42:
+    %153 = add.u64 %29, %30
+    %154 = const.u8 0
+    %155 = cvt.u64_to_ptr %153
+    store.u8 %155, 0, %154
+    %156 = slotload.u64 buf
+    %157 = cvt.u64_to_ptr %156
+    ret %157
+}
+
+func @rt_neg_u64(x: u64) -> u64 {
+  L0:
+    %0 = const.u64 0
+    %1 = slotload.u64 x
+    %2 = sub.u64 %0, %1
+    ret %2
 }
 
 func @rt_trap_exit_code() -> u32 {

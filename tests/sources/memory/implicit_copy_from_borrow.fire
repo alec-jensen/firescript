@@ -1,0 +1,48 @@
+// A borrowed parameter can be copied: the copy is independent of the caller's value, and the
+// caller keeps its own.
+import @firescript/std.io.println;
+
+class Holder
+{
+    public text: string;
+
+    public fn Holder(&mut this, text: string)
+    {
+        this.text = text;
+    }
+
+    public fn keep(&mut this, &text: string) -> void
+    {
+        this.text = text;
+    }
+}
+
+fn shout(&s: string) -> string
+{
+    copy: string = s;
+    copy = copy + "!";
+    return copy;
+}
+
+fn wrap(&s: string) -> Holder
+{
+    return Holder(s);
+}
+
+source: string = "borrowed";
+println(shout(source));
+println(source);
+h: Holder = wrap(source);
+h.keep("kept");
+println(h.text);
+h.keep(source);
+println(h.text);
+println(source);
+
+/* EXPECT
+borrowed!
+borrowed
+kept
+borrowed
+borrowed
+*/

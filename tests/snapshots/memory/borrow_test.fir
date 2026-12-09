@@ -67,6 +67,9 @@ function @main() -> void {
     %7 = loadfield.int32 %6, "y"
     call @println(%7 borrow)
     %8 = loadvar.Point p1
-    call @consumePoint(%8 own)
+    %9 = copy %8
+    call @consumePoint(%9 own)
+    %10 = loadvar.Point p1
+    drop %10
     ret
 }

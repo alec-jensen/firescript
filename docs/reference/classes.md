@@ -402,9 +402,10 @@ Copyable class values copy bitwise; moves do not invalidate the source.
 ## `unique` Classes and the `copy` / `drop` Hooks [IN DEVELOPMENT]
 
 Declaring, checking, a `drop` hook running when a value is dropped, and an explicit `x.copy()` are
-[IMPLEMENTED]. Still [PLANNED]: a `copy` hook (or the derived copy) used by *implicit* copies such as
-`a = b` and by-value arguments (assignment still moves), and `unique` changing how the existing
-Owned/Copyable checks treat a class.
+[IMPLEMENTED], and so is the derived copy or `copy` hook used by *implicit* copies of a bare local or
+parameter (`a = b`, by-value arguments, `yield a`; a `unique` or otherwise move-only value there is `FS-VAL-0001`,
+write `move`). Still [PLANNED]: copies of values read out of a field, element or payload (they alias for now), and
+`unique` changing how the existing Owned/Copyable checks treat a class.
 
 ```firescript
 unique class File {          // move-only; inherited by subclasses

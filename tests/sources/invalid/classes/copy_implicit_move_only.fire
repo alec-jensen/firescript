@@ -1,0 +1,35 @@
+// A move-only value used where a copy would be made is FS-VAL-0001: an initializer, an
+// assignment, a by-value argument, a returned global or field, a field assignment.
+unique class Handle
+{
+    public id: int32;
+}
+
+class Holds
+{
+    public h: Handle;
+}
+
+fn take(h: Handle) -> void
+{
+}
+
+shared: Handle = Handle(0);
+
+fn global() -> Handle
+{
+    return shared;  //~ ERROR FS-VAL-0001
+}
+
+fn field(w: Holds) -> Handle
+{
+    return w.h;  //~ ERROR FS-VAL-0001
+}
+
+h: Handle = Handle(1);
+k: Handle = h;  //~ ERROR FS-VAL-0001
+j: Handle = Handle(2);
+j = h;  //~ ERROR FS-VAL-0001
+take(h);  //~ ERROR FS-VAL-0001
+w: Holds = Holds(Handle(3));
+w.h = h;  //~ ERROR FS-VAL-0001

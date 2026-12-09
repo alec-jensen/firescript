@@ -16,12 +16,12 @@ global: Handle = Handle(1);
 
 fn fromGlobal() -> int32
 {
-    return take(move global);  //~ ERROR FS-VAL-0004
+    return take(move global);  //~ ERROR FS-VAL-0004 @22
 }
 
 fn fromBorrow(&h: Handle) -> int32
 {
-    return take(move h);  //~ ERROR FS-VAL-0004
+    return take(move h);  //~ ERROR FS-VAL-0004 @22
 }
 
 fn viewOf(&h: Handle) -> int32
@@ -32,14 +32,14 @@ fn viewOf(&h: Handle) -> int32
 fn intoBorrow() -> int32
 {
     h: Handle = Handle(3);
-    return viewOf(move h);  //~ ERROR FS-SEM-0001
+    return viewOf(move h);  //~ ERROR FS-SEM-0001 @24
 }
 
 fn twice() -> int32
 {
     h: Handle = Handle(2);
     k: Handle = move h;
-    println(h.id);  //~ ERROR FS-SEM-0001
+    println(h.id);  //~ ERROR FS-VAL-0003 @13
     return take(k);
 }
 

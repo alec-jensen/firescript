@@ -97,7 +97,7 @@ def test_is_drop_call_matches_var_name():
 
 # --- return-expression FUNCTION_CALL / CONSTRUCTOR_CALL walk with borrow flags
 
-def _consume_caller(borrowed: bool):
+def _consume_caller(borrowed: bool, move: bool = False):
     """`fn consume(s: string)` (or `&s` when borrowed) plus
     `fn caller() { str_var = "hi"; return consume(str_var); }`."""
     consume_param = ASTNode(NodeTypes.PARAMETER, None, "s", [], 0, var_type="string")
@@ -105,7 +105,9 @@ def _consume_caller(borrowed: bool):
     consume_func = ASTNode(
         NodeTypes.FUNCTION_DEFINITION, None, "consume", [consume_param, _scope([])], 0, return_type="void"
     )
-    call = ASTNode(NodeTypes.FUNCTION_CALL, None, "consume", [_ident("str_var", "string")], 0)
+    arg = _ident("str_var", "string")
+    arg.is_explicit_move = move
+    call = ASTNode(NodeTypes.FUNCTION_CALL, None, "consume", [arg], 0)
     ret = ASTNode(NodeTypes.RETURN_STATEMENT, None, "return", [call], 0)
     decl = _owned_decl("str_var", _string_literal("hi"))
     caller_func = ASTNode(
@@ -115,13 +117,20 @@ def _consume_caller(borrowed: bool):
 
 
 def test_return_function_call_with_owned_param_transfers_arg():
-    """`return consume(str_var);` where `consume` takes its argument by
-    ownership: str_var is transferred out through the call, so it is not
-    marked for a post-return drop."""
-    ast, caller = _consume_caller(borrowed=False)
+    """`return consume(move str_var);`: str_var is transferred out through the
+    call, so it is not marked for a post-return drop. (Without `move` the
+    argument is a copy: see the `..._copies_arg` twin.)"""
+    ast, caller = _consume_caller(borrowed=False, move=True)
     result = enable_and_insert_drops(ast)
     caller = next(c for c in result.children if c.name == "caller")
     t.require_eq(_post_return_drop_names(caller), [])
+
+
+def test_return_function_call_with_owned_param_copies_arg():
+    ast, caller = _consume_caller(borrowed=False)
+    result = enable_and_insert_drops(ast)
+    caller = next(c for c in result.children if c.name == "caller")
+    t.require_eq(_post_return_drop_names(caller), ["str_var"])
 
 
 def test_return_function_call_with_borrowed_param_still_drops_arg():
@@ -133,7 +142,7 @@ def test_return_function_call_with_borrowed_param_still_drops_arg():
     t.require_eq(_post_return_drop_names(caller), ["str_var"])
 
 
-def _box_ctor_caller(borrowed: bool):
+def _box_ctor_caller(borrowed: bool, move: bool = False):
     """`class Box { fn Box(s: string) }` (or `&s`) plus
     `fn caller() { str_var = "hi"; return Box(str_var); }`."""
     ctor_param = ASTNode(NodeTypes.PARAMETER, None, "s", [], 0, var_type="string")
@@ -143,7 +152,9 @@ def _box_ctor_caller(borrowed: bool):
     )
     ctor.is_constructor = True
     class_def = ASTNode(NodeTypes.CLASS_DEFINITION, None, "Box", [ctor], 0)
-    call = ASTNode(NodeTypes.CONSTRUCTOR_CALL, None, "Box", [_ident("str_var", "string")], 0)
+    arg = _ident("str_var", "string")
+    arg.is_explicit_move = move
+    call = ASTNode(NodeTypes.CONSTRUCTOR_CALL, None, "Box", [arg], 0)
     ret = ASTNode(NodeTypes.RETURN_STATEMENT, None, "return", [call], 0)
     decl = _owned_decl("str_var", _string_literal("hi"))
     caller_func = ASTNode(
@@ -153,9 +164,15 @@ def _box_ctor_caller(borrowed: bool):
 
 
 def test_return_constructor_call_with_owned_param_transfers_arg():
-    result = enable_and_insert_drops(_box_ctor_caller(borrowed=False))
+    result = enable_and_insert_drops(_box_ctor_caller(borrowed=False, move=True))
     caller = next(c for c in result.children if c.name == "caller")
     t.require_eq(_post_return_drop_names(caller), [])
+
+
+def test_return_constructor_call_with_owned_param_copies_arg():
+    result = enable_and_insert_drops(_box_ctor_caller(borrowed=False))
+    caller = next(c for c in result.children if c.name == "caller")
+    t.require_eq(_post_return_drop_names(caller), ["str_var"])
 
 
 def test_return_constructor_call_with_borrowed_param_still_drops_arg():

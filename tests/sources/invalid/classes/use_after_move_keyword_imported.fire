@@ -1,0 +1,10 @@
+// Use after `move` of a value of an imported class (FS-VAL-0003).
+import copy_move_only_provider.{Handle};
+
+fn take(h: Handle) -> void
+{
+}
+
+h: Handle = Handle(1);
+take(move h);
+take(h);  //~ ERROR FS-VAL-0003
