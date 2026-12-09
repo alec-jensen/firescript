@@ -1,0 +1,47 @@
+// A member is private unless marked: using one from outside its class is
+// FS-DECL-0004, for a field (read and write), a method, a static method and a
+// constructor. Explicit `private` behaves the same.
+import @firescript/std.io.println;
+
+class Vault {
+    secret: int32;
+    private pin: int32;
+    public open: int32;
+
+    fn Vault(&mut this, secret: int32) {
+        this.secret = secret;
+        this.pin = 1;
+        this.open = 2;
+    }
+
+    public static fn make(secret: int32) -> Vault {
+        return new Vault(secret);
+    }
+
+    fn hidden(&this) -> int32 {
+        return this.secret;
+    }
+
+    static fn helper() -> int32 {
+        return 3;
+    }
+
+    public fn viaPublic(&this) -> int32 {
+        return this.hidden() + Vault.helper() + this.pin;
+    }
+}
+
+v: Vault = Vault.make(5);
+println(v.open);
+println(v.viaPublic());
+println(v.secret);  //~ ERROR FS-DECL-0004 @11
+v.secret = 9;  //~ ERROR FS-DECL-0004 @3
+println(v.pin);  //~ ERROR FS-DECL-0004 @11
+println(v.hidden());  //~ ERROR FS-DECL-0004 @11
+println(Vault.helper());  //~ ERROR FS-DECL-0004 @15
+w: Vault = new Vault(1);  //~ ERROR FS-DECL-0004 @16
+x: Vault = Vault(1);  //~ ERROR FS-DECL-0004 @12
+
+fn outside(&val: Vault) -> int32 {
+    return val.secret;  //~ ERROR FS-DECL-0004 @16
+}

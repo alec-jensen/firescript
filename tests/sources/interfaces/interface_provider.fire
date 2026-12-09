@@ -22,7 +22,7 @@ export class Square implements Shape<float64>, Hidden
 {
     side: float64;
 
-    fn Square(&mut this, side: float64)
+    public fn Square(&mut this, side: float64)
     {
         this.side = side;
     }

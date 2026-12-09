@@ -1,0 +1,20 @@
+// Visibility across modules: the public members of an imported class are
+// usable; its private and protected members are exercised through the public
+// methods that call them. (Deriving from an imported class is not supported by
+// the compiler yet, so protected access from a derived class is covered by
+// visibility_protected.fire; the rejected uses are in
+// tests/sources/invalid/classes/visibility_imported_access.fire.)
+import @firescript/std.io.println;
+import visibility_import_provider.Vault;
+
+v: Vault = Vault(5, 6, 7);
+println(v.open);
+println(v.reveal());
+v.open = 8;
+println(v.open);
+
+/* EXPECT
+7
+65
+8
+*/

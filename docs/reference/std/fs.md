@@ -10,18 +10,18 @@ Represents a file path and provides methods for common file operations.
 
 ```firescript
 class File {
-    path: string;
+    public path: string;
 
-    fn File(&mut this, path: string);
+    public fn File(&mut this, path: string);
 
-    fn read(&this) -> FileResult;
-    fn readBytes(&this, bytes: int32) -> FileResult;
-    fn writeAll(&this, data: string) -> FileResult;
-    fn appendAll(&this, data: string) -> FileResult;
-    fn exists(&this) -> bool;
-    fn remove(&this) -> FileResult;
-    fn renameTo(&mut this, new_path: string) -> FileResult;
-    fn moveTo(&mut this, dst_path: string) -> FileResult;
+    public fn read(&this) -> FileResult;
+    public fn readBytes(&this, bytes: int32) -> FileResult;
+    public fn writeAll(&this, data: string) -> FileResult;
+    public fn appendAll(&this, data: string) -> FileResult;
+    public fn exists(&this) -> bool;
+    public fn remove(&this) -> FileResult;
+    public fn renameTo(&mut this, new_path: string) -> FileResult;
+    public fn moveTo(&mut this, dst_path: string) -> FileResult;
 }
 ```
 
@@ -50,15 +50,15 @@ Encapsulates the result of a file operation.
 
 ```firescript
 class FileResult {
-    status: int32;
-    data: string;
+    public status: int32;
+    public data: string;
 
-    fn FileResult(&mut this, status: int32, data: string);
+    public fn FileResult(&mut this, status: int32, data: string);
 
-    fn ok(&this) -> bool;
-    fn err_code(&this) -> int32;
-    fn result_status(&this) -> int32;
-    fn result_data(&this) -> string;
+    public fn ok(&this) -> bool;
+    public fn err_code(&this) -> int32;
+    public fn result_status(&this) -> int32;
+    public fn result_data(&this) -> string;
 }
 ```
 

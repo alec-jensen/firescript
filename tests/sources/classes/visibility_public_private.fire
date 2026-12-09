@@ -1,0 +1,62 @@
+// Member visibility: a member is private unless marked. A private field,
+// method, static method or constructor is usable inside the declaring class
+// (on any instance of it); `public` and an explicit `private` mix freely.
+import @firescript/std.io.println;
+
+class Counter {
+    private count: int32;
+    public step: int32;
+    private label: string;
+
+    public fn Counter(&mut this, step: int32) {
+        this.count = 0;
+        this.step = step;
+        this.label = Counter.makeLabel("ctr");
+    }
+
+    // Private static helper, called from inside the class.
+    private static fn makeLabel(prefix: string) -> string {
+        return prefix + "!";
+    }
+
+    // Private method, called on `this` and on another instance of the class.
+    fn bump(&mut this) -> void {
+        this.count = this.count + this.step;
+    }
+
+    public fn tick(&mut this) -> void {
+        this.bump();
+    }
+
+    public fn sameCount(&this, &other: Counter) -> bool {
+        return this.count == other.count;
+    }
+
+    public fn describe(&this) -> string {
+        return this.label + (this.count as string);
+    }
+
+    public static fn make(step: int32) -> Counter {
+        return Counter(step);
+    }
+}
+
+a: Counter = Counter.make(2);
+b: Counter = new Counter(2);
+a.tick();
+a.tick();
+b.tick();
+println(a.describe());
+println(b.describe());
+println(a.step);
+println(a.sameCount(b));
+b.tick();
+println(a.sameCount(b));
+
+/* EXPECT
+ctr!4
+ctr!2
+2
+false
+true
+*/

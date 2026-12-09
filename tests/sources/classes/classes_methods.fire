@@ -8,11 +8,11 @@ class Point {
     y: int32;
 
     // Constructor named same as class
-    fn Point(&mut this, x: int32, y: int32) {
+    public fn Point(&mut this, x: int32, y: int32) {
         this.x = x;
         this.y = y;
     }
-    fn sum(&this) -> int32 {
+    public fn sum(&this) -> int32 {
         return this.x + this.y;
     }
 }

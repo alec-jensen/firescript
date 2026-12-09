@@ -1,6 +1,6 @@
 // A `&` borrow is a read-only view: no writes through it, no reassignment.
 class Holder {
-    text: string;
+    public text: string;
 
     fn Holder(&mut this, text: string) {
         this.text = text;

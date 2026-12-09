@@ -4,14 +4,14 @@
 directive enable_process_args;
 
 export class FclLexTokenResult {
-	status: int32;
-	kind: string;
-	lexeme: string;
-	start: int32;
-	end: int32;
-	next_index: int32;
+	public status: int32;
+	public kind: string;
+	public lexeme: string;
+	public start: int32;
+	public end: int32;
+	public next_index: int32;
 
-	fn FclLexTokenResult(&mut this, status: int32, kind: string, lexeme: string, start: int32, end: int32, next_index: int32) {
+	public fn FclLexTokenResult(&mut this, status: int32, kind: string, lexeme: string, start: int32, end: int32, next_index: int32) {
 		this.status = status;
 		this.kind = kind;
 		this.lexeme = lexeme;

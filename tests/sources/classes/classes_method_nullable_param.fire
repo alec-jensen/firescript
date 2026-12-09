@@ -3,11 +3,11 @@ import @firescript/std.io.println;
 class Greeter {
     prefix: string;
 
-    fn Greeter(&mut this, prefix: string) {
+    public fn Greeter(&mut this, prefix: string) {
         this.prefix = prefix;
     }
 
-    fn greet(&this, name: string?) -> string {
+    public fn greet(&this, name: string?) -> string {
         return this.prefix + " " + name;
     }
 }

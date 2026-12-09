@@ -35,7 +35,7 @@ class Bag<T>
 {
     item: T;
 
-    fn Bag(&mut this, item: T)
+    public fn Bag(&mut this, item: T)
     {
         this.item = item;
     }

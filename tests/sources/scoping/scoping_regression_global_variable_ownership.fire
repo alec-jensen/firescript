@@ -8,8 +8,8 @@ import @firescript/std.io.println;
 class Box {
     v: int32;
     label: string;
-    fn Box(&mut this, v: int32, label: string) { this.v = v; this.label = label; }
-    fn show(&this) -> string { return this.label + ":" + (this.v as string); }
+    public fn Box(&mut this, v: int32, label: string) { this.v = v; this.label = label; }
+    public fn show(&this) -> string { return this.label + ":" + (this.v as string); }
 }
 
 current: Box = new Box(0, "init");

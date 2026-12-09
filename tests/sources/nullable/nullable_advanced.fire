@@ -6,12 +6,12 @@ class Config {
     host: string;
     port: string?;
 
-    fn Config(&mut this, host: string, port: string?) {
+    public fn Config(&mut this, host: string, port: string?) {
         this.host = host;
         this.port = port;
     }
 
-    fn address(&this) -> string {
+    public fn address(&this) -> string {
         if (this.port != null) {
             return this.host + ":" + this.port;
         }

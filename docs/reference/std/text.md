@@ -10,11 +10,11 @@ fragments) and `split` (dividing a string on a delimiter).
 
 ```firescript
 class StringBuilder {
-    fn StringBuilder(&mut this, initial: string);
+    public fn StringBuilder(&mut this, initial: string);
 
-    fn append(&mut this, s: string) -> void;
-    fn length(&this) -> int32;
-    fn build(&mut this) -> string;
+    public fn append(&mut this, s: string) -> void;
+    public fn length(&this) -> int32;
+    public fn build(&mut this) -> string;
 }
 ```
 

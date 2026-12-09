@@ -10,15 +10,15 @@ The `std.collections` module provides `ArrayList<T>` (a dynamically-growable arr
 
 ```firescript
 class ArrayList<T> {
-    fn ArrayList(&mut this);
+    public fn ArrayList(&mut this);
 
-    fn size(&this) -> int32;
+    public fn size(&this) -> int32;
 
-    fn add(&mut this, value: T);
-    fn removeLast(&mut this) -> T;
+    public fn add(&mut this, value: T);
+    public fn removeLast(&mut this) -> T;
 
-    fn get(&this, i: int32) -> T;
-    fn set(&mut this, i: int32, value: T);
+    public fn get(&this, i: int32) -> T;
+    public fn set(&mut this, i: int32, value: T);
 }
 ```
 
@@ -118,17 +118,17 @@ for (pair: Pair<int32, int32> in enumerate(v)) {
 
 ```firescript
 class HashMap<K, V> {
-    fn HashMap(&mut this);
+    public fn HashMap(&mut this);
 
-    fn size(&this) -> int32;
+    public fn size(&this) -> int32;
 
-    fn set(&mut this, key: K, value: V);
-    fn has(&this, key: K) -> bool;
-    fn get(&mut this, key: K) -> V;
-    fn remove(&mut this, key: K) -> V;
+    public fn set(&mut this, key: K, value: V);
+    public fn has(&this, key: K) -> bool;
+    public fn get(&mut this, key: K) -> V;
+    public fn remove(&mut this, key: K) -> V;
 
-    fn keys(&this) -> ArrayList<K>;
-    fn values(&this) -> ArrayList<V>;
+    public fn keys(&this) -> ArrayList<K>;
+    public fn values(&this) -> ArrayList<V>;
 }
 ```
 
@@ -236,15 +236,15 @@ compiler-level fix.
 
 ```firescript
 class Set<T> {
-    fn Set(&mut this);
+    public fn Set(&mut this);
 
-    fn size(&this) -> int32;
+    public fn size(&this) -> int32;
 
-    fn add(&mut this, value: T) -> bool;
-    fn has(&this, &value: T) -> bool;
-    fn remove(&mut this, &value: T) -> bool;
+    public fn add(&mut this, value: T) -> bool;
+    public fn has(&this, &value: T) -> bool;
+    public fn remove(&mut this, &value: T) -> bool;
 
-    fn items(&this) -> ArrayList<T>;
+    public fn items(&this) -> ArrayList<T>;
 }
 ```
 

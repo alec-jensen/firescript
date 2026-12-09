@@ -27,24 +27,24 @@ export class StringBuilder {
     // unconditionally rather than only when non-empty -- an empty
     // fragment is harmless for build()'s later drain, and it keeps the
     // constructor to a single straight-line path.
-    fn StringBuilder(&mut this, initial: string) {
+    public fn StringBuilder(&mut this, initial: string) {
         this.parts = ArrayList<string>();
         this._len = initial.length();
         this.parts.add(initial);
     }
 
-    fn append(&mut this, s: string) -> void {
+    public fn append(&mut this, s: string) -> void {
         this._len = this._len + s.length();
         this.parts.add(s);
     }
 
-    fn length(&this) -> int32 {
+    public fn length(&this) -> int32 {
         return this._len;
     }
 
     // Consumes the accumulated fragments, returning the joined string.
     // Leaves the builder empty (length() reads 0 afterward).
-    fn build(&mut this) -> string {
+    public fn build(&mut this) -> string {
         result: string = "";
         while (this.parts.size() > 0) {
             piece: string = this.parts.removeLast();

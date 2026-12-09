@@ -170,6 +170,7 @@ The table below reflects the **current implementation status** of major language
 | Classes (fields, methods, constructors, inheritance) | [IMPLEMENTED] |
 | Generic classes (`class Pair<T, U>`) | [IMPLEMENTED] |
 | Class static methods | [IMPLEMENTED] |
+| Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
 | `&this` / `&mut this` borrow receivers (required on instance methods and constructors) | [IMPLEMENTED] |
 | Logical operators (`&&`, `||`, `!`) | [IMPLEMENTED] |
 | Exponentiation (`**`) | [IMPLEMENTED] |

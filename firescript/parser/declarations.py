@@ -5,7 +5,7 @@ from typing import Optional
 from enums import NodeTypes, CompilerDirective
 from .ast_node import ASTNode
 from .type_system import TypeSystemMixin
-from errors import InterfaceMethodBodyError, InterfaceMemberError
+from errors import InterfaceMethodBodyError, InterfaceMemberError, MultipleVisibilityError
 
 
 class DeclarationsMixin(TypeSystemMixin):
@@ -1450,17 +1450,35 @@ class DeclarationsMixin(TypeSystemMixin):
                 continue
             local_is_static = False
             local_is_public = False
+            local_visibility = "private"
+            local_vis_tok = None
             local_override_tok = None
-            while self.current_token and self.current_token.type in ("STATIC", "PUBLIC", "OVERRIDE"):
+            while self.current_token and self.current_token.type in (
+                "STATIC", "PUBLIC", "PRIVATE", "PROTECTED", "OVERRIDE"
+            ):
                 mod_tok = self.current_token
                 if mod_tok.type == "STATIC":
                     if local_is_static:
                         self.invalid_expression_error("Duplicate modifier 'static'", mod_tok)
                     local_is_static = True
-                elif mod_tok.type == "PUBLIC":
-                    if local_is_public:
-                        self.invalid_expression_error("Duplicate modifier 'public'", mod_tok)
-                    local_is_public = True
+                elif mod_tok.type in ("PUBLIC", "PRIVATE", "PROTECTED"):
+                    if local_vis_tok is not None and local_vis_tok.type == mod_tok.type:
+                        self.invalid_expression_error(f"Duplicate modifier '{mod_tok.value}'", mod_tok)
+                    elif local_vis_tok is not None:
+                        self.report_error(
+                            MultipleVisibilityError(
+                                detail=(
+                                    f"A member takes at most one visibility modifier; "
+                                    f"'{mod_tok.value}' conflicts with '{local_vis_tok.value}'"
+                                ),
+                                source_file=self.filename,
+                            ),
+                            token=mod_tok,
+                        )
+                    else:
+                        local_vis_tok = mod_tok
+                        local_visibility = mod_tok.value
+                        local_is_public = mod_tok.type == "PUBLIC"
                 else:
                     if local_override_tok is not None:
                         self.invalid_expression_error("Duplicate modifier 'override'", mod_tok)
@@ -1609,6 +1627,8 @@ class DeclarationsMixin(TypeSystemMixin):
                 setattr(method_node, "is_constructor", is_constructor)
                 setattr(method_node, "is_static", local_is_static)
                 setattr(method_node, "is_public", local_is_public)
+                setattr(method_node, "visibility", local_visibility)
+                setattr(method_node, "declaring_class", name_tok.value)
                 setattr(method_node, "is_override", local_override_tok is not None)
                 setattr(method_node, "where_bounds", method_where)
                 setattr(method_node, "where_tokens", method_where_tokens)
@@ -1669,6 +1689,8 @@ class DeclarationsMixin(TypeSystemMixin):
                 is_array=field_parsed.is_array, array_size=field_parsed.array_size,
             )
             setattr(field_node, "is_public", local_is_public)
+            setattr(field_node, "visibility", local_visibility)
+            setattr(field_node, "declaring_class", name_tok.value)
             fields.append(field_node)
             field_types[field_name_tok.value] = field_parsed.base + ("[]" if field_parsed.is_array else "")
         # consume closing brace if present
@@ -1696,6 +1718,19 @@ class DeclarationsMixin(TypeSystemMixin):
                         name_tok.index,
                         var_type=ftype,
                     )
+                    base_field_node = next(
+                        (
+                            bf for bf in self._class_field_nodes.get(base_class, [])
+                            if bf.node_type == NodeTypes.CLASS_FIELD and bf.name == fname
+                        ),
+                        None,
+                    )
+                    if base_field_node is not None:
+                        setattr(inherited_node, "visibility", getattr(base_field_node, "visibility", "private"))
+                        setattr(inherited_node, "declaring_class", getattr(base_field_node, "declaring_class", base_class))
+                        setattr(inherited_node, "is_public", getattr(base_field_node, "is_public", False))
+                    else:
+                        setattr(inherited_node, "declaring_class", base_class)
                     inherited_fields.append(inherited_node)
                     field_types[fname] = ftype
 

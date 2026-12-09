@@ -6,9 +6,9 @@ import @firescript/std.io.println;
 // different variant's, since payload storage is shared/overlapping).
 
 class Box {
-    label: string;
+    public label: string;
 
-    fn Box(&mut this, label: string) {
+    public fn Box(&mut this, label: string) {
         this.label = label;
     }
 }

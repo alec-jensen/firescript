@@ -12,9 +12,9 @@
 import @firescript/std.io.println;
 
 class Foo {
-    val: int32;
+    public val: int32;
 
-    fn Foo(&mut this) {
+    public fn Foo(&mut this) {
         this.val = 42;
     }
 }

@@ -2,18 +2,18 @@
 import @firescript/std.io.println;
 
 class Math {
-    static fn max(a: int32, b: int32) -> int32 {
+    public static fn max(a: int32, b: int32) -> int32 {
         if (a > b) {
             return a;
         }
         return b;
     }
 
-    static fn add(a: int32, b: int32) -> int32 {
+    public static fn add(a: int32, b: int32) -> int32 {
         return a + b;
     }
 
-    fn twice(&this, x: int32) -> int32 {
+    public fn twice(&this, x: int32) -> int32 {
         return x * 2i32;
     }
 }

@@ -5,13 +5,13 @@
 import @firescript/std.io.println;
 
 class Person {
-    name: string;
-    age: int32;
-    fn Person(&mut this, name: string, age: int32) {
+    public name: string;
+    public age: int32;
+    public fn Person(&mut this, name: string, age: int32) {
         this.name = name;
         this.age = age;
     }
-    fn greet(&this) -> string {
+    public fn greet(&this) -> string {
         return "Hello, " + this.name;
     }
 }

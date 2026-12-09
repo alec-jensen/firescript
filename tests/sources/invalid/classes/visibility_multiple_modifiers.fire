@@ -1,0 +1,10 @@
+// A member takes at most one of `private`, `protected` and `public`.
+class Doc {
+    public private title: string;  //~ ERROR FS-DECL-0002 @12
+    protected public fn read(&this) -> string {  //~ ERROR FS-DECL-0002 @15
+        return this.title;
+    }
+    private protected static fn make() -> int32 {  //~ ERROR FS-DECL-0002 @13
+        return 1;
+    }
+}

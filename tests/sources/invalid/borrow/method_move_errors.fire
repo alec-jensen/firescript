@@ -5,11 +5,11 @@ import @firescript/std.io.println;
 class Sink {
     label: string;
 
-    fn take(&mut this, value: string) -> void {
+    public fn take(&mut this, value: string) -> void {
         this.label = value;
     }
 
-    fn keep(&this, &value: string) -> void {
+    public fn keep(&this, &value: string) -> void {
         println(value);
     }
 }

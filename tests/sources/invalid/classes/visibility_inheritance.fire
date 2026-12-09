@@ -1,0 +1,60 @@
+// Inheritance does not widen visibility. A private member of a base class is
+// inaccessible in a derived class (FS-DECL-0004); a protected one is reachable
+// in the derived class only through an expression of the derived class (or a
+// subclass of it), and not at all from outside.
+import @firescript/std.io.println;
+
+class Base {
+    private hidden: int32;
+    protected shared: int32;
+    public open: int32;
+
+    public fn Base(&mut this) {
+        this.hidden = 1;
+        this.shared = 2;
+        this.open = 3;
+    }
+
+    private fn secret(&this) -> int32 {
+        return this.hidden;
+    }
+
+    protected fn guarded(&this) -> int32 {
+        return this.shared;
+    }
+
+    protected static fn make() -> int32 {
+        return 4;
+    }
+}
+
+class Derived from Base {
+    public fn Derived(&mut this) {
+        this.super();
+    }
+
+    public fn useOwn(&this) -> int32 {
+        return this.shared + this.guarded() + Base.make() + this.open;
+    }
+
+    public fn usePrivate(&this) -> int32 {
+        a: int32 = this.hidden;  //~ ERROR FS-DECL-0004 @25
+        return a + this.secret();  //~ ERROR FS-DECL-0004 @25
+    }
+
+    // Protected through a *base-class* expression is not allowed in a derived class.
+    public fn throughBase(&this, &b: Base) -> int32 {
+        x: int32 = b.shared;  //~ ERROR FS-DECL-0004 @22
+        return x + b.guarded();  //~ ERROR FS-DECL-0004 @22
+    }
+
+    public fn throughSibling(&this, &d: Derived) -> int32 {
+        return d.shared;
+    }
+}
+
+d: Derived = new Derived();
+println(d.shared);  //~ ERROR FS-DECL-0004 @11
+println(d.guarded());  //~ ERROR FS-DECL-0004 @11
+println(Base.make());  //~ ERROR FS-DECL-0004 @14
+println(d.open);

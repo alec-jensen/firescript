@@ -4,19 +4,19 @@ import @firescript/std.io.println;
 class Counter {
     count: int32;
 
-    fn Counter(&mut this, start: int32) {
+    public fn Counter(&mut this, start: int32) {
         this.count = start;
     }
 
-    fn increment(&mut this) -> void {
+    public fn increment(&mut this) -> void {
         this.count = this.count + 1;
     }
 
-    fn add(&mut this, n: int32) -> void {
+    public fn add(&mut this, n: int32) -> void {
         this.count = this.count + n;
     }
 
-    fn value(&this) -> int32 {
+    public fn value(&this) -> int32 {
         return this.count;
     }
 }
@@ -25,18 +25,18 @@ class Pair {
     first: string;
     second: string;
 
-    fn Pair(&mut this, a: string, b: string) {
+    public fn Pair(&mut this, a: string, b: string) {
         this.first = a;
         this.second = b;
     }
 
-    fn swap(&mut this) -> void {
+    public fn swap(&mut this) -> void {
         tmp: string = this.first;
         this.first = this.second;
         this.second = tmp;
     }
 
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return this.first + "," + this.second;
     }
 }

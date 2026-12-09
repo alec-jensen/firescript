@@ -6,27 +6,27 @@ export class FileResult {
     status: int32;
     data: string;
 
-    fn FileResult(&mut this, status: int32, data: string) {
+    public fn FileResult(&mut this, status: int32, data: string) {
         this.status = status;
         this.data = data;
     }
 
-    fn ok(&this) -> bool {
+    public fn ok(&this) -> bool {
         return this.status >= 0;
     }
 
-    fn err_code(&this) -> int32 {
+    public fn err_code(&this) -> int32 {
         if (this.status < 0) {
             return -this.status;
         }
         return 0;
     }
 
-    fn result_status(&this) -> int32 {
+    public fn result_status(&this) -> int32 {
         return this.status;
     }
 
-    fn result_data(&this) -> string {
+    public fn result_data(&this) -> string {
         return "" + this.data;
     }
 }
@@ -34,31 +34,31 @@ export class FileResult {
 export class File {
     path: string;
 
-    fn File(&mut this, path: string) {
+    public fn File(&mut this, path: string) {
         this.path = path;
     }
 
-    fn read(&this) -> FileResult {
+    public fn read(&this) -> FileResult {
         return _read_internal(this.path, -1);
     }
 
-    fn readBytes(&this, bytes: int32) -> FileResult {
+    public fn readBytes(&this, bytes: int32) -> FileResult {
         return _read_internal(this.path, bytes);
     }
 
-    fn writeAll(&this, data: string) -> FileResult {
+    public fn writeAll(&this, data: string) -> FileResult {
         result: FileResult = _write_mode(this.path, data, "w");
         drop(data);
         return result;
     }
 
-    fn appendAll(&this, data: string) -> FileResult {
+    public fn appendAll(&this, data: string) -> FileResult {
         result: FileResult = _write_mode(this.path, data, "a");
         drop(data);
         return result;
     }
 
-    fn exists(&this) -> bool {
+    public fn exists(&this) -> bool {
         open_result: SyscallResult = syscall_open(this.path, "r");
         if (open_result.status < 0) {
             return false;
@@ -68,12 +68,12 @@ export class File {
         return close_result.status >= 0;
     }
 
-    fn remove(&this) -> FileResult {
+    public fn remove(&this) -> FileResult {
         result: SyscallResult = syscall_remove(this.path);
         return FileResult(result.status, "");
     }
 
-    fn renameTo(&mut this, new_path: string) -> FileResult {
+    public fn renameTo(&mut this, new_path: string) -> FileResult {
         result: SyscallResult = syscall_rename(this.path, new_path);
         if (result.status >= 0) {
             this.path = new_path;
@@ -83,7 +83,7 @@ export class File {
         return FileResult(result.status, "");
     }
 
-    fn moveTo(&mut this, dst_path: string) -> FileResult {
+    public fn moveTo(&mut this, dst_path: string) -> FileResult {
         result: SyscallResult = syscall_move(this.path, dst_path);
         if (result.status >= 0) {
             this.path = dst_path;

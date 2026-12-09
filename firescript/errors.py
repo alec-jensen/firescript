@@ -254,6 +254,18 @@ class ConstantDivisionByZeroError(CompileTimeError):
     message_template = "{detail}"
 
 
+class MultipleVisibilityError(CompileTimeError):
+    code = "FS-DECL-0002"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
+class VisibilityError(CompileTimeError):
+    code = "FS-DECL-0004"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class InterfaceMethodBodyError(CompileTimeError):
     code = "FS-DECL-0034"
     category = ErrorCategory.PARSER

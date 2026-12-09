@@ -9,9 +9,9 @@ import @firescript/std.io.println;
 // firescript/flir/lowering.py).
 
 class Counter {
-    value: int32;
+    public value: int32;
 
-    fn Counter(&mut this, value: int32) {
+    public fn Counter(&mut this, value: int32) {
         this.value = value;
     }
 }

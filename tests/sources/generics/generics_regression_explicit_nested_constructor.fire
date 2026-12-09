@@ -3,9 +3,9 @@
 import @firescript/std.io.println;
 
 class Pair<T, U> {
-    a: T;
-    b: U;
-    fn Pair(&mut this, a: T, b: U) { this.a = a; this.b = b; }
+    public a: T;
+    public b: U;
+    public fn Pair(&mut this, a: T, b: U) { this.a = a; this.b = b; }
 }
 
 p: Pair<Pair<int32, int32>, int32> = Pair<Pair<int32, int32>, int32>(Pair<int32, int32>(1, 2), 3);

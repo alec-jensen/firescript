@@ -806,13 +806,13 @@ Generic classes create data structures that work with any type. Both owned and `
 
 ```firescript
 class Box<T> {
-    value: T;
+    public value: T;
 
-    fn Box(&mut this, value: T) {
+    public fn Box(&mut this, value: T) {
         this.value = value;
     }
 
-    fn getValue(&this) -> T {
+    public fn getValue(&this) -> T {
         return this.value;
     }
 }
@@ -1081,43 +1081,43 @@ import @firescript/std.io.print;
 
 // Define a class that implements an interface
 class Point implements Printable {
-    x: float32;
-    y: float32;
+    public x: float32;
+    public y: float32;
 
-    fn Point(&this, x: float32, y: float32) {
+    public fn Point(&this, x: float32, y: float32) {
         this.x = x;
         this.y = y;
     }
 
     // Implement the required method from Printable
-    fn toString(&this) -> string {
+    public fn toString(&this) -> string {
         return "Point(" + (this.x as string) + ", " + (this.y as string) + ")";
     }
 }
 
 // Implement multiple interfaces
 class Circle implements Drawable, Printable {
-    radius: float32;
+    public radius: float32;
 
-    fn Circle(&this, radius: float32) {
+    public fn Circle(&this, radius: float32) {
         this.radius = radius;
     }
 
     // Implement Drawable methods
-    fn draw(&this) -> void {
+    public fn draw(&this) -> void {
         print("Drawing circle with radius " + (this.radius as string));
     }
 
-    fn move(&this, dx: int32, dy: int32) -> void {
+    public fn move(&this, dx: int32, dy: int32) -> void {
         // Movement logic
     }
 
-    fn isVisible(&this) -> bool {
+    public fn isVisible(&this) -> bool {
         return true;
     }
 
     // Implement Printable method
-    fn toString(&this) -> string {
+    public fn toString(&this) -> string {
         return "Circle(radius=" + (this.radius as string) + ")";
     }
 }
@@ -1266,9 +1266,9 @@ sum: int32 = add(5i32, 10i32);  // ✅ Compiler knows int32 satisfies Numeric
 
 // Custom classes must explicitly implement
 class MyNumber implements Numeric {
-    value: int32;
+    public value: int32;
 
-    fn MyNumber(&this, value: int32) {
+    public fn MyNumber(&this, value: int32) {
         this.value = value;
     }
 
@@ -1429,15 +1429,15 @@ Classes enable user-defined types with fields and methods, including constructor
 
 ```firescript
 class Point {
-    x: float32;
-    y: float32;
+    public x: float32;
+    public y: float32;
 
-    fn Point(&mut this, x: float32, y: float32) {
+    public fn Point(&mut this, x: float32, y: float32) {
         this.x = x;
         this.y = y;
     }
 
-    fn dot(&this, &other: Point) -> float32 {
+    public fn dot(&this, &other: Point) -> float32 {
         return this.x * other.x + this.y * other.y;
     }
 }

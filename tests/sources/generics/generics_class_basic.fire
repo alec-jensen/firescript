@@ -2,10 +2,10 @@
 import @firescript/std.io.println;
 
 copyable class Pair<T, U> {
-    first: T;
-    second: U;
+    public first: T;
+    public second: U;
 
-    fn Pair(&mut this, first: T, second: U) {
+    public fn Pair(&mut this, first: T, second: U) {
         this.first = first;
         this.second = second;
     }

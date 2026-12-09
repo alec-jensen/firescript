@@ -6,7 +6,7 @@ class Counter {
         this.n = n;
     }
 
-    fn bump(&mut this) -> void {
+    public fn bump(&mut this) -> void {
         this.n = this.n + 1;
     }
 

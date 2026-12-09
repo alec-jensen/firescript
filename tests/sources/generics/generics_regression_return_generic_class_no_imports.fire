@@ -3,14 +3,14 @@
 // declared type parameter". Nothing is printed because that needs an import.
 class Cell<T>
 {
-    value: T;
+    public value: T;
 
-    fn Cell(&mut this, value: T)
+    public fn Cell(&mut this, value: T)
     {
         this.value = value;
     }
 
-    fn get(&this) -> T
+    public fn get(&this) -> T
     {
         return this.value;
     }

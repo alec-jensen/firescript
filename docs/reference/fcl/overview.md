@@ -91,9 +91,9 @@ When loading fcl at runtime, define the expected structure as a class in firescr
 
 ```firescript
 class RuntimeConfig {
-	environment: string;
-	logLevel: string;
-	port: int32;
+	public environment: string;
+	public logLevel: string;
+	public port: int32;
 }
 
 cfg: RuntimeConfig = load_config<RuntimeConfig>("config.fcl");

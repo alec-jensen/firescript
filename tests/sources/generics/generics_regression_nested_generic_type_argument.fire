@@ -7,15 +7,15 @@
 import @firescript/std.io.println;
 
 class Pair<T, U> {
-    a: T;
-    b: U;
-    fn Pair(&mut this, a: T, b: U) { this.a = a; this.b = b; }
+    public a: T;
+    public b: U;
+    public fn Pair(&mut this, a: T, b: U) { this.a = a; this.b = b; }
 }
 
 copyable class CPair<T, U> {
-    first: T;
-    second: U;
-    fn CPair(&mut this, first: T, second: U) { this.first = first; this.second = second; }
+    public first: T;
+    public second: U;
+    public fn CPair(&mut this, first: T, second: U) { this.first = first; this.second = second; }
 }
 
 nested: Pair<Pair<int32, int32>, int32> = Pair(Pair(1, 2), 3);

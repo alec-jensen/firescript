@@ -4,9 +4,9 @@
 import @firescript/std.io.println;
 
 copyable class Point {
-    x: int32;
-    y: int32;
-    fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }
+    public x: int32;
+    public y: int32;
+    public fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }
 }
 
 origin: Point = Point(1, 2);

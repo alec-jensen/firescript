@@ -9,11 +9,11 @@ import @firescript/std.io.println;
 class Greeter {
     name: string;
 
-    fn Greeter(&mut this, name: string) {
+    public fn Greeter(&mut this, name: string) {
         this.name = name;
     }
 
-    fn greet(&this, other: string?) -> string {
+    public fn greet(&this, other: string?) -> string {
         if (other == null) {
             return this.name + " greets nobody";
         }

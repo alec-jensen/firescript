@@ -116,22 +116,22 @@ Methods are functions that belong to class instances. Methods must declare a rec
 
 ```firescript
 class Person {
-    name: string;
-    age: int32;
+    public name: string;
+    public age: int32;
 
     // Constructor
-    fn Person(&mut this, name: string, age: int32) {
+    public fn Person(&mut this, name: string, age: int32) {
         this.name = name;
         this.age = age;
     }
 
     // Instance method (read-only receiver)
-    fn introduce(&this) -> string {
+    public fn introduce(&this) -> string {
         return "My name is " + this.name + " and I'm " + (this.age as string) + " years old";
     }
 
     // Static method
-    static fn getSpecies() -> string {
+    public static fn getSpecies() -> string {
         return "Human";
     }
 }

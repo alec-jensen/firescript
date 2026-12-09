@@ -7,25 +7,25 @@ import @firescript/std.io.println;
 // access alone (as in functions_many_params.fire) doesn't reach.
 
 copyable class Point {
-    x: int32;
-    y: int32;
+    public x: int32;
+    public y: int32;
 
-    fn Point(&mut this, x: int32, y: int32) {
+    public fn Point(&mut this, x: int32, y: int32) {
         this.x = x;
         this.y = y;
     }
 }
 
 class Line {
-    start: Point;
-    end: Point;
+    public start: Point;
+    public end: Point;
 
-    fn Line(&mut this, start: Point, end: Point) {
+    public fn Line(&mut this, start: Point, end: Point) {
         this.start = start;
         this.end = end;
     }
 
-    fn midpointStart(&this) -> Point {
+    public fn midpointStart(&this) -> Point {
         return this.start;
     }
 }

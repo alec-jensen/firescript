@@ -3,7 +3,7 @@
 import @firescript/std.io.println;
 
 class Box {
-    name: string;
+    public name: string;
 }
 
 fn badFieldReturn(&b: Box) -> string {

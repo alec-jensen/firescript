@@ -3,9 +3,9 @@
 import @firescript/std.io.println;
 
 class Box {
-    label: string;
+    public label: string;
 
-    fn Box(&mut this, label: string) {
+    public fn Box(&mut this, label: string) {
         this.label = label;
     }
 }
@@ -21,17 +21,17 @@ enum Slot {
 }
 
 class Holder {
-    note: Note;
+    public note: Note;
 
-    fn Holder(&mut this, note: Note) {
+    public fn Holder(&mut this, note: Note) {
         this.note = note;
     }
 }
 
 class Shelf {
-    slot: Slot;
+    public slot: Slot;
 
-    fn Shelf(&mut this, slot: Slot) {
+    public fn Shelf(&mut this, slot: Slot) {
         this.slot = slot;
     }
 }

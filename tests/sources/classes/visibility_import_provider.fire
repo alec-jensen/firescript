@@ -1,0 +1,30 @@
+//@ helper
+// Provider for the imported-visibility tests: one class with a member of each
+// visibility.
+export class Vault {
+    private secret: int32;
+    protected shared: int32;
+    public open: int32;
+
+    public fn Vault(&mut this, secret: int32, shared: int32, open: int32) {
+        this.secret = secret;
+        this.shared = shared;
+        this.open = open;
+    }
+
+    private fn hidden(&this) -> int32 {
+        return this.secret;
+    }
+
+    protected fn guarded(&this) -> int32 {
+        return this.shared * 10;
+    }
+
+    protected static fn base() -> int32 {
+        return 1000;
+    }
+
+    public fn reveal(&this) -> int32 {
+        return this.hidden() + this.guarded();
+    }
+}

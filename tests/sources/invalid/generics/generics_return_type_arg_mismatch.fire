@@ -3,7 +3,7 @@ class Cell<T>
 {
     value: T;
 
-    fn Cell(&mut this, value: T)
+    public fn Cell(&mut this, value: T)
     {
         this.value = value;
     }

@@ -7,7 +7,7 @@ import @firescript/std.io.println;
 // `a`'s storage is owned solely by `b` and is not freed early.
 
 class Box {
-    v: int32;
+    public v: int32;
 }
 
 a: Box = Box(111i32);

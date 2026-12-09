@@ -7,14 +7,14 @@ import @firescript/std.io.println;
 
 class Account {
     name: string;
-    balance: int32?;
+    public balance: int32?;
 
-    fn Account(&mut this, name: string, balance: int32?) {
+    public fn Account(&mut this, name: string, balance: int32?) {
         this.name = name;
         this.balance = balance;
     }
 
-    fn hasBalance(&this) -> bool {
+    public fn hasBalance(&this) -> bool {
         return this.balance != null;
     }
 }

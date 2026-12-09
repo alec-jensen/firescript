@@ -2,10 +2,10 @@
 import @firescript/std.io.println;
 
 class Person {
-    name: string;
-    age: int32;
+    public name: string;
+    public age: int32;
 
-    fn Person(&mut this, name: string, age: int32) {
+    public fn Person(&mut this, name: string, age: int32) {
         this.name = name;
         this.age = age;
     }
@@ -18,13 +18,13 @@ class Person {
 class Student from Person {
     school: string;
 
-    fn Student(&mut this, name: string, age: int32, school: string) {
+    public fn Student(&mut this, name: string, age: int32, school: string) {
         // Constructor chaining to parent
         this.super(name, age);
         this.school = school;
     }
 
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return this.name + " is " + (this.age as string) + " at " + this.school;
     }
 }
@@ -37,13 +37,13 @@ println(s.age);
 // Multi-level inheritance (double/triple/quad)
 
 class A {
-    id: string;
+    public id: string;
 
-    fn A(&mut this, id: string) {
+    public fn A(&mut this, id: string) {
         this.id = id;
     }
 
-    fn root(&this) -> string {
+    public fn root(&this) -> string {
         return this.id;
     }
 
@@ -53,14 +53,14 @@ class A {
 }
 
 class B from A {
-    bid: string;
+    public bid: string;
 
-    fn B(&mut this, id: string, bid: string) {
+    public fn B(&mut this, id: string, bid: string) {
         this.super(id);
         this.bid = bid;
     }
 
-    fn onlyB(&this) -> string {
+    public fn onlyB(&this) -> string {
         return this.bid;
     }
 
@@ -70,14 +70,14 @@ class B from A {
 }
 
 class C from B {
-    cid: string;
+    public cid: string;
 
-    fn C(&mut this, id: string, bid: string, cid: string) {
+    public fn C(&mut this, id: string, bid: string, cid: string) {
         this.super(id, bid);
         this.cid = cid;
     }
 
-    fn onlyC(&this) -> string {
+    public fn onlyC(&this) -> string {
         return this.cid;
     }
 
@@ -87,14 +87,14 @@ class C from B {
 }
 
 class D from C {
-    did: string;
+    public did: string;
 
-    fn D(&mut this, id: string, bid: string, cid: string, did: string) {
+    public fn D(&mut this, id: string, bid: string, cid: string, did: string) {
         this.super(id, bid, cid);
         this.did = did;
     }
 
-    fn chain(&this) -> string {
+    public fn chain(&this) -> string {
         return "A(" + this.id + ")->B(" + this.bid + ")->C(" + this.cid + ")->D(" + this.did + ")";
     }
 }

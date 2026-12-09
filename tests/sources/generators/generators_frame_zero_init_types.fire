@@ -20,7 +20,7 @@ import @firescript/std.io.println;
 // to a copyable class (a by-value struct, not a pointer) instead.
 
 copyable class Vec2 {
-    x: float32;
+    public x: float32;
     y: float32;
 }
 

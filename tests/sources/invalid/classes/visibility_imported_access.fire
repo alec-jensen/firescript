@@ -1,0 +1,21 @@
+// The visibility rules apply to a class imported from another module (and to
+// an imported generic class) exactly as to one in the same file.
+import @firescript/std.io.println;
+import visibility_imported_provider.Vault;
+import visibility_imported_provider.Sealed;
+import visibility_imported_provider.Box;
+
+v: Vault = Vault.make(5);
+println(v.open);
+println(v.reveal());
+println(v.secret);  //~ ERROR FS-DECL-0004 @11
+v.secret = 9;  //~ ERROR FS-DECL-0004 @3
+println(v.shared);  //~ ERROR FS-DECL-0004 @11
+println(v.hidden());  //~ ERROR FS-DECL-0004 @11
+println(v.guarded());  //~ ERROR FS-DECL-0004 @11
+println(Vault.helper());  //~ ERROR FS-DECL-0004 @15
+s: Sealed = Sealed();  //~ ERROR FS-DECL-0004 @13
+b: Box<int32> = Box<int32>(4);
+println(b.get());
+println(b.value);  //~ ERROR FS-DECL-0004 @11
+println(b.raw());  //~ ERROR FS-DECL-0004 @11

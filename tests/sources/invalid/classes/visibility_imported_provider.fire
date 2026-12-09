@@ -1,0 +1,55 @@
+//@ helper
+// Provider for visibility_imported_access.fire: classes whose members are not
+// all public, one of them generic.
+export class Vault {
+    secret: int32;
+    protected shared: int32;
+    public open: int32;
+
+    public fn Vault(&mut this, secret: int32) {
+        this.secret = secret;
+        this.shared = 1;
+        this.open = 2;
+    }
+
+    private fn hidden(&this) -> int32 {
+        return this.secret;
+    }
+
+    protected fn guarded(&this) -> int32 {
+        return this.shared;
+    }
+
+    public static fn make(secret: int32) -> Vault {
+        return new Vault(secret);
+    }
+
+    static fn helper() -> int32 {
+        return 3;
+    }
+
+    public fn reveal(&this) -> int32 {
+        return this.hidden() + this.guarded() + Vault.helper();
+    }
+}
+
+export class Sealed {
+    fn Sealed(&mut this) {
+    }
+}
+
+export class Box<T> {
+    private value: T;
+
+    public fn Box(&mut this, value: T) {
+        this.value = value;
+    }
+
+    private fn raw(&this) -> T {
+        return this.value;
+    }
+
+    public fn get(&this) -> T {
+        return this.raw();
+    }
+}

@@ -45,27 +45,27 @@ export class Match {
     mtext: string;             // the matched substring (group 0)
     bounds: ArrayList<int32>;  // absolute [start, end] per group; -1 = group did not participate
 
-    fn Match(&mut this, start: int32, end: int32, matched: string, group_bounds: ArrayList<int32>) {
+    public fn Match(&mut this, start: int32, end: int32, matched: string, group_bounds: ArrayList<int32>) {
         this.mstart = start;
         this.mend = end;
         this.mtext = matched;
         this.bounds = group_bounds;
     }
 
-    fn found(&this) -> bool {
+    public fn found(&this) -> bool {
         return this.mstart >= 0;
     }
 
-    fn start(&this) -> int32 {
+    public fn start(&this) -> int32 {
         return this.mstart;
     }
 
-    fn end(&this) -> int32 {
+    public fn end(&this) -> int32 {
         return this.mend;
     }
 
     // Number of capture groups, not counting group 0.
-    fn group_count(&this) -> int32 {
+    public fn group_count(&this) -> int32 {
         n: int32 = this.bounds.size() / 2;
         if (n == 0) {
             return 0;
@@ -73,14 +73,14 @@ export class Match {
         return n - 1;
     }
 
-    fn group_start(&this, i: int32) -> int32 {
+    public fn group_start(&this, i: int32) -> int32 {
         if (this.mstart < 0 || i < 0 || i > this.group_count()) {
             return -1;
         }
         return this.bounds.get(i * 2);
     }
 
-    fn group_end(&this, i: int32) -> int32 {
+    public fn group_end(&this, i: int32) -> int32 {
         if (this.mstart < 0 || i < 0 || i > this.group_count()) {
             return -1;
         }
@@ -89,7 +89,7 @@ export class Match {
 
     // The text matched by group i ("" for a group that did not participate,
     // an out-of-range i, or a Match that found nothing).
-    fn group(&this, i: int32) -> string {
+    public fn group(&this, i: int32) -> string {
         s: int32 = this.group_start(i);
         e: int32 = this.group_end(i);
         if (s < 0 || e < 0) {
@@ -105,7 +105,7 @@ export class Match {
 // them; only SPLIT recurses, which keeps both the recursion depth and the
 // per-call stack frame small (the native stack is 1 MiB).
 class RegexExec {
-    caps: ArrayList<int32>;
+    public caps: ArrayList<int32>;
     loops: ArrayList<int32>;
     trail: ArrayList<int32>;
     base: uint64;      // address of the text
@@ -114,7 +114,7 @@ class RegexExec {
     pc: int32;         // current instruction
     sp: int32;         // current text position
 
-    fn RegexExec(&mut this, ncaps: int32, nloops: int32) {
+    public fn RegexExec(&mut this, ncaps: int32, nloops: int32) {
         this.caps = ArrayList<int32>();
         this.loops = ArrayList<int32>();
         this.trail = ArrayList<int32>();
@@ -224,7 +224,7 @@ class RegexExec {
     }
 
     // Run from (this.pc, this.sp). Returns the end position or -1.
-    fn run(&mut this, &p: RegexPattern) -> int32 {
+    public fn run(&mut this, &p: RegexPattern) -> int32 {
         while (true) {
             r: int32 = this._advance(p);
             if (r != -2) {
@@ -247,7 +247,7 @@ class RegexExec {
 
     // Try to match the whole program starting exactly at `start`. Returns the
     // end position or -1. On success caps[0..1] hold the overall match span.
-    fn match_at(&mut this, &p: RegexPattern, &text: string, start: int32, required_end: int32) -> int32 {
+    public fn match_at(&mut this, &p: RegexPattern, &text: string, start: int32, required_end: int32) -> int32 {
         this.tlen = str_length(text);
         this.base = str_to_addr(text);
         this.end_req = required_end;
@@ -268,7 +268,7 @@ export class RegexPattern {
     pattern: string;           // The core pattern without anchors
     anchor_start: bool;        // True if pattern began with ^
     anchor_end: bool;          // True if pattern ended with $
-    code: ArrayList<int32>;    // Compiled program (see header)
+    public code: ArrayList<int32>;    // Compiled program (see header)
     ranges: ArrayList<int32>;  // Character class table
     ngroups: int32;            // Number of capture groups (excluding group 0)
     nloops: int32;             // Number of loop-guard slots
@@ -278,7 +278,7 @@ export class RegexPattern {
     _qmin: int32;              // Result of _parse_counted
     _qmax: int32;              // (-1 = unbounded)
 
-    fn RegexPattern(&mut this, original_pattern: string) {
+    public fn RegexPattern(&mut this, original_pattern: string) {
         // Parse and strip anchors from pattern
         plen: int32 = str_length(original_pattern);
         start: int32 = 0;
@@ -432,7 +432,7 @@ export class RegexPattern {
         this.ranges.set(off + 1, (this.ranges.size() - off - 2) / 2);
     }
 
-    fn _class_has(&this, off: int32, c: int32) -> bool {
+    public fn _class_has(&this, off: int32, c: int32) -> bool {
         n: int32 = this.ranges.get(off + 1);
         found: bool = false;
         j: int32 = 0;
@@ -887,7 +887,7 @@ export class RegexPattern {
     }
 
     // ----- Public methods -----
-    fn is_match(&this, &text: string) -> bool {
+    public fn is_match(&this, &text: string) -> bool {
         if (this.err != "") {
             return false;
         }
@@ -895,11 +895,11 @@ export class RegexPattern {
         return this._match_full(text);
     }
 
-    fn matches(&this, &text: string) -> bool {
+    public fn matches(&this, &text: string) -> bool {
         return this.is_match(text);
     }
 
-    fn find_at(&this, &text: string, start_pos: int32) -> int32 {
+    public fn find_at(&this, &text: string, start_pos: int32) -> int32 {
         if (this.err != "") {
             return -1;
         }
@@ -907,12 +907,12 @@ export class RegexPattern {
         return this._match_at_position(text, start_pos);
     }
 
-    fn last_error(&this) -> string {
+    public fn last_error(&this) -> string {
         return str_slice(this.err, 0, str_length(this.err));
     }
 
     // Number of capture groups (not counting group 0); 0 for an invalid pattern.
-    fn group_count(&this) -> int32 {
+    public fn group_count(&this) -> int32 {
         if (this.err != "") {
             return 0;
         }
@@ -921,7 +921,7 @@ export class RegexPattern {
 
     // Leftmost match starting at or after start_pos. Returns a Match whose
     // found() is false when there is none (or the pattern is invalid).
-    fn find_first(&this, &text: string, start_pos: int32) -> Match {
+    public fn find_first(&this, &text: string, start_pos: int32) -> Match {
         if (this.err != "") {
             return this._no_match();
         }
@@ -955,7 +955,7 @@ export class RegexPattern {
     // All non-overlapping matches, left to right. An empty match advances the
     // search by one character so the scan always terminates. Read the result
     // with removeLast() (last match first); see the collections docs.
-    fn find_all(&this, &text: string) -> ArrayList<Match> {
+    public fn find_all(&this, &text: string) -> ArrayList<Match> {
         result: ArrayList<Match> = ArrayList<Match>();
         t_len: int32 = str_length(text);
         pos: int32 = 0;
@@ -977,7 +977,7 @@ export class RegexPattern {
     // Replace every non-overlapping match with `replacement`. In the
     // replacement, $0..$9 insert that group, $$ is a literal '$', and any
     // other '$' is literal. An invalid pattern returns the text unchanged.
-    fn replace(&this, &text: string, &replacement: string) -> string {
+    public fn replace(&this, &text: string, &replacement: string) -> string {
         t_len: int32 = str_length(text);
         if (this.err != "") {
             return str_slice(text, 0, t_len);

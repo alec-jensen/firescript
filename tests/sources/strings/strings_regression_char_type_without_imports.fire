@@ -5,7 +5,7 @@
 class Holder {
     c: char;
 
-    fn Holder(&mut this, c: char) {
+    public fn Holder(&mut this, c: char) {
         this.c = c;
     }
 }

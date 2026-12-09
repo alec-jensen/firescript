@@ -3,9 +3,9 @@
 import @firescript/std.io.println;
 
 class Wrapper {
-    text: string;
+    public text: string;
 
-    fn Wrapper(&mut this, text: string) {
+    public fn Wrapper(&mut this, text: string) {
         this.text = text;
     }
 }

@@ -30,7 +30,7 @@ class Circle implements Shape<float64>, Named
 {
     radius: float64;
 
-    fn Circle(&mut this, radius: float64)
+    public fn Circle(&mut this, radius: float64)
     {
         this.radius = radius;
     }
@@ -57,7 +57,7 @@ class Plain
 
     public value2: int32;
 
-    fn Plain(&mut this, value: int32)
+    public fn Plain(&mut this, value: int32)
     {
         this.value = value;
         this.value2 = value;

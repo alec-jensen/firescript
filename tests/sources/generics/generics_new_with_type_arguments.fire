@@ -2,9 +2,9 @@
 import @firescript/std.io.println;
 
 class Box<T> {
-    v: T;
+    public v: T;
 
-    fn Box(&mut this, v: T) {
+    public fn Box(&mut this, v: T) {
         this.v = v;
     }
 }

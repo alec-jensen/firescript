@@ -10,9 +10,9 @@
 import @firescript/std.io.println;
 
 class Box {
-    v: int32;
+    public v: int32;
 
-    fn Box(owned this, v: int32) {
+    public fn Box(owned this, v: int32) {
         this.v = v;
     }
 }

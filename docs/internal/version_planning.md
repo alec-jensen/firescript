@@ -216,12 +216,14 @@ functions and variables today). Add the new keywords to the VS Code grammar and 
 **Done:** valid declarations compile (nothing uses them yet); each legality rule has a
 compile-fail test; an exported interface imports.
 
-#### T-IF-02b: Enforce `public` member visibility (M) — `todo`
+#### T-IF-02b: Enforce `public` member visibility (M) — `done (uncommitted)`
 
 Depends on: T-IF-02. Added 2026-12-09 (slice decision 3).
-Class members are private unless marked `public`; using a private member from outside its class is
-a compile error. Add `public` to every existing class member, test and stdlib file that is used
-externally. Interface methods are implicitly public.
+Keywords `public`, `private`, `protected` (`internal` stays later). Fields, methods, statics and
+constructors are private unless marked; `protected` also allows derived classes (spec 06 visibility
+rules); a private member is unusable in a derived class. Using an inaccessible member is a compile
+error with a new FS-DECL code. Add `public` to every existing member used from outside its class in
+the stdlib, tests and examples; keep internals private. Interface methods are implicitly public.
 **Done:** same-file and imported violations are compile-fail tests; the full suite passes.
 
 #### T-IF-03: Check conformance (M) — `todo`

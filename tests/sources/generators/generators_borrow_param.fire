@@ -1,8 +1,8 @@
 import @firescript/std.io.println;
 
 class Box {
-    v: int32;
-    fn Box(&mut this, v: int32) { this.v = v; }
+    public v: int32;
+    public fn Box(&mut this, v: int32) { this.v = v; }
 }
 
 fn peekTwice(&b: Box) -> generator<int32> {

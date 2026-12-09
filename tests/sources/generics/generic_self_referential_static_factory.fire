@@ -24,15 +24,15 @@ class Box<T?> {
         return this.value == null;
     }
 
-    static fn wrap(v: T) -> Box<T> {
+    public static fn wrap(v: T) -> Box<T> {
         return Box<T>(v);
     }
 
-    static fn empty() -> Box<T> {
+    public static fn empty() -> Box<T> {
         return Box<T>(null);
     }
 
-    fn describe(&this) -> bool {
+    public fn describe(&this) -> bool {
         return this.isEmpty();
     }
 }

@@ -13,15 +13,15 @@ fn make_data(arr: int32[]) -> int32[] {
 class Buf {
     data: int32[];
 
-    fn Buf(&mut this) {
+    public fn Buf(&mut this) {
         this.data = make_data([10, 20, 30]);
     }
 
-    fn get(&this, i: int32) -> int32 {
+    public fn get(&this, i: int32) -> int32 {
         return this.data[i];
     }
 
-    fn set(&mut this, i: int32, v: int32) -> void {
+    public fn set(&mut this, i: int32, v: int32) -> void {
         this.data[i] = v;
     }
 }

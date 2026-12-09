@@ -39,17 +39,17 @@ class ArrayList<T> {
     _len: int32;
     _cap: int32;
 
-    fn ArrayList(&mut this) {
+    public fn ArrayList(&mut this) {
         this._len = 0;
         this._cap = 0;
         this.data = fs_rt_array_new<T>(0);
     }
 
-    fn size(&this) -> int32 {
+    public fn size(&this) -> int32 {
         return this._len;
     }
 
-    fn add(&mut this, value: T) -> void {
+    public fn add(&mut this, value: T) -> void {
         if (this._len == this._cap) {
             new_cap: int32 = 4;
             if (this._cap != 0) {
@@ -65,18 +65,18 @@ class ArrayList<T> {
         this.data[this._len - 1] = value;
     }
 
-    fn removeLast(&mut this) -> T {
+    public fn removeLast(&mut this) -> T {
         last: int32 = this._len - 1;
         result: T = this.data[last];
         this._len = last;
         return result;
     }
 
-    fn get(&this, i: int32) -> T {
+    public fn get(&this, i: int32) -> T {
         return this.data[i];
     }
 
-    fn set(&mut this, i: int32, value: T) -> void {
+    public fn set(&mut this, i: int32, value: T) -> void {
         this.data[i] = value;
     }
 }
@@ -149,7 +149,7 @@ class HashMap<K, V> {
     _cap: int32;
     _count: int32;
 
-    fn HashMap(&mut this) {
+    public fn HashMap(&mut this) {
         this._cap = 8;
         this._count = 0;
         this._keys = fs_rt_array_new<K>(8);
@@ -157,14 +157,14 @@ class HashMap<K, V> {
         this.states = fs_rt_array_new<uint8>(8);
     }
 
-    fn size(&this) -> int32 {
+    public fn size(&this) -> int32 {
         return this._count;
     }
 
     // A new ArrayList holding a copy of every key, in internal slot order
     // (not insertion order). Each key is duplicated (a fresh string for a
     // string key), so the list and the map each own theirs -- safe for any K.
-    fn keys(&this) -> ArrayList<K> {
+    public fn keys(&this) -> ArrayList<K> {
         result: ArrayList<K> = ArrayList<K>();
         i: int32 = 0;
         while (i < this._cap) {
@@ -180,7 +180,7 @@ class HashMap<K, V> {
     // Like get(), this reads each value out *without* removing it, so it is
     // only safe for Copyable-ish V (numeric types, bool, char): for an Owned V
     // the list and the map would both free the same allocation.
-    fn values(&this) -> ArrayList<V> {
+    public fn values(&this) -> ArrayList<V> {
         result: ArrayList<V> = ArrayList<V>();
         i: int32 = 0;
         while (i < this._cap) {
@@ -254,7 +254,7 @@ class HashMap<K, V> {
         this._cap = new_cap;
     }
 
-    fn set(&mut this, key: K, value: V) -> void {
+    public fn set(&mut this, key: K, value: V) -> void {
         if (this._count * 10 >= this._cap * 7) {
             this._grow();
         }
@@ -272,7 +272,7 @@ class HashMap<K, V> {
         this._count = this._count + 1;
     }
 
-    fn has(&this, key: K) -> bool {
+    public fn has(&this, key: K) -> bool {
         found: CopyablePair<int32, bool> = this._probe(key);
         drop(key);
         return found.second;
@@ -283,14 +283,14 @@ class HashMap<K, V> {
     // still-zero-initialized never-used slot, or (worse) a removed slot's
     // stale, already-moved-out pointer for an Owned V. Always check has()
     // first.
-    fn get(&mut this, key: K) -> V {
+    public fn get(&mut this, key: K) -> V {
         found: CopyablePair<int32, bool> = this._probe(key);
         drop(key);
         idx: int32 = found.first;
         return this._values[idx];
     }
 
-    fn remove(&mut this, key: K) -> V {
+    public fn remove(&mut this, key: K) -> V {
         found: CopyablePair<int32, bool> = this._probe(key);
         idx: int32 = found.first;
         if (found.second) {
@@ -313,14 +313,14 @@ class Set<T> {
     _cap: int32;
     _count: int32;
 
-    fn Set(&mut this) {
+    public fn Set(&mut this) {
         this._cap = 8;
         this._count = 0;
         this._items = fs_rt_array_new<T>(8);
         this._states = fs_rt_array_new<uint8>(8);
     }
 
-    fn size(&this) -> int32 {
+    public fn size(&this) -> int32 {
         return this._count;
     }
 
@@ -381,7 +381,7 @@ class Set<T> {
 
     // Adds `value` unless an equal one is already present. Returns whether it
     // was added.
-    fn add(&mut this, value: T) -> bool {
+    public fn add(&mut this, value: T) -> bool {
         if (this._count * 10 >= this._cap * 7) {
             this._grow();
         }
@@ -397,13 +397,13 @@ class Set<T> {
         return true;
     }
 
-    fn has(&this, &value: T) -> bool {
+    public fn has(&this, &value: T) -> bool {
         found: CopyablePair<int32, bool> = this._probe(value);
         return found.second;
     }
 
     // Removes the element equal to `value`. Returns whether there was one.
-    fn remove(&mut this, &value: T) -> bool {
+    public fn remove(&mut this, &value: T) -> bool {
         found: CopyablePair<int32, bool> = this._probe(value);
         if (!found.second) {
             return false;
@@ -417,7 +417,7 @@ class Set<T> {
 
     // A new ArrayList holding a copy of every element, in internal slot order
     // (not insertion order).
-    fn items(&this) -> ArrayList<T> {
+    public fn items(&this) -> ArrayList<T> {
         result: ArrayList<T> = ArrayList<T>();
         i: int32 = 0;
         while (i < this._cap) {

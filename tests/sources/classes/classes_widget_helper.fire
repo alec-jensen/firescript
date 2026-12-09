@@ -3,9 +3,9 @@
 // -- exists solely to exercise a cross-module (as opposed to same-file)
 // class import.
 export class Widget {
-    val: int32;
+    public val: int32;
 
-    fn Widget(&mut this, v: int32) {
+    public fn Widget(&mut this, v: int32) {
         this.val = v;
     }
 }

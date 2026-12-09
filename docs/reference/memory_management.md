@@ -165,8 +165,8 @@ Example:
 
 ```firescript
 copyable class Vec2 {
-    x: float32; // float32 is Copyable
-    y: float32;
+    public x: float32; // float32 is Copyable
+    public y: float32;
 }
 ```
 

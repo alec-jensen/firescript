@@ -13,7 +13,7 @@ class Tri implements Shape<float64>, Describable
 {
     base: float64;
 
-    fn Tri(&mut this, base: float64)
+    public fn Tri(&mut this, base: float64)
     {
         this.base = base;
     }

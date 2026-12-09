@@ -15,8 +15,8 @@ opt: int32? = null;
 
 class Box {
     v: int32;
-    fn Box(&mut this, v: int32) { this.v = v; }
-    fn bump(&this) -> int32 { return this.v + counter; }
+    public fn Box(&mut this, v: int32) { this.v = v; }
+    public fn bump(&this) -> int32 { return this.v + counter; }
 }
 
 box: Box = new Box(7);

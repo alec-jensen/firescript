@@ -1,7 +1,7 @@
 import @firescript/std.io.println;
 
 class Box {
-    v: int32;
+    public v: int32;
 }
 
 fn consume(b: Box) -> void {

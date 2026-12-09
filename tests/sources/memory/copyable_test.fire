@@ -4,7 +4,7 @@
 import @firescript/std.io.println;
 
 copyable class Vec2 {
-    x: float32;
+    public x: float32;
     y: float32;
 }
 

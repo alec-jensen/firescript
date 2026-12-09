@@ -25,26 +25,26 @@ import @firescript/std.io.println;
 import @firescript/std.collections.ArrayList;
 
 class Sink {
-    last: string;
+    public last: string;
 
-    fn Sink(&mut this) {
+    public fn Sink(&mut this) {
         this.last = "";
     }
 
-    fn take(&mut this, s: string) -> void {
+    public fn take(&mut this, s: string) -> void {
         this.last = s;
     }
 }
 
 class Wrapper {
-    sink: Sink;
+    public sink: Sink;
 
-    fn Wrapper(&mut this) {
+    public fn Wrapper(&mut this) {
         this.sink = new Sink();
     }
 
     // Non-generic field receiver: this.sink.take(s).
-    fn forward(&mut this, s: string) -> void {
+    public fn forward(&mut this, s: string) -> void {
         this.sink.take(s);
     }
 }
@@ -52,16 +52,16 @@ class Wrapper {
 class Collector {
     items: ArrayList<string>;
 
-    fn Collector(&mut this) {
+    public fn Collector(&mut this) {
         this.items = ArrayList<string>();
     }
 
     // Generic-field receiver: this.items.add(s).
-    fn add(&mut this, s: string) -> void {
+    public fn add(&mut this, s: string) -> void {
         this.items.add(s);
     }
 
-    fn count(&this) -> int32 {
+    public fn count(&this) -> int32 {
         return this.items.size();
     }
 }

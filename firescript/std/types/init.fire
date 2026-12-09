@@ -1,20 +1,20 @@
 // firescript std.types library
 
 export class Pair<T, U> {
-	first: T;
-	second: U;
+	public first: T;
+	public second: U;
 
-	fn Pair(&mut this, first: T, second: U) {
+	public fn Pair(&mut this, first: T, second: U) {
 		this.first = first;
 		this.second = second;
 	}
 }
 
 export copyable class CopyablePair<T, U> {
-	first: T;
-	second: U;
+	public first: T;
+	public second: U;
 
-	fn CopyablePair(&mut this, first: T, second: U) {
+	public fn CopyablePair(&mut this, first: T, second: U) {
 		this.first = first;
 		this.second = second;
 	}
@@ -23,15 +23,15 @@ export copyable class CopyablePair<T, U> {
 export class Option<T?> {
 	value: T?;
 
-	fn Option(&mut this, value: T?) {
+	public fn Option(&mut this, value: T?) {
 		this.value = value;
 	}
 
-	fn isSome(&this) -> bool {
+	public fn isSome(&this) -> bool {
 		return this.value != null;
 	}
 
-	fn isNone(&this) -> bool {
+	public fn isNone(&this) -> bool {
 		return this.value == null;
 	}
 
@@ -39,11 +39,11 @@ export class Option<T?> {
 	// inferred from the call's own arguments -- true for None() (no
 	// arguments at all), so `Option<int32>.None()` rather than bare
 	// `Option.None()`. Some(value) infers T from value and works bare.
-	static fn Some(value: T) -> Option<T> {
+	public static fn Some(value: T) -> Option<T> {
 		return Option<T>(value);
 	}
 
-	static fn None() -> Option<T> {
+	public static fn None() -> Option<T> {
 		return Option<T>(null);
 	}
 
@@ -52,7 +52,7 @@ export class Option<T?> {
 	// out immediately, so this Option's own destructor won't also try to
 	// free it (same aliasing hazard as ArrayList<T>.get() on an Owned element,
 	// avoided here the way ArrayList<T>.removeLast() avoids it instead).
-	fn unwrapOr(&mut this, default: T) -> T {
+	public fn unwrapOr(&mut this, default: T) -> T {
 		if (this.value != null) {
 			v: T = this.value;
 			this.value = null;
@@ -65,23 +65,23 @@ export class Option<T?> {
 export copyable class CopyableOption<T?> {
 	value: T?;
 
-	fn CopyableOption(&mut this, value: T?) {
+	public fn CopyableOption(&mut this, value: T?) {
 		this.value = value;
 	}
 
-	fn isSome(&this) -> bool {
+	public fn isSome(&this) -> bool {
 		return this.value != null;
 	}
 
-	fn isNone(&this) -> bool {
+	public fn isNone(&this) -> bool {
 		return this.value == null;
 	}
 
-	static fn Some(value: T) -> CopyableOption<T> {
+	public static fn Some(value: T) -> CopyableOption<T> {
 		return CopyableOption<T>(value);
 	}
 
-	static fn None() -> CopyableOption<T> {
+	public static fn None() -> CopyableOption<T> {
 		return CopyableOption<T>(null);
 	}
 
@@ -90,7 +90,7 @@ export copyable class CopyableOption<T?> {
 	// declared type is T?, and a direct return doesn't get the same T?-
 	// to-T narrowing a local variable's initializer does). Read-only
 	// receiver (&this), matching isSome()/isNone() above.
-	fn unwrapOr(&this, default: T) -> T {
+	public fn unwrapOr(&this, default: T) -> T {
 		if (this.value != null) {
 			v: T = this.value;
 			return v;
@@ -100,19 +100,19 @@ export copyable class CopyableOption<T?> {
 }
 
 export class Result<T?, E?> {
-	value: T?;
-	error: E?;
+	public value: T?;
+	public error: E?;
 
-	fn Result(&mut this, value: T?, error: E?) {
+	public fn Result(&mut this, value: T?, error: E?) {
 		this.value = value;
 		this.error = error;
 	}
 
-	fn isOk(&this) -> bool {
+	public fn isOk(&this) -> bool {
 		return this.value != null;
 	}
 
-	fn isErr(&this) -> bool {
+	public fn isErr(&this) -> bool {
 		return this.error != null;
 	}
 
@@ -121,17 +121,17 @@ export class Result<T?, E?> {
 	// use the explicit form, `Result<T,E>.Ok(x)`, when assigning to a
 	// declared Result<T,E> doesn't already pin E some other way. Same for
 	// Err(error) and T.
-	static fn Ok(value: T) -> Result<T, E> {
+	public static fn Ok(value: T) -> Result<T, E> {
 		return Result<T, E>(value, null);
 	}
 
-	static fn Err(error: E) -> Result<T, E> {
+	public static fn Err(error: E) -> Result<T, E> {
 		return Result<T, E>(null, error);
 	}
 
 	// See Option<T>.unwrapOr()'s comment -- same extraction trick, same
 	// Owned-T safety argument.
-	fn unwrapOr(&mut this, default: T) -> T {
+	public fn unwrapOr(&mut this, default: T) -> T {
 		if (this.value != null) {
 			v: T = this.value;
 			this.value = null;
@@ -142,32 +142,32 @@ export class Result<T?, E?> {
 }
 
 export copyable class CopyableResult<T?, E?> {
-	value: T?;
-	error: E?;
+	public value: T?;
+	public error: E?;
 
-	fn CopyableResult(&mut this, value: T?, error: E?) {
+	public fn CopyableResult(&mut this, value: T?, error: E?) {
 		this.value = value;
 		this.error = error;
 	}
 
-	fn isOk(&this) -> bool {
+	public fn isOk(&this) -> bool {
 		return this.value != null;
 	}
 
-	fn isErr(&this) -> bool {
+	public fn isErr(&this) -> bool {
 		return this.error != null;
 	}
 
-	static fn Ok(value: T) -> CopyableResult<T, E> {
+	public static fn Ok(value: T) -> CopyableResult<T, E> {
 		return CopyableResult<T, E>(value, null);
 	}
 
-	static fn Err(error: E) -> CopyableResult<T, E> {
+	public static fn Err(error: E) -> CopyableResult<T, E> {
 		return CopyableResult<T, E>(null, error);
 	}
 
 	// Read-only receiver (&this) -- see CopyableOption.unwrapOr()'s comment.
-	fn unwrapOr(&this, default: T) -> T {
+	public fn unwrapOr(&this, default: T) -> T {
 		if (this.value != null) {
 			v: T = this.value;
 			return v;

@@ -6,25 +6,25 @@ import @firescript/std.io.println;
 // moved). A borrowed constructor parameter now only borrows its argument.
 
 class Inner {
-    v: int32;
+    public v: int32;
 
-    fn Inner(&mut this, v: int32) {
+    public fn Inner(&mut this, v: int32) {
         this.v = v;
     }
 }
 
 class Outer {
-    total: int32;
+    public total: int32;
 
-    fn Outer(&mut this, &a: Inner, owned b: Inner) {
+    public fn Outer(&mut this, &a: Inner, owned b: Inner) {
         this.total = a.v + b.v;
     }
 }
 
 class Tally {
-    sum: int32;
+    public sum: int32;
 
-    fn Tally(&mut this, &mut a: Inner, &b: Inner) {
+    public fn Tally(&mut this, &mut a: Inner, &b: Inner) {
         a.v = a.v + 100;
         this.sum = a.v + b.v;
     }

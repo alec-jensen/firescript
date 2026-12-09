@@ -5,14 +5,14 @@ import @firescript/std.collections.ArrayList;
 
 class Cell<T>
 {
-    value: T;
+    public value: T;
 
-    fn Cell(&mut this, value: T)
+    public fn Cell(&mut this, value: T)
     {
         this.value = value;
     }
 
-    fn get(&this) -> T
+    public fn get(&this) -> T
     {
         return this.value;
     }
@@ -22,22 +22,22 @@ class Maker<T>
 {
     seed: T;
 
-    fn Maker(&mut this, seed: T)
+    public fn Maker(&mut this, seed: T)
     {
         this.seed = seed;
     }
 
-    static fn of(seed: T) -> Cell<T>
+    public static fn of(seed: T) -> Cell<T>
     {
         return Cell<T>(seed);
     }
 
-    fn wrap(&this) -> Cell<T>
+    public fn wrap(&this) -> Cell<T>
     {
         return Cell<T>(this.seed);
     }
 
-    fn wrapTwice(&this) -> Cell<Cell<T>>
+    public fn wrapTwice(&this) -> Cell<Cell<T>>
     {
         return Cell<Cell<T>>(Cell<T>(this.seed));
     }

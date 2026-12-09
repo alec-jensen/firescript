@@ -4,25 +4,25 @@
 import @firescript/std.io.println;
 
 class Point {
-    x: int32;
-    y: int32;
-    fn Point(&mut this, x: int32, y: int32) {
+    public x: int32;
+    public y: int32;
+    public fn Point(&mut this, x: int32, y: int32) {
         this.x = x;
         this.y = y;
     }
 }
 
 class Rect {
-    topLeft: Point;
-    bottomRight: Point;
-    fn Rect(&mut this, tl: Point, br: Point) {
+    public topLeft: Point;
+    public bottomRight: Point;
+    public fn Rect(&mut this, tl: Point, br: Point) {
         this.topLeft = tl;
         this.bottomRight = br;
     }
-    fn width(&this) -> int32 {
+    public fn width(&this) -> int32 {
         return this.bottomRight.x - this.topLeft.x;
     }
-    fn height(&this) -> int32 {
+    public fn height(&this) -> int32 {
         return this.bottomRight.y - this.topLeft.y;
     }
 }

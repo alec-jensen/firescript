@@ -33,15 +33,15 @@ Borrowing applies only to Owned (Non-Trivially Copyable) types. Copyable types (
 
 ```firescript
 class HandleBundle {
-    log: File;
-    conn: Socket;
+    public log: File;
+    public conn: Socket;
 
-    fn HandleBundle(&mut this, &log: File, &conn: Socket) {
+    public fn HandleBundle(&mut this, &log: File, &conn: Socket) {
         this.log = log;     // constructed first
         this.conn = conn;   // constructed second
     }
 
-    fn drop(this) {          // planned destructor
+    public fn drop(this) {          // planned destructor
         // Custom cleanup (optional). Fields are then dropped automatically
         // in reverse: conn then log.
     }
@@ -75,14 +75,15 @@ A class in firescript is defined using the `class` keyword, followed by the clas
 import @firescript/std.io.println;
 
 class Person {
-    // Fields (instance variables)
-    name: string;
-    age: int32;
-    isEmployed: bool;
+    // Fields (instance variables). Members are private unless marked, so this
+    // example marks everything it uses from outside the class `public`.
+    public name: string;
+    public age: int32;
+    public isEmployed: bool;
 
     // Constructor: 'this' refers to the instance being created.
     // Constructors mutate fields, so they take '&mut this'.
-    fn Person(&mut this, name: string, age: int32, isEmployed: bool) {
+    public fn Person(&mut this, name: string, age: int32, isEmployed: bool) {
         this.name = name;
         this.age = age;
         this.isEmployed = isEmployed;
@@ -90,18 +91,18 @@ class Person {
 
     // Instance method
     // Non-mutating: read-only borrow receiver
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return this.name + " is " + (this.age as string);
     }
 
     // Mutating via mutable borrow (does not consume the instance)
-    fn celebrate(&mut this) -> void {
+    public fn celebrate(&mut this) -> void {
         this.age = this.age + 1;
         println(this.name + " is now " + (this.age as string) + " years old!");
     }
 
     // Static method (belongs to the class, not instances)
-    static fn species() -> string {
+    public static fn species() -> string {
         return "Homo sapiens";
     }
 }
@@ -113,9 +114,9 @@ Fields declare the data that each instance of a class will contain. Each field m
 
 ```firescript
 class Rectangle {
-    width: float32;
-    height: float32;
-    color: string;
+    public width: float32;
+    public height: float32;
+    public color: string;
 }
 ```
 
@@ -124,9 +125,52 @@ Fields can be nullable or const (`const` class fields are [PLANNED]; they do not
 ```firescript
 class Configuration {
     const APP_NAME: string;   // Constant field
-    lastUser: string?;        // Can be null
+    public lastUser: string?; // Can be null
 }
 ```
+
+### Member Visibility [IMPLEMENTED]
+
+A class member (field, method, static method or constructor) is **private unless you mark it**. Write
+one of `public`, `private` or `protected` before the member; a member takes at most one of them
+(`FS-DECL-0002`). `internal` is [PLANNED].
+
+```firescript
+class Account {
+    private balance: int32;       // same as writing nothing
+    protected owner: string;      // this class and classes derived from it
+    public id: int32;             // everywhere the class is visible
+
+    public fn Account(&mut this, id: int32, owner: string) {
+        this.balance = 0;
+        this.owner = owner;
+        this.id = id;
+    }
+
+    private fn audit(&this) -> int32 {   // only inside Account
+        return this.balance;
+    }
+
+    public fn deposit(&mut this, amount: int32) -> void {
+        this.balance = this.balance + amount;
+        this.audit();
+    }
+}
+```
+
+- **private**: usable only in the body of the declaring class, on any instance of it.
+- **protected**: usable in the declaring class and in the bodies of classes derived from it. In a
+  derived class an instance member is reachable only through an expression whose type is that
+  derived class (or a subclass of it): `this.owner` and a parameter of the derived type work, a
+  parameter of the base type does not. A protected static method is callable in any derived class.
+- **public**: usable wherever the class can be named.
+- Inheritance does not change visibility: a private member of a base class stays private to it and is
+  unusable in a derived class (use `protected` for that).
+- A use that the visibility does not permit (a field read or write, a method call, a static call or a
+  constructor call) is a compile error, `FS-DECL-0004`. This holds for classes in the same file and
+  for imported ones, generic or not.
+- Interface method prototypes are implicitly public. A class with no constructor still gets the
+  implicit constructor over all its fields, which is callable from anywhere.
 
 ### Constructors
 
@@ -134,11 +178,11 @@ Constructors are special methods that initialize a new instance of a class. They
 
 ```firescript
 class Point {
-    x: float32;
-    y: float32;
+    public x: float32;
+    public y: float32;
 
     // Basic constructor
-    fn Point(&mut this, x: float32, y: float32) {
+    public fn Point(&mut this, x: float32, y: float32) {
         this.x = x;
         this.y = y;
     }
@@ -151,8 +195,8 @@ A class that declares no constructor gets an implicit one that takes every field
 
 ```firescript
 class Pt {
-    x: int32;
-    y: int32;
+    public x: int32;
+    public y: int32;
 }
 
 p: Pt = Pt(1, 2);   // p.x == 1, p.y == 2
@@ -168,24 +212,24 @@ Instance methods are functions that belong to an instance of a class. They alway
 
 ```firescript
 class Circle {
-    radius: float32;
+    public radius: float32;
 
-    fn Circle(&mut this, radius: float32) {
+    public fn Circle(&mut this, radius: float32) {
         this.radius = radius;
     }
 
     // Instance methods
     // Non-mutating
-    fn getArea(&this) -> float32 {
+    public fn getArea(&this) -> float32 {
         return 3.14159f32 * this.radius * this.radius;
     }
 
-    fn getCircumference(&this) -> float32 {
+    public fn getCircumference(&this) -> float32 {
         return 2.0f32 * 3.14159f32 * this.radius;
     }
 
     // Mutating via mutable borrow
-    fn scale(&mut this, factor: float32) -> void {
+    public fn scale(&mut this, factor: float32) -> void {
         this.radius = this.radius * factor;
     }
 }
@@ -198,7 +242,7 @@ Static methods belong to the class itself rather than any instance. They don't t
 ```firescript
 class MathUtils {
     // Static methods
-    static fn max(a: int8, b: int8) -> int8 {
+    public static fn max(a: int8, b: int8) -> int8 {
         if (a > b) {
             return a;
         } else {
@@ -206,7 +250,7 @@ class MathUtils {
         }
     }
 
-    static fn average(a: float32, b: float32) -> float32 {
+    public static fn average(a: float32, b: float32) -> float32 {
         return (a + b) / 2.0;
     }
 }
@@ -240,15 +284,15 @@ The main difference of `super` in firescript is that it is an attribute of the i
 
 ```firescript
 class Student from Person {
-    school: string;
+    public school: string;
 
-    fn Student(&mut this, name: string, age: int32, school: string) {
+    public fn Student(&mut this, name: string, age: int32, school: string) {
         this.super(name, age, false);  // Call parent constructor
         this.school = school;
     }
 
     // Override parent method
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return this.name + " is " + (this.age as string) + " at " + this.school;
     }
 }
@@ -264,27 +308,27 @@ Child classes can override methods from the parent class by redefining them:
 
 ```firescript
 class Shape {
-    color: string;
+    public color: string;
 
-    fn Shape(&mut this, color: string) {
+    public fn Shape(&mut this, color: string) {
         this.color = color;
     }
 
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return "A " + this.color + " shape";
     }
 }
 
 class Square from Shape {
-    side: float32;
+    public side: float32;
 
-    fn Square(&mut this, side: float32, color: string) {
+    public fn Square(&mut this, side: float32, color: string) {
         this.super(color);
         this.side = side;
     }
 
     // Override the parent's describe method
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return "A " + this.color + " square with side " + (this.side as string);
     }
 }
@@ -316,10 +360,10 @@ Classes support one or more type parameters declared with angle-bracket syntax. 
 
 ```firescript
 copyable class Pair<T, U> {
-    first: T;
-    second: U;
+    public first: T;
+    public second: U;
 
-    fn Pair(&mut this, first: T, second: U) {
+    public fn Pair(&mut this, first: T, second: U) {
         this.first = first;
         this.second = second;
     }
@@ -343,10 +387,10 @@ A class may be annotated `copyable` to become Copyable. The intended requirement
 
 ```firescript
 copyable class Point {
-    x: float32;
-    y: float32;
+    public x: float32;
+    public y: float32;
 
-    fn Point(&mut this, x: float32, y: float32) {
+    public fn Point(&mut this, x: float32, y: float32) {
         this.x = x;
         this.y = y;
     }
@@ -362,8 +406,8 @@ The following features are planned for future versions of firescript:
 ### Interfaces [IN DEVELOPMENT]
 
 Interface **declarations** are parsed and accepted, but nothing uses them yet: a class's `implements`
-list and `where` clause are not checked, an interface cannot be used as a type, and `public` /
-`override` are parsed but not enforced. Conformance checking, interface bounds on generics and
+list and `where` clause are not checked, an interface cannot be used as a type, and `override` is
+parsed but not enforced. Conformance checking, interface bounds on generics and
 `Equatable`/`Hashable` are [PLANNED] (see the Interfaces slice in `docs/internal/version_planning.md`).
 
 ```firescript
@@ -399,7 +443,7 @@ class Pair<T, U> implements Hashable where T: Hashable, U: Hashable {
 
 An interface body holds only method prototypes: a method body is `FS-DECL-0034`, and a field, a
 `static` method or a constructor is `FS-DECL-0035`. `export interface` works like exporting a class.
-`interface`, `implements`, `override`, `where` and `public` are reserved words, and `Self` is a reserved
+`interface`, `implements`, `override`, `where`, `public`, `private` and `protected` are reserved words, and `Self` is a reserved
 type name.
 
 ### Abstract Classes and Methods
@@ -407,9 +451,9 @@ type name.
 ```firescript
 // Future syntax
 abstract class Animal {
-    species: string;
+    public species: string;
 
-    fn Animal(&this, &species: string) {
+    public fn Animal(&this, &species: string) {
         this.species = species;
     }
 
@@ -417,14 +461,14 @@ abstract class Animal {
     abstract fn makeSound(&this) -> string;
 
     // Regular method with implementation
-    fn getSpecies(&this) -> string { // non-mutating borrow
+    public fn getSpecies(&this) -> string { // non-mutating borrow
         return this.species;
     }
 }
 
 class Cat from Animal {
     // Must implement abstract methods
-    fn makeSound(&this) -> string { // non-mutating
+    public fn makeSound(&this) -> string { // non-mutating
         return "Meow";
     }
 }
@@ -452,7 +496,8 @@ Classes in firescript in the current compiler:
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
 - [IN DEVELOPMENT] Interfaces (declarations parse; conformance checking and use are [PLANNED])
-- [PLANNED] Access modifiers
+- [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
+- [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes
 - [PLANNED] Custom `drop(this)` destructors
 - [PLANNED] Default parameter values

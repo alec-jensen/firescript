@@ -39,6 +39,8 @@ class Lexer:
         "OVERRIDE": r"override\b",
         "WHERE": r"where\b",
         "PUBLIC": r"public\b",
+        "PRIVATE": r"private\b",
+        "PROTECTED": r"protected\b",
         "ENUM": r"enum\b",
         "MATCH": r"match\b",
         "STATIC": r"static\b",

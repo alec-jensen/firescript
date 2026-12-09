@@ -3,8 +3,8 @@
 import @firescript/std.io.println;
 
 class Point {
-    x: int32;
-    y: int32;
+    public x: int32;
+    public y: int32;
 }
 
 fn makePoint(x: int32, y: int32) -> Point {

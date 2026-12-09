@@ -6,19 +6,19 @@
 // back to field order, and compared against the field count. A one-field
 // class like Pair hid it because its field count happened to match.
 class Cell<T> {
-    value: T;
-    count: int32;
+    public value: T;
+    public count: int32;
 
-    fn Cell(&mut this) {
+    public fn Cell(&mut this) {
         this.count = 0;
     }
 
-    fn put(&mut this, v: T) -> void {
+    public fn put(&mut this, v: T) -> void {
         this.value = v;
         this.count = this.count + 1;
     }
 
-    fn get(&this) -> T {
+    public fn get(&this) -> T {
         return this.value;
     }
 }

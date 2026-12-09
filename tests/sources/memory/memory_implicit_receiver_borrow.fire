@@ -9,13 +9,13 @@
 import @firescript/std.io.println;
 
 class Box {
-    label: string;
+    public label: string;
 
-    fn Box(&mut this, label: string) {
+    public fn Box(&mut this, label: string) {
         this.label = label;
     }
 
-    fn describe(&this) -> string {
+    public fn describe(&this) -> string {
         return this.label;
     }
 }

@@ -1,0 +1,90 @@
+// `protected` members are usable in the declaring class and in classes derived
+// from it, the latter only through an expression of the derived class (or a
+// subclass of it). A public method of the base exposes them to everyone else.
+import @firescript/std.io.println;
+
+class Shape {
+    protected name: string;
+    private secret: int32;
+
+    public fn Shape(&mut this, name: string) {
+        this.name = name;
+        this.secret = 7;
+    }
+
+    protected fn tag(&this) -> string {
+        return "[" + this.name + "]";
+    }
+
+    protected static fn prefix() -> string {
+        return "shape:";
+    }
+
+    // A base-class method that reads the base's own members; the derived class
+    // inherits it and it still runs as the base class's code.
+    public fn summary(&this) -> string {
+        return Shape.prefix() + this.tag() + (this.secret as string);
+    }
+
+    // In its own class a protected member is reachable through any instance.
+    public fn sameName(&this, &other: Shape) -> bool {
+        return this.name == other.name;
+    }
+}
+
+class Square from Shape {
+    public side: int32;
+
+    public fn Square(&mut this, side: int32) {
+        this.super("square");
+        this.side = side;
+    }
+
+    public fn label(&this) -> string {
+        return Shape.prefix() + this.tag() + (this.side as string);
+    }
+
+    // Through an expression of the derived class itself.
+    public fn sameSide(&this, &other: Square) -> bool {
+        return this.name == other.name && this.side == other.side;
+    }
+
+    public fn renamed(&mut this, n: string) -> void {
+        this.name = n;
+    }
+}
+
+class Cube from Square {
+    public fn Cube(&mut this, side: int32) {
+        this.super(side);
+    }
+
+    // A protected member of the grandparent, through `this` (a Cube).
+    public fn deep(&this) -> string {
+        return this.tag() + this.name;
+    }
+}
+
+s: Square = new Square(3);
+println(s.summary());
+println(s.label());
+s.renamed("sq");
+println(s.label());
+t: Square = new Square(3);
+println(s.sameSide(t));
+base: Shape = new Shape("sq");
+other: Shape = new Shape("sq");
+println(base.sameName(other));
+c: Cube = new Cube(2);
+println(c.deep());
+println(c.summary());
+
+/* EXPECT
+shape:[square]7
+shape:[square]3
+shape:[sq]3
+false
+true
+[square]square
+shape:[square]7
+*/

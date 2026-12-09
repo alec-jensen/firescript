@@ -1,0 +1,41 @@
+// A private member of a generic class is private on every instantiation, and
+// a field chain through another class is checked at each step.
+import @firescript/std.io.println;
+
+class Box<T> {
+    private value: T;
+    protected hits: int32;
+
+    public fn Box(&mut this, value: T) {
+        this.value = value;
+        this.hits = 0;
+    }
+
+    private fn raw(&this) -> T {
+        return this.value;
+    }
+
+    public fn get(&this) -> T {
+        return this.raw();
+    }
+}
+
+class Holder {
+    public box: Box<int32>;
+    private tag: string;
+
+    public fn Holder(&mut this, v: int32) {
+        this.box = Box<int32>(v);
+        this.tag = "h";
+    }
+}
+
+b: Box<int32> = Box<int32>(4);
+println(b.get());
+println(b.value);  //~ ERROR FS-DECL-0004 @11
+println(b.raw());  //~ ERROR FS-DECL-0004 @11
+println(b.hits);  //~ ERROR FS-DECL-0004 @11
+h: Holder = Holder(7);
+println(h.box.get());
+println(h.box.value);  //~ ERROR FS-DECL-0004 @15
+println(h.tag);  //~ ERROR FS-DECL-0004 @11

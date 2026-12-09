@@ -1,0 +1,38 @@
+// Visibility inside a generic class: private storage is reachable in the
+// class's own methods (including on another instantiation-typed receiver),
+// while the public API is usable from outside.
+import @firescript/std.io.println;
+
+class Cell<T> {
+    private value: T;
+    protected hits: int32;
+
+    public fn Cell(&mut this, value: T) {
+        this.value = value;
+        this.hits = 0;
+    }
+
+    private fn touch(&mut this) -> void {
+        this.hits = this.hits + 1;
+    }
+
+    public fn get(&mut this) -> T {
+        this.touch();
+        return this.value;
+    }
+
+    public fn count(&this) -> int32 {
+        return this.hits;
+    }
+}
+
+c: Cell<int32> = Cell<int32>(41);
+println(c.get());
+println(c.get() + 1);
+println(c.count());
+
+/* EXPECT
+41
+42
+2
+*/

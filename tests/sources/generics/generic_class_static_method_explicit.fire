@@ -12,13 +12,13 @@
 import @firescript/std.io.println;
 
 class Box<T> {
-    value: T;
+    public value: T;
 
     fn Box(&mut this, value: T) {
         this.value = value;
     }
 
-    static fn make(v: T) -> Box<T> {
+    public static fn make(v: T) -> Box<T> {
         return Box<T>(v);
     }
 }

@@ -195,7 +195,9 @@ reference parameters in a free function. A reference is live from creation to it
 block (the whole loop if used inside one); a reference-carrying value whose type has a drop hook is
 live until dropped.
 
-## 4. Visibility [PLANNED]
+## 4. Visibility [IN DEVELOPMENT]
+
+> `public`, `private` and `protected` are enforced (T-IF-02b, FS-DECL-0004); `internal` is still [PLANNED].
 
 Class members get `private`, `protected`, and `public`, modeled on C++. Module-level `export` is
 unchanged. Today there is no member visibility; this is a semantic-analyzer check with no backend

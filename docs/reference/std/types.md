@@ -10,10 +10,10 @@ A pair of values of potentially different types.
 
 ```firescript
 class Pair<T, U> {
-    first: T;
-    second: U;
+    public first: T;
+    public second: U;
 
-    fn Pair(&mut this, first: T, second: U);
+    public fn Pair(&mut this, first: T, second: U);
 }
 ```
 
@@ -36,10 +36,10 @@ A copyable variant of `Pair` for use with copyable types only.
 
 ```firescript
 copyable class CopyablePair<T, U> {
-    first: T;
-    second: U;
+    public first: T;
+    public second: U;
 
-    fn CopyablePair(&mut this, first: T, second: U);
+    public fn CopyablePair(&mut this, first: T, second: U);
 }
 ```
 
@@ -58,17 +58,17 @@ An optional value of type `T`. Use this to represent potentially missing values 
 
 ```firescript
 class Option<T?> {
-    value: T?;
+    public value: T?;
 
-    fn Option(&mut this, value: T?);
+    public fn Option(&mut this, value: T?);
 
-    fn isSome(&this) -> bool;
-    fn isNone(&this) -> bool;
+    public fn isSome(&this) -> bool;
+    public fn isNone(&this) -> bool;
 
-    static fn Some(value: T) -> Option<T>;
-    static fn None() -> Option<T>;
+    public static fn Some(value: T) -> Option<T>;
+    public static fn None() -> Option<T>;
 
-    fn unwrapOr(&mut this, default: T) -> T;
+    public fn unwrapOr(&mut this, default: T) -> T;
 }
 ```
 
@@ -103,17 +103,17 @@ A copyable variant of `Option` for copyable types.
 
 ```firescript
 copyable class CopyableOption<T?> {
-    value: T?;
+    public value: T?;
 
-    fn CopyableOption(&mut this, value: T?);
+    public fn CopyableOption(&mut this, value: T?);
 
-    fn isSome(&this) -> bool;
-    fn isNone(&this) -> bool;
+    public fn isSome(&this) -> bool;
+    public fn isNone(&this) -> bool;
 
-    static fn Some(value: T) -> CopyableOption<T>;
-    static fn None() -> CopyableOption<T>;
+    public static fn Some(value: T) -> CopyableOption<T>;
+    public static fn None() -> CopyableOption<T>;
 
-    fn unwrapOr(&this, default: T) -> T;
+    public fn unwrapOr(&this, default: T) -> T;
 }
 ```
 
@@ -135,18 +135,18 @@ A value that is either a success (`T`) or a failure (`E`). Use this to represent
 
 ```firescript
 class Result<T?, E?> {
-    value: T?;
-    error: E?;
+    public value: T?;
+    public error: E?;
 
-    fn Result(&mut this, value: T?, error: E?);
+    public fn Result(&mut this, value: T?, error: E?);
 
-    fn isOk(&this) -> bool;
-    fn isErr(&this) -> bool;
+    public fn isOk(&this) -> bool;
+    public fn isErr(&this) -> bool;
 
-    static fn Ok(value: T) -> Result<T, E>;
-    static fn Err(error: E) -> Result<T, E>;
+    public static fn Ok(value: T) -> Result<T, E>;
+    public static fn Err(error: E) -> Result<T, E>;
 
-    fn unwrapOr(&mut this, default: T) -> T;
+    public fn unwrapOr(&mut this, default: T) -> T;
 }
 ```
 
@@ -180,18 +180,18 @@ A copyable variant of `Result` for copyable types.
 
 ```firescript
 copyable class CopyableResult<T?, E?> {
-    value: T?;
-    error: E?;
+    public value: T?;
+    public error: E?;
 
-    fn CopyableResult(&mut this, value: T?, error: E?);
+    public fn CopyableResult(&mut this, value: T?, error: E?);
 
-    fn isOk(&this) -> bool;
-    fn isErr(&this) -> bool;
+    public fn isOk(&this) -> bool;
+    public fn isErr(&this) -> bool;
 
-    static fn Ok(value: T) -> CopyableResult<T, E>;
-    static fn Err(error: E) -> CopyableResult<T, E>;
+    public static fn Ok(value: T) -> CopyableResult<T, E>;
+    public static fn Err(error: E) -> CopyableResult<T, E>;
 
-    fn unwrapOr(&this, default: T) -> T;
+    public fn unwrapOr(&this, default: T) -> T;
 }
 ```
 

@@ -5,11 +5,11 @@ import @firescript/std.io.println;
 copyable class Point {
     x: int32;
 
-    fn Point(&mut this, x: int32) {
+    public fn Point(&mut this, x: int32) {
         this.x = x;
     }
 
-    fn getX(&this) -> int32 {
+    public fn getX(&this) -> int32 {
         return this.x;
     }
 }

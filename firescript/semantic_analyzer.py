@@ -11,6 +11,7 @@ from enum import Enum, auto
 from enums import NodeTypes
 from parser import ASTNode
 from nullability import NullabilityChecker
+from member_visibility import VisibilityMixin
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
@@ -59,7 +60,7 @@ class BorrowInfo:
         self.scope_depth = scope_depth
 
 
-class SemanticAnalyzer:
+class SemanticAnalyzer(VisibilityMixin):
     """
     Performs semantic analysis for ownership and borrowing.
     
@@ -127,6 +128,8 @@ class SemanticAnalyzer:
         # Parallel to callable_stack: the borrowed parameters declared `&mut`
         # (a plain `&` parameter is a read-only view).
         self._mutable_borrow_stack: List[Set[str]] = []
+
+        self._init_visibility()
 
     def report_error(self, err: CompileTimeError, node: Optional[ASTNode] = None) -> None:
         """Record a semantic error object with source location, mirroring Parser.report_error()."""
@@ -1307,6 +1310,8 @@ class SemanticAnalyzer:
         """Recursively analyze a node and its children."""
         if node is None:
             return
+
+        self._check_member_visibility(node)
         
         # Variable declaration: register binding and check for moves in initializer
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
@@ -1563,7 +1568,15 @@ class SemanticAnalyzer:
         
         # Class method: similar to function
         elif node.node_type == NodeTypes.CLASS_METHOD_DEFINITION:
-            self._analyze_callable_definition(node)
+            # Visibility is judged from the class that declared the method (an
+            # inherited copy is checked as the base class's own code).
+            self._vis_ctx.append(
+                getattr(node, "declaring_class", None) or getattr(node, "class_name", None)
+            )
+            try:
+                self._analyze_callable_definition(node)
+            finally:
+                self._vis_ctx.pop()
         
         # Return statement: check that returned Owned values transfer ownership
         elif node.node_type == NodeTypes.RETURN_STATEMENT:
