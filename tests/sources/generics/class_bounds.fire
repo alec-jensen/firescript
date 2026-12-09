@@ -1,0 +1,173 @@
+// Interface bounds on a generic class (`class C<T: A + B>`): a type argument must implement
+// every bound, and a method call on a `T` inside the class (a method, a constructor or a
+// static method) resolves through the bounds (an interface's `from` chain, a generic
+// interface's type arguments, `Self` and a borrowed argument) to a direct call on the
+// concrete class. Bounded classes nest in other generics and in collections.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Greeter from Named
+{
+    fn greet(&this, greeting: string) -> string;
+}
+
+interface Container<V>
+{
+    fn first(&this) -> V;
+}
+
+interface Pairable
+{
+    fn same(&this, &other: Self) -> bool;
+}
+
+class Dog implements Greeter, Pairable
+{
+    public fn Dog(&mut this) { }
+    public override fn name(&this) -> string { return "dog"; }
+    public override fn greet(&this, greeting: string) -> string { return greeting + " dog"; }
+    public override fn same(&this, &other: Dog) -> bool { return true; }
+}
+
+class Cat implements Named
+{
+    public fn Cat(&mut this) { }
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+class Bag implements Container<float64>
+{
+    public fn Bag(&mut this) { }
+    public override fn first(&this) -> float64 { return 2.5; }
+}
+
+// One bound, used from a method, a static method and the constructor.
+class Box<T: Named>
+{
+    item: T;
+
+    public fn Box(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn label(&this) -> string
+    {
+        return "<" + this.item.name() + ">";
+    }
+
+    public static fn make(item: T) -> Box<T>
+    {
+        return Box<T>(item);
+    }
+
+    public static fn describe(&item: T) -> string
+    {
+        return "static " + item.name();
+    }
+}
+
+// A `from` chain, and several bounds at once.
+class Greeting<T: Greeter>
+{
+    item: T;
+    public fn Greeting(&mut this, item: T) { this.item = item; }
+    public fn say(&this) -> string { return this.item.name() + ": " + this.item.greet("hello"); }
+}
+
+class Both<T: Greeter + Pairable>
+{
+    item: T;
+    public fn Both(&mut this, item: T) { this.item = item; }
+    public fn check(&this, &other: T) -> string
+    {
+        if (this.item.same(other)) { return this.item.greet("hi") + " / " + this.item.name(); }
+        return "different";
+    }
+}
+
+// A generic interface as a bound, with its type argument.
+class Holder<T: Container<float64>>
+{
+    item: T;
+    public fn Holder(&mut this, item: T) { this.item = item; }
+    public fn read(&this) -> float64 { return this.item.first(); }
+}
+
+// A bounded class inside another generic: the enclosing parameter carries the bound.
+class Wrapper<U: Named>
+{
+    inner: Box<U>;
+    public fn Wrapper(&mut this, item: U) { this.inner = Box<U>(item); }
+    public fn show(&this) -> string { return "wrapped " + this.inner.label(); }
+}
+
+// A bounded generic class deriving from an ordinary base class.
+class Base
+{
+    public tag: string;
+    public fn Base(&mut this, tag: string) { this.tag = tag; }
+    public fn tagged(&this) -> string { return "base:" + this.tag; }
+}
+
+class Sub<T: Named> from Base
+{
+    item: T;
+    public fn Sub(&mut this, item: T)
+    {
+        this.super("sub");
+        this.item = item;
+    }
+    public fn both(&this) -> string { return this.tagged() + "/" + this.item.name(); }
+}
+
+fn labelOf<U: Named>(item: U) -> string
+{
+    b: Box<U> = Box<U>(item);
+    return b.label();
+}
+
+b: Box<Dog> = Box<Dog>(Dog());
+println(b.label());
+c: Box<Cat> = Box(Cat());
+println(c.label());
+d: Box<Dog> = Box.make(Dog());
+println(d.label());
+e: Box<Cat> = Box<Cat>.make(Cat());
+println(e.label());
+g: Greeting<Dog> = Greeting<Dog>(Dog());
+println(g.say());
+other: Dog = Dog();
+both: Both<Dog> = Both<Dog>(Dog());
+println(both.check(other));
+w: Wrapper<Cat> = Wrapper<Cat>(Cat());
+println(w.show());
+h: Holder<Bag> = Holder<Bag>(Bag());
+println(h.read() as string);
+println(labelOf(Dog()));
+list: ArrayList<Box<Dog>> = ArrayList<Box<Dog>>();
+list.add(Box<Dog>(Dog()));
+println(list.get(0).label());
+sub: Sub<Cat> = Sub<Cat>(Cat());
+println(sub.both());
+println(Box.describe(Cat()));
+
+/* EXPECT
+<dog>
+<cat>
+<dog>
+<cat>
+dog: hello dog
+hi dog / dog
+wrapped <cat>
+2.500000
+<dog>
+<dog>
+base:sub/cat
+static cat
+*/

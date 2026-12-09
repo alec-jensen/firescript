@@ -1,0 +1,130 @@
+// Interface bounds on generic classes: every type argument of `C<X>` must implement
+// every bound (FS-TYPE-0012) wherever it is used, and a method call on a value of type T
+// inside the class must be provided by a bound (FS-TYPE-0017), also when T is unbounded.
+import @firescript/std.io.println;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Greeter from Named
+{
+    fn greet(&this, greeting: string) -> string;
+}
+
+interface Shape<V>
+{
+    fn area(&this) -> V;
+}
+
+class Cat implements Named
+{
+    public fn Cat(&mut this) { }
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+class Rock
+{
+    public fn Rock(&mut this) { }
+}
+
+class Disc implements Shape<int32>
+{
+    public fn Disc(&mut this) { }
+    public override fn area(&this) -> int32 { return 1; }
+}
+
+class Box<T: Named>
+{
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn label(&this) -> string { return this.item.name(); }
+    public static fn make(item: T) -> Box<T> { return Box<T>(item); }
+}
+
+class Greeting<T: Greeter>
+{
+    item: T;
+    public fn Greeting(&mut this, item: T) { this.item = item; }
+}
+
+class Area<T: Shape<float64>>
+{
+    item: T;
+    public fn Area(&mut this, item: T) { this.item = item; }
+}
+
+class Both<T: Named + Greeter>
+{
+    item: T;
+    public fn Both(&mut this, item: T) { this.item = item; }
+}
+
+// An unprovided method on a bounded T, and any method on an unbounded T.
+class Asks<T: Named>
+{
+    item: T;
+    public fn Asks(&mut this, item: T) { this.item = item; }
+    public fn bad(&this) -> string { return this.item.greet("hi"); }  //~ ERROR FS-TYPE-0017
+}
+
+class Plain<T>
+{
+    item: T;
+    public fn Plain(&mut this, item: T) { this.item = item; }
+    public fn bad(&this) -> string { return this.item.name(); }  //~ ERROR FS-TYPE-0017
+}
+
+fn takeAny<V>(v: V) -> void { }
+
+// Unsatisfied bounds at each kind of use.
+r: Box<Rock>? = null;  //~ ERROR FS-TYPE-0012
+g: Greeting<Cat>? = null;  //~ ERROR FS-TYPE-0012
+a: Area<Disc>? = null;  //~ ERROR FS-TYPE-0012
+bo: Both<Cat>? = null;  //~ ERROR FS-TYPE-0012
+println(Box<Rock>(Rock()).label());  //~ ERROR FS-TYPE-0012
+println(Box(Rock()).label());  //~ ERROR FS-TYPE-0012
+takeAny(Box.make(Rock()));  //~ ERROR FS-TYPE-0012
+println(Box<Cat>(Cat()).label());
+
+class Holder
+{
+    public inner: Box<Rock>?;  //~ ERROR FS-TYPE-0012
+    public fn Holder(&mut this) { }
+    public fn take(&this, v: Box<Rock>?) -> void { }  //~ ERROR FS-TYPE-0012
+    public fn give(&this) -> Box<Rock>? { return null; }  //~ ERROR FS-TYPE-0012
+}
+
+fn param(v: Box<Rock>?) -> void { }  //~ ERROR FS-TYPE-0012
+fn ret() -> Box<Rock>? { return null; }  //~ ERROR FS-TYPE-0012
+fn nested(v: Box<Box<Rock>>?) -> void { }  //~ ERROR FS-TYPE-0012
+//~^ ERROR FS-TYPE-0012
+
+// Bounds are not inferred: an enclosing parameter must be declared with the bound.
+fn unbounded<U>(v: Box<U>?) -> void { }  //~ ERROR FS-TYPE-0012
+fn bounded<U: Named>(v: Box<U>?) -> void { }
+fn wrongBound<U: Greeter>(v: Greeting<U>?) -> void { }
+fn missing<U: Named>(v: Greeting<U>?) -> void { }  //~ ERROR FS-TYPE-0012
+
+class Wrap<U>
+{
+    inner: Box<U>?;  //~ ERROR FS-TYPE-0012
+    public fn Wrap(&mut this) { }
+}
+
+class WrapOk<U: Named>
+{
+    inner: Box<U>?;
+    public fn WrapOk(&mut this) { }
+}
+
+// A type argument that is itself an instance of a bounded class.
+class Pile<T: Shape<int32>>
+{
+    item: T;
+    public fn Pile(&mut this, item: T) { this.item = item; }
+}
+
+p: Pile<Disc>? = null;
+q: Pile<Box<Cat>>? = null;  //~ ERROR FS-TYPE-0012

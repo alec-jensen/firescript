@@ -1,0 +1,55 @@
+//@ helper
+// Provider for class_bound_imported.fire: an exported interface with a `from` parent, a
+// generic interface, and bounded generic classes.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export interface Greeter from Named
+{
+    fn greet(&this, greeting: string) -> string;
+}
+
+export interface Shape<V>
+{
+    fn area(&this) -> V;
+}
+
+export class Box<T: Named>
+{
+    item: T;
+
+    public fn Box(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn label(&this) -> string
+    {
+        return this.item.name();
+    }
+
+    public static fn make(item: T) -> Box<T>
+    {
+        return Box<T>(item);
+    }
+}
+
+export class Greeting<T: Greeter>
+{
+    item: T;
+    public fn Greeting(&mut this, item: T) { this.item = item; }
+}
+
+export class Area<T: Shape<float64>>
+{
+    item: T;
+    public fn Area(&mut this, item: T) { this.item = item; }
+}
+
+export class Both<T: Named + Shape<float64>>
+{
+    item: T;
+    public fn Both(&mut this, item: T) { this.item = item; }
+}

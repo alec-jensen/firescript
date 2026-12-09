@@ -173,6 +173,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
         self._collect_function_signatures(self.ast)
         self._check_interface_conformance()
         self._check_generic_bound_declarations()
+        self._check_bounded_class_uses()
         if self.check_references:
             self._check_class_hierarchy()
             self._resolve_deferred_generic_calls(self.ast)
@@ -1292,9 +1293,14 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
                         mutable_borrowed.add(child.name)
 
         self._mutable_borrow_stack.append(mutable_borrowed)
-        self._bounds_fn_stack.append(
-            node if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION) else None
-        )
+        bounds_ctx = None
+        if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION):
+            bounds_ctx = node
+        elif node.node_type == NodeTypes.CLASS_METHOD_DEFINITION:
+            owner = self.class_defs.get(getattr(node, "class_name", None) or "")
+            if owner is not None and getattr(owner, "type_params", None):
+                bounds_ctx = owner
+        self._bounds_fn_stack.append(bounds_ctx)
         self.callable_stack.append((getattr(node, "return_type", None), borrowed_params, receiver_is_mutable))
         self._enter_scope()
         for child in node.children:
@@ -1437,6 +1443,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
                 pass
             else:
                 self._check_function_call(node)
+                self._check_inferred_class_call(node)
                 bounded_fdef = self.function_defs.get(node.name)
                 if bounded_fdef is not None and getattr(bounded_fdef, "interface_bounds", None):
                     self._check_bounded_call(node, bounded_fdef)
@@ -1516,6 +1523,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
             class_name = getattr(node, "class_name", None)
             method_name = node.name
             sig = None
+            self._check_inferred_class_call(node)
             if class_name:
                 sig = self.method_signatures.get((class_name, method_name))
             # type_system.py rejects Type.method(...) when 'method' is

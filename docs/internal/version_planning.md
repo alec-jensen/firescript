@@ -282,14 +282,40 @@ generic-class instantiation as the type argument, but `_call_type_arguments` inf
 `T[]` parameters (not `ArrayList<T>`); `C<X>` uses need the same check at every instantiation
 (`type_system.py` `_ensure_generic_instance` and the semantic merge).
 
-#### T-IF-04b: Interface bounds on generic classes (M) — `todo`
+#### T-IF-04b: Interface bounds on generic classes (M) — `done (uncommitted)`
 
 Depends on: T-IF-04. Added 2026-12-09. `class C<T: A + B>`: check what class type parameters
 accept today; type arguments at every use of `C<X>` must satisfy the bounds; inside the class a
 method call on `T` resolves through the bounds; methods monomorphize to direct calls. Past generic
 bugs live in `utils/type_utils.py`, `parser/base.py` and `flir/lowering.py`.
+Confirmed 2026-12-09: class type parameters accept interface bounds only (no Union/built-in/alias
+constraints; none parse today); a method call on an unbounded class `T` is FS-TYPE-0017, as for
+functions; bounds are never inferred, so a bounded class used inside another generic needs the
+enclosing parameter declared with the bound (`class W<U: Hashable>`); naming a bounded generic
+base class is an instantiation and is checked like any other use.
 **Done:** a bounded generic class works with a user type; compile-fail tests for an unsatisfied
 bound and an unprovided method, same-file and imported.
+**Notes for later tasks:** the class parser records `interface_bounds` on the class node
+(`_parse_class_interface_bounds`; a built-in/`Union`/alias bound is a parse-time FS-TYPE-0013, a class
+or unknown name is FS-TYPE-0013 from `_check_generic_bound_declarations`, which now covers classes).
+`_bounds_fn_stack` holds the generic class for a method of a generic class, so
+`_check_bound_method_call` and `_check_bounded_call` work unchanged inside it. Use-site checks are in
+`interface_bounds.py`: `_check_bounded_class_uses` sweeps the merged AST for spelled-out `C<X>` (declared
+types, call names, type arguments, base class) and `_check_inferred_class_call` covers `C(x)` and
+`C.make(x)`; both end in `_bound_violations`, which T-IF-05 can reuse for bounds on std generics
+(`Set<T: Hashable>`...). Reports are one per distinct message per line. A type that is unknown (not a
+class, enum or built-in) is skipped, being reported where declared. Only bare `T` / `T[]` constructor or
+static parameters are used for inference. **Generic base classes do not parse** (`class D<T> from
+Base<T>` and `class D from Base<int32>` are syntax errors today), so the base-class bound check
+(`_bcu_walk`, `base_class`) exists but is untested; see T-IF-04c.
+
+#### T-IF-04c: Generic base classes (size to be set) — `todo`
+
+Depends on: T-IF-04b. Added 2026-12-09 while doing T-IF-04b: `class D<T: Named> from Base<T>` and
+`class D from Base<int32>` are syntax errors (`_parse_class_definition` reads only an identifier after
+`from`), and `_register_generic_class_instance` registers every instance with no base class. Scope it
+(parse, inherited fields/methods with type arguments substituted, lowering) and split it if larger than
+M. Then add the compile-fail tests for a bound violated in base-class position, same-file and imported.
 
 #### T-IF-05: `Equatable` and `==` (M) — `todo`
 

@@ -124,8 +124,10 @@ class DeclarationsMixin(TypeSystemMixin):
             token=tok,
         )
 
-    def _parse_interface_bound_item(self):
-        """Parse one `Name` or `Name<TypeArgs>` interface bound; returns (text, token)."""
+    def _parse_interface_bound_item(self, allow_class_names: bool = False):
+        """Parse one `Name` or `Name<TypeArgs>` interface bound; returns (text, token).
+        `allow_class_names` (class type parameters) lets a class name through so the semantic
+        analyzer reports it as a non-interface bound."""
         tok = self.current_token
         if not (tok and tok.type == "IDENTIFIER"):
             if tok and (self._is_type_token(tok) or tok.type in ("PIPE", "AMPERSAND")):
@@ -134,7 +136,10 @@ class DeclarationsMixin(TypeSystemMixin):
                 return ("", tok)
             self.expected_token_error("interface name", tok)
             return None
-        if tok.value in ("Union", "Intersection") or self._is_known_constraint_name(tok.value):
+        if tok.value in ("Union", "Intersection") or (
+            self._is_known_constraint_name(tok.value)
+            and not (allow_class_names and tok.value not in self.constraint_aliases)
+        ):
             self._report_mixed_bound(tok)
             # Consume the constraint without cascading.
             if self.peek(1) and self.peek(1).type == "LESS_THAN":
@@ -162,6 +167,49 @@ class DeclarationsMixin(TypeSystemMixin):
             self.advance()
             text += "<" + ", ".join(args) + ">"
         return (text, tok)
+
+    def _parse_class_interface_bounds(self, tparam: str) -> Optional[list]:
+        """Parse the bound of a class type parameter after ':'. Only interfaces are allowed:
+        `A [+ B ...]`. A class name is accepted here and rejected by the semantic analyzer
+        (which knows whether it is an interface); a built-in type, `Union<...>`, or a
+        constraint alias is FS-TYPE-0013 right away."""
+        tok = self.current_token
+        is_name = bool(
+            tok and tok.type == "IDENTIFIER"
+            and tok.value not in ("Union", "Intersection")
+            and tok.value not in self.constraint_aliases
+        )
+        if not is_name:
+            self.report_error(
+                InvalidBoundError(
+                    detail=(
+                        f"Bound of class type parameter '{tparam}' must be a list of interfaces (A + B); "
+                        "type constraints (Union<...>, built-in types, constraint aliases) are only "
+                        "allowed on generic functions"
+                    ),
+                    source_file=self.filename,
+                ),
+                token=tok,
+            )
+            if self._parse_constraint_expr() is None:
+                return None
+            while self.current_token and self.current_token.type == "ADD":
+                self.advance()
+                if self._parse_interface_bound_item() is None:
+                    return None
+            return []
+        bounds: list = []
+        while True:
+            item = self._parse_interface_bound_item(allow_class_names=True)
+            if item is None:
+                return None
+            if item[0]:
+                bounds.append(item)
+            if self.current_token and self.current_token.type == "ADD":
+                self.advance()
+                continue
+            break
+        return bounds
 
     def _parse_interface_bounds(self) -> Optional[list]:
         """Parse `A [+ B ...]`, each an interface with optional type arguments."""
@@ -1477,6 +1525,7 @@ class DeclarationsMixin(TypeSystemMixin):
 
         # Parse optional generic type parameters: <T, U, ...>
         class_type_params: list[str] = []
+        class_interface_bounds: dict[str, list] = {}
         prev_class_type_params = self._current_type_params
         prev_generic_class_name = self._current_generic_class_name
         if self.current_token and self.current_token.type == "LESS_THAN":
@@ -1493,6 +1542,17 @@ class DeclarationsMixin(TypeSystemMixin):
                 if self.current_token and self.current_token.type == "QUESTION":
                     self.advance()
                 class_type_params.append(tparam_tok.value)
+                # Optional interface bounds: T: A + B (interfaces only on classes).
+                if self.current_token and self.current_token.type == "COLON":
+                    self.advance()  # consume :
+                    saved_params = self._current_type_params
+                    self._current_type_params = class_type_params.copy()
+                    bounds = self._parse_class_interface_bounds(tparam_tok.value)
+                    self._current_type_params = saved_params
+                    if bounds is None:
+                        return None
+                    if bounds:
+                        class_interface_bounds[tparam_tok.value] = bounds
                 if self.current_token and self.current_token.type == "COMMA":
                     self.advance()
                     continue
@@ -1895,6 +1955,7 @@ class DeclarationsMixin(TypeSystemMixin):
         setattr(cls_node, "base_class", base_class)
         setattr(cls_node, "is_copyable", is_copyable)
         setattr(cls_node, "type_params", class_type_params)
+        setattr(cls_node, "interface_bounds", class_interface_bounds)
         setattr(cls_node, "implements", implements_names)
         setattr(cls_node, "implements_tokens", implements_tokens)
         setattr(cls_node, "where_bounds", where_bounds)

@@ -495,6 +495,17 @@ class TypeSystemMixin(StatementsMixin):
             and type_name in (getattr(fn, "type_params", None) or [])
         )
 
+    def _is_class_type_param(self, type_name) -> bool:
+        """True if `type_name` is a type parameter of the generic class whose body is
+        being parsed."""
+        fn = self._current_callable
+        return bool(
+            fn is not None
+            and fn.node_type == NodeTypes.CLASS_METHOD_DEFINITION
+            and self._current_generic_class_name is not None
+            and type_name in self._current_type_params
+        )
+
     def _type_param_is_float_only(self, type_param: str) -> bool:
         """True if the enclosing generic function constrains `type_param` to
         floating-point types only (e.g. `T: Float` or `T: float32 | float64`),
@@ -1753,10 +1764,10 @@ class TypeSystemMixin(StatementsMixin):
                         )
                     ) or object_type == self._current_generic_class_name:
                         pass  # Will be resolved after import merge / class body completes
-                    elif self._is_free_function_type_param(object_type):
-                        # A method call on a value of a generic function's type
-                        # parameter resolves through the parameter's interface
-                        # bounds (or is FS-TYPE-0017): checked after import
+                    elif self._is_free_function_type_param(object_type) or self._is_class_type_param(object_type):
+                        # A method call on a value of a generic function's or generic
+                        # class's type parameter resolves through the parameter's
+                        # interface bounds (or is FS-TYPE-0017): checked after import
                         # merging, in interface_bounds.py.
                         pass
                     else:

@@ -563,7 +563,7 @@ The following standard library types are planned but not yet implemented:
 
 ## Generics
 
-> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) are [IMPLEMENTED]; interface bounds on generic **classes** and the built-in `Equatable`/`Hashable`/`Comparable` interfaces are [PLANNED] and are marked as such below.
+> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) and generic **classes** (`class C<T: A + B>`) are [IMPLEMENTED]; the built-in `Equatable`/`Hashable`/`Comparable` interfaces are [PLANNED] and are marked as such below.
 
 Generics allow you to write flexible, reusable code that works with multiple types while maintaining type safety. Instead of writing separate functions for each type, you write one generic function that works with any compatible type.
 
@@ -620,7 +620,25 @@ Rules:
 - A bound must be an interface, optionally with type arguments (`FS-TYPE-0013` otherwise, for example an unknown name, a class declared after the function, or an interface that its module does not export). A built-in type, `Union<...>` or a constraint alias keeps its meaning as a type constraint, and cannot be mixed with interfaces in one bound (`T: Named + Union<int32, int64>` is `FS-TYPE-0013`).
 - Calling a method on a value of type `T` that no bound provides is `FS-TYPE-0017`. This includes an unbounded `T`: `fn f<T>(&a: T) -> string { return a.name(); }` is an error.
 - Operators (`==`, `+`, `>` ...) on a value of type `T` are not yet tied to bounds; they work as before until `Equatable`/`Comparable` arrive.
-- The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods ([PLANNED]). Interface bounds on generic classes (`class C<T: A + B>`) are [PLANNED].
+- The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods ([PLANNED]).
+
+**Interface bounds on generic classes [IMPLEMENTED]:**
+
+```firescript
+class Box<T: Named> {
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn label(&this) -> string { return this.item.name(); }
+}
+
+b: Box<Dog> = Box<Dog>(Dog());   // Dog implements Named
+```
+
+- A class type parameter takes interface bounds only (`T: A + B`, a bound may have type arguments). A class, an unknown name, a built-in type, `Union<...>` or a constraint alias as a class bound is `FS-TYPE-0013`; type constraints are for generic functions.
+- Every type argument of `Box<X>` must implement every bound, otherwise `FS-TYPE-0012`, wherever the instance is named: variable, field, parameter and return types, constructor calls (`Box<Dog>(d)` and the inferred `Box(d)`), static calls (`Box.make(d)`), nested uses (`ArrayList<Box<Dog>>`) and a base class. It also holds for a class imported from another module.
+- Bounds are never inferred. Inside another generic, an enclosing type parameter must be declared with the bound: `class Wrap<U: Named> { inner: Box<U>; }` and `fn f<U: Named>(v: Box<U>)` are valid, while `Box<U>` with an unbounded `U` is `FS-TYPE-0012`.
+- Inside the class (fields, methods, constructors and static methods) a method call on a value of type `T` resolves through the bounds, as for a function, and compiles to a direct call on each concrete type. A call no bound provides, including any call on an unbounded class `T`, is `FS-TYPE-0017`.
+- A generic base class (`class D<T: Named> from Base<T>`) does not parse yet, so a bound on a base class is never checked; a bounded generic class may derive from an ordinary class.
 
 **Type Union Constraints [IMPLEMENTED]:**
 

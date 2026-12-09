@@ -1,0 +1,64 @@
+// Bounded generic classes imported from another module, instantiated from this file with
+// explicit and inferred type arguments, on an imported class and on a class of this file
+// that implements the imported interfaces, and nested in a generic class of this file.
+import @firescript/std.io.println;
+import class_bounds_provider.{Named, Shape, Scalable, Disc, Label, Measure};
+
+class Square implements Shape<float64>, Scalable
+{
+    side: float64;
+
+    public fn Square(&mut this, side: float64)
+    {
+        this.side = side;
+    }
+
+    public override fn name(&this) -> string
+    {
+        return "square";
+    }
+
+    public override fn area(&this) -> float64
+    {
+        return this.side * this.side;
+    }
+
+    public override fn scaled(&this, factor: float64) -> float64
+    {
+        return this.side * factor;
+    }
+}
+
+class Tagged<U: Named>
+{
+    label: Label<U>;
+
+    public fn Tagged(&mut this, item: U)
+    {
+        this.label = Label<U>(item);
+    }
+
+    public fn tag(&this) -> string
+    {
+        return "tagged " + this.label.text();
+    }
+}
+
+a: Label<Disc> = Label<Disc>(Disc(2.0));
+println(a.text());
+b: Label<Square> = Label(Square(3.0));
+println(b.text());
+c: Label<Disc> = Label.of(Disc(1.0));
+println(c.text());
+m: Measure<Square> = Measure<Square>(Square(3.0));
+println(m.describe());
+t: Tagged<Square> = Tagged<Square>(Square(1.0));
+println(t.tag());
+
+/* EXPECT
+<disc>
+<square>
+<disc>
+square 9.000000 6.000000
+tagged <square>
+*/

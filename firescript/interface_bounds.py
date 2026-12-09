@@ -1,10 +1,10 @@
 # firescript/interface_bounds.py
 """
-Interface bounds on the type parameters of free generic functions
+Interface bounds on the type parameters of free generic functions and generic classes
 (docs/spec/03-types.md, type.gen.1, .6, .7, .11).
 
-`fn f<T: A + B>(...)` bounds `T` by interfaces. The parser records them on the function
-node (`interface_bounds`: type parameter -> [(interface text, token)]); what the names
+`fn f<T: A + B>(...)` and `class C<T: A + B>` bound `T` by interfaces. The parser records
+them on the function or class node (`interface_bounds`: type parameter -> [(interface text, token)]); what the names
 mean is only known on the merged AST, so these checks run in the semantic analyzer and
 cover imported functions and interfaces as well as ones in the same file:
 
@@ -19,8 +19,15 @@ A resolved call records the prototype on the node (`bound_proto`) and its return
 so FIR conversion knows the argument modes; monomorphization then substitutes `T` and
 the call becomes a direct call to the concrete class's method.
 
+Generic classes: every spelled-out use `C<X>` (variable, field, parameter and return types,
+constructor and static calls, nested type arguments, a base class) and every inferred one
+(`C(x)`) must meet the bounds of `C`. Bounds are never inferred: a type parameter of an
+enclosing generic function or class meets a bound only if it is declared with it. Inside the
+class, a method call on `T` resolves through its bounds like a function's.
+
 Operators on a `T` are not covered (T-IF-05).
 """
+import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -61,7 +68,7 @@ class BoundsMixin:
     # -- declarations (type.gen.7) ---------------------------------------------------
 
     def _check_generic_bound_declarations(self) -> None:
-        for fdef in self.function_defs.values():
+        for fdef in [*self.function_defs.values(), *self.class_defs.values()]:
             bounds = getattr(fdef, "interface_bounds", None) or {}
             sf = getattr(fdef, "source_file", None)
             for tparam, items in bounds.items():
@@ -127,10 +134,11 @@ class BoundsMixin:
             current, targs = self._split_type_args(substitute_type(parent, subst))
         return False
 
-    def _type_param_satisfies(self, tparam: str, iname: str, iargs: Tuple[str, ...]) -> bool:
-        """Whether the bounds of the enclosing function's type parameter `tparam` include
-        the interface `iname<iargs>` (possibly through `from`)."""
-        fn = self._bounds_current_fn()
+    def _type_param_satisfies(self, tparam: str, iname: str, iargs: Tuple[str, ...], fn=None) -> bool:
+        """Whether the bounds of the enclosing function's (or class's) type parameter `tparam`
+        include the interface `iname<iargs>` (possibly through `from`)."""
+        if fn is None:
+            fn = self._bounds_current_fn()
         if fn is None:
             return False
         for idef, subst in self._bound_protos(fn, tparam):
@@ -201,6 +209,170 @@ class BoundsMixin:
                         ),
                         node,
                     )
+
+    # -- uses of a bounded generic class (type.gen.6, T-IF-04b) -------------------------
+
+    def _bound_violations(self, owner, full: Dict[str, str], tparam: str, concrete: str, ctx) -> List[str]:
+        """The bounds of `owner`'s type parameter `tparam` (a class) that the type argument
+        `concrete` does not meet, as 'Iface<args>' text. A type parameter of the enclosing
+        generic `ctx` meets a bound only if it is declared with it (bounds are not inferred)."""
+        out: List[str] = []
+        concrete = concrete[:-1] if concrete.endswith("?") else concrete
+        ctx_params = set(getattr(ctx, "type_params", None) or []) if ctx is not None else set()
+        is_ctx_param = concrete in ctx_params
+        if not is_ctx_param:
+            cbase = self._split_type_args(concrete)[0]
+            if (
+                cbase not in self.class_defs and cbase not in self.enum_variants
+                and cbase not in _BUILTIN_TYPE_NAMES and not concrete.endswith("[]")
+            ):
+                return out  # an unknown name is reported where it is declared
+        for text, _tok in (getattr(owner, "interface_bounds", None) or {}).get(tparam, []):
+            base, args = self._split_type_args(text)
+            idef = self.interface_defs.get(base)
+            if idef is None or len(args) != len(getattr(idef, "type_params", []) or []):
+                continue  # reported where the bound is declared
+            iargs = tuple(_norm(substitute_type(a, full)) for a in args)
+            if is_ctx_param:
+                ok = self._type_param_satisfies(concrete, base, iargs, ctx)
+            else:
+                ok = self._type_implements(concrete, base, iargs)
+            if not ok:
+                out.append(base + (f"<{', '.join(iargs)}>" if iargs else ""))
+        return out
+
+    def _bcu_report(self, err_detail: str, node, ctx) -> None:
+        sf = getattr(node, "source_file", None) or getattr(ctx, "source_file", None)
+        index = getattr(node, "index", None)
+        foreign = bool(
+            sf and self.source_file and os.path.abspath(sf) != os.path.abspath(self.source_file)
+        )
+        text = (getattr(self.ast, "source_map", None) or {}).get(sf) if foreign else self.source_code
+        # One report per distinct problem per line (a declaration and the constructor call
+        # on the same line, or an inferred type argument, name the same mistake).
+        line = text.count(chr(10), 0, index) if (text is not None and index is not None) else index
+        key = (sf, line, err_detail)
+        seen = self.__dict__.setdefault("_bcu_seen", set())
+        if key in seen:
+            return
+        seen.add(key)
+        self._conf_report(
+            UnsatisfiedBoundError(detail=err_detail, source_file=sf), getattr(node, "index", None), sf
+        )
+
+    def _bcu_check_instance(self, cname: str, args: List[str], ctx, node) -> None:
+        """One use `cname<args>` of a bounded generic class: every argument meets the bounds."""
+        cdef = self.class_defs.get(cname)
+        if cdef is None or not getattr(cdef, "interface_bounds", None):
+            return
+        tparams = list(getattr(cdef, "type_params", None) or [])
+        if len(args) != len(tparams):
+            return  # reported by the parser
+        full = dict(zip(tparams, args))
+        for tparam, concrete in zip(tparams, args):
+            for shown in self._bound_violations(cdef, full, tparam, concrete, ctx):
+                self._bcu_report(
+                    f"Type '{concrete}' does not implement interface '{shown}', "
+                    f"required by type parameter '{tparam}' of class '{cname}'",
+                    node, ctx,
+                )
+
+    def _bcu_check_type_text(self, text: Optional[str], ctx, node) -> None:
+        """Check every `Name<...>` use of a bounded class inside the type text, nested ones too."""
+        if not text or "<" not in text:
+            return
+        t = text.strip()
+        while t.endswith("?") or t.endswith("[]"):
+            t = t[:-1] if t.endswith("?") else t[:-2]
+        base, args = self._split_type_args(t)
+        if base in self.class_defs:
+            self._bcu_check_instance(base, args, ctx, node)
+        for a in args:
+            self._bcu_check_type_text(a, ctx, node)
+
+    _BCU_DEFS = (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION)
+
+    def _check_bounded_class_uses(self) -> None:
+        """Every spelled-out `C<X>` (declared types, constructor and static-call names, type
+        arguments, base class) in the merged AST meets the bounds of `C` (FS-TYPE-0012)."""
+        if not any(getattr(c, "interface_bounds", None) for c in self.class_defs.values()):
+            return
+        self._bcu_walk(self.ast, None)
+
+    def _bcu_walk(self, node, ctx) -> None:
+        if node is None:
+            return
+        nt = node.node_type
+        if nt in self._BCU_DEFS:
+            ctx = node
+        if nt in (
+            NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER, NodeTypes.CLASS_FIELD,
+            NodeTypes.FOR_IN_STATEMENT,
+        ):
+            # Declared types only: an identifier node also carries its variable's type.
+            self._bcu_check_type_text(getattr(node, "var_type", None), ctx, node)
+        if nt in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_METHOD_DEFINITION):
+            self._bcu_check_type_text(getattr(node, "return_type", None), ctx, node)
+        if nt == NodeTypes.CLASS_DEFINITION:
+            self._bcu_check_type_text(getattr(node, "base_class", None), ctx, node)
+            for ref in getattr(node, "implements", None) or []:
+                self._bcu_check_type_text(ref, ctx, node)
+        elif nt in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
+            self._bcu_check_type_text(node.name, ctx, node)
+            for a in getattr(node, "type_args", None) or []:
+                self._bcu_check_type_text(a, ctx, node)
+        elif nt == NodeTypes.TYPE_METHOD_CALL:
+            self._bcu_check_type_text(getattr(node, "class_name", None), ctx, node)
+        for child in node.children or []:
+            self._bcu_walk(child, ctx)
+
+    def _check_inferred_class_call(self, node) -> None:
+        """A constructor or static call of a bounded generic class whose type arguments are
+        inferred (`Box(x)`, `Box.make(x)`) or given on the call: the arguments meet the bounds."""
+        if node.node_type == NodeTypes.FUNCTION_CALL:
+            cname, mname = node.name, node.name
+            args = list(node.children)
+            given: List[str] = []
+        else:
+            cname = getattr(node, "class_name", None) or ""
+            mname = node.name
+            args = list(node.children)
+            given = list(getattr(node, "type_args", None) or [])
+        if "<" in cname:
+            return  # a spelled-out instance: _check_bounded_class_uses
+        cdef = self.class_defs.get(cname)
+        if cdef is None or not getattr(cdef, "interface_bounds", None):
+            return
+        tparams = list(getattr(cdef, "type_params", None) or [])
+        if not tparams:
+            return
+        ctx = self._bounds_current_fn()
+        if given and len(given) == len(tparams):
+            self._bcu_check_instance(cname, given, ctx, node)
+            return
+        mdef = self.method_defs.get((cname, mname))
+        if mdef is None:
+            return
+        params = [
+            c for c in mdef.children
+            if c.node_type == NodeTypes.PARAMETER and not (getattr(c, "is_receiver", False) or c.name == "this")
+        ]
+        mapping: Dict[str, str] = {}
+        for param, arg in zip(params, args):
+            if param.var_type not in tparams:
+                continue
+            actual = self._type_of(arg)
+            if actual is None:
+                return
+            if param.is_array and actual.endswith("[]"):
+                actual = actual[:-2]
+            if actual.endswith("?"):
+                actual = actual[:-1]
+            if mapping.setdefault(param.var_type, actual) != actual:
+                return
+        if any(tp not in mapping for tp in tparams):
+            return
+        self._bcu_check_instance(cname, [mapping[tp] for tp in tparams], ctx, node)
 
     # -- method calls on a type parameter (type.gen.11) ----------------------------------
 

@@ -1,0 +1,60 @@
+// A bound on a class type parameter must be an interface (FS-TYPE-0013): a class, an
+// unknown name or an interface that is not exported is not one. A wrong number of type
+// arguments is an invalid type. Type constraints are in class_bound_syntax_errors.fire.
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Shape<V>
+{
+    fn area(&this) -> V;
+}
+
+class Plain
+{
+    public fn Plain(&mut this) { }
+}
+
+class ClassBound<T: Plain> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn ClassBound(&mut this, item: T) { this.item = item; }
+}
+
+class LaterBound<T: Later> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn LaterBound(&mut this, item: T) { this.item = item; }
+}
+
+class UnknownBound<T: Nonsense> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn UnknownBound(&mut this, item: T) { this.item = item; }
+}
+
+class MixedBound<T: Named + Plain> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn MixedBound(&mut this, item: T) { this.item = item; }
+}
+
+class WrongArgCount<T: Shape<int32, int32>> {  //~ ERROR FS-SEM-0010
+    item: T;
+    public fn WrongArgCount(&mut this, item: T) { this.item = item; }
+}
+
+class MissingArgs<T: Shape> {  //~ ERROR FS-SEM-0010
+    item: T;
+    public fn MissingArgs(&mut this, item: T) { this.item = item; }
+}
+
+class Later
+{
+    public fn Later(&mut this) { }
+}
+
+// Still valid: interface bounds, including a generic interface.
+class Fine<T: Named, U: Shape<float64>>
+{
+    item: T;
+    other: U;
+    public fn Fine(&mut this, item: T, other: U) { this.item = item; this.other = other; }
+}

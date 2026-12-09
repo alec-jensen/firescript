@@ -1,0 +1,52 @@
+// A type argument of an imported bounded generic class must implement every bound
+// (FS-TYPE-0012) at every use: declared types, explicit and inferred constructor and
+// static calls, nested instances, and an enclosing parameter that lacks the bound.
+import @firescript/std.io.println;
+import class_bound_provider.{Named, Greeter, Shape, Box, Greeting, Area, Both};
+
+class Cat implements Named
+{
+    public fn Cat(&mut this) { }
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+class Disc implements Shape<int32>
+{
+    public fn Disc(&mut this) { }
+    public override fn area(&this) -> int32 { return 1; }
+}
+
+class Rock
+{
+    public fn Rock(&mut this) { }
+}
+
+r: Box<Rock>? = null;  //~ ERROR FS-TYPE-0012
+g: Greeting<Cat>? = null;  //~ ERROR FS-TYPE-0012
+a: Area<Disc>? = null;  //~ ERROR FS-TYPE-0012
+bo: Both<Cat>? = null;  //~ ERROR FS-TYPE-0012
+println(Box<Rock>(Rock()).label());  //~ ERROR FS-TYPE-0012
+println(Box(Rock()).label());  //~ ERROR FS-TYPE-0012
+println(Box<Cat>(Cat()).label());
+
+class Holder
+{
+    public inner: Box<Rock>?;  //~ ERROR FS-TYPE-0012
+    public fn Holder(&mut this) { }
+}
+
+class Wrap<U>
+{
+    inner: Box<U>?;  //~ ERROR FS-TYPE-0012
+    public fn Wrap(&mut this) { }
+}
+
+class WrapOk<U: Named>
+{
+    inner: Box<U>?;
+    public fn WrapOk(&mut this) { }
+}
+
+fn param(v: Box<Rock>?) -> void { }  //~ ERROR FS-TYPE-0012
+fn unbounded<U>(v: Box<U>?) -> void { }  //~ ERROR FS-TYPE-0012
+fn bounded<U: Named>(v: Box<U>?) -> void { }

@@ -1,0 +1,29 @@
+// Type constraints (built-in types, `Union<...>`, constraint aliases) are only allowed on
+// generic functions: a class type parameter accepts interface bounds only (FS-TYPE-0013).
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+constraint Num = Union<int32, int64>;
+
+class BuiltinBound<T: int32> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn BuiltinBound(&mut this, item: T) { this.item = item; }
+}
+
+class UnionBound<T: Union<int32, int64>> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn UnionBound(&mut this, item: T) { this.item = item; }
+}
+
+class AliasBound<T: Num> {  //~ ERROR FS-TYPE-0013
+    item: T;
+    public fn AliasBound(&mut this, item: T) { this.item = item; }
+}
+
+// Still valid: an interface bound.
+class Fine<T: Named> {
+    item: T;
+    public fn Fine(&mut this, item: T) { this.item = item; }
+}

@@ -1,0 +1,72 @@
+//@ helper
+// Provider for class_bounds_imported.fire: exported interfaces (one generic, one with a
+// `from` list), bounded generic classes, and an exported class implementing them.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export interface Shape<V> from Named
+{
+    fn area(&this) -> V;
+}
+
+export interface Scalable
+{
+    fn scaled(&this, factor: float64) -> float64;
+}
+
+export class Disc implements Shape<float64>
+{
+    radius: float64;
+
+    public fn Disc(&mut this, radius: float64)
+    {
+        this.radius = radius;
+    }
+
+    public override fn name(&this) -> string
+    {
+        return "disc";
+    }
+
+    public override fn area(&this) -> float64
+    {
+        return this.radius * this.radius * 3.0;
+    }
+}
+
+export class Label<T: Named>
+{
+    item: T;
+
+    public fn Label(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn text(&this) -> string
+    {
+        return "<" + this.item.name() + ">";
+    }
+
+    public static fn of(item: T) -> Label<T>
+    {
+        return Label<T>(item);
+    }
+}
+
+export class Measure<T: Shape<float64> + Scalable>
+{
+    item: T;
+
+    public fn Measure(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn describe(&this) -> string
+    {
+        return this.item.name() + " " + (this.item.area() as string) + " " + (this.item.scaled(2.0) as string);
+    }
+}
