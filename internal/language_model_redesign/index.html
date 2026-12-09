@@ -2083,6 +2083,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#21-unpacking-planned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        21. Unpacking [PLANNED]
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2995,6 +3006,18 @@ return, array element) but not as an operand of an operator, so <code>n &lt;= 1<
   namespace); constants <code>UPPER_SNAKE_CASE</code>; modules and files <code>snake_case</code>.</li>
 <li><strong>Format specs</strong> are Python's mini-language: <code>[[fill]align][sign][0][width][.precision][type]</code>, with
   <code>type</code> <code>d x X o b</code> for integers, <code>f e g</code> for floats, and <code>s</code> for strings; no thousands separator in 1.0.</li>
+</ul>
+<h2 id="21-unpacking-planned">21. Unpacking [PLANNED]<a class="headerlink" href="#21-unpacking-planned" title="Permanent link">&para;</a></h2>
+<p>Decided 2026-12-08 (spec chapters 5 and 11).</p>
+<ul>
+<li><strong>A list of variables unpacks a value</strong>, in a declaration (<code>a: int32, b: int32 = pair;</code>) and in a <code>for</code>
+  clause (<code>for (i, name in source)</code>, annotations optional as for one variable). No parentheses, tuple
+  literals, or tuple types.</li>
+<li><strong><code>Pair</code> is the only unpackable type for now</strong>, and joins the core contract because the language names
+  it. <code>CopyablePair</code> gets no support: it is being dropped (§1.5).</li>
+<li><strong>Built to grow</strong>: unpacking is defined over a type's ordered list of parts, never over "two fields".
+  Adding a type means stating its parts. How user classes would opt in is not designed yet.</li>
+<li>One level only; a list declares new names and never assigns to existing ones.</li>
 </ul>
 
 

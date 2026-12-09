@@ -1883,6 +1883,45 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#1110-pair" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.10 Pair
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11.10 Pair">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2329,6 +2368,17 @@ fn findAnswer(values: int32[]) -&gt; void {
 <p>Because <code>exit</code> returns <code>void</code>, the compiler does not know that the code after a call is unreachable.
 <strong>TBD:</strong> whether a call to <code>exit</code> ends control flow for the missing-return check
 ([[decl.fn.3]]), which needs a type for a function that never returns.</p>
+<h2 id="1110-pair">11.10 Pair<a class="headerlink" href="#1110-pair" title="Permanent link">&para;</a></h2>
+<h4 id="static-semantics_9">Static semantics<a class="headerlink" href="#static-semantics_9" title="Permanent link">&para;</a></h4>
+<p>r[lib.pair.1]
+<code>Pair&lt;T, U&gt;</code> is a class with the fields <code>first: T</code> and <code>second: U</code>. It is made with
+<code>Pair&lt;T, U&gt;(first, second)</code>, and has no [[copy hook]] and no [[drop hook]].</p>
+<p>r[lib.pair.2]
+<code>Pair&lt;T, U&gt;</code> is [[unpackable]]. Its parts are <code>first</code> and <code>second</code>, in that order.</p>
+<h4 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">&para;</a></h4>
+<p><code>Pair</code> is the only unpackable type in this draft. A type added later states its parts in its own rule, and
+the rules of unpacking ([[stmt.unpack.3]]) apply to it unchanged. An unpackable type has no [[drop hook]],
+so that its parts can be moved out one by one.</p>
 
 
 

@@ -1644,10 +1644,21 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#t-if-01-fix-generic-functions-returning-a-generic-class-s-todo" class="md-nav__link">
+  <a href="#t-if-01-fix-generic-functions-returning-a-generic-class-s-done-9140249" class="md-nav__link">
     <span class="md-ellipsis">
       
-        T-IF-01: Fix generic functions returning a generic class (S) — todo
+        T-IF-01: Fix generic functions returning a generic class (S) — done (9140249)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-01b-type-check-calls-into-imported-modules-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-01b: Type-check calls into imported modules (M) — todo
       
     </span>
   </a>
@@ -1736,6 +1747,95 @@
     <span class="md-ellipsis">
       
         T-IF-09: Close the slice (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unpacking-slice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unpacking slice
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unpacking slice">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#slice-decisions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slice decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#t-up-01-fix-breakcontinue-over-a-generator-of-owned-values-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-UP-01: Fix break/continue over a generator of owned values (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-up-02-check-the-for-in-loop-variable-type-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-UP-02: Check the for-in loop variable type (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-up-03-unpack-in-for-in-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-UP-03: Unpack in for-in (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-up-04-unpack-in-declarations-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-UP-04: Unpack in declarations (M) — todo
       
     </span>
   </a>
@@ -2589,7 +2689,7 @@ Sizes: <strong>S</strong> is a short session, <strong>M</strong> is one full ses
   between <code>Result</code> and exceptions.</li>
 </ul>
 <h2 id="interfaces-slice-pulled-forward-from-090-ahead-of-070">Interfaces slice (pulled forward from 0.9.0, ahead of 0.7.0)<a class="headerlink" href="#interfaces-slice-pulled-forward-from-090-ahead-of-070" title="Permanent link">&para;</a></h2>
-<p><strong>Goal:</strong> <code>Set&lt;CopyablePair&lt;int32, int32&gt;&gt; == Set&lt;CopyablePair&lt;int32, int32&gt;&gt;</code> and
+<p><strong>Goal:</strong> <code>Set&lt;Pair&lt;int32, int32&gt;&gt; == Set&lt;Pair&lt;int32, int32&gt;&gt;</code> and
 <code>list.contains(x)</code> on an <code>ArrayList</code> of any <code>Equatable</code> element work, built from
 real interfaces. This is a strict subset of the specification with static dispatch only, not a
 stopgap: nothing here should need to be torn out when the rest of 0.9.0 lands.</p>
@@ -2648,17 +2748,30 @@ outcome here.</p>
   <code>parser/base.py</code> (<code>_register_generic_instance</code>) and <code>flir/lowering.py</code> (monomorphization) are
   where past generic bugs were.</li>
 <li><strong>Borrowing a copyable class</strong> is rejected today ("borrowing is only allowed for Owned types"),
-  but <code>equals(&amp;this, &amp;other: Self)</code> must work on <code>CopyablePair</code>.</li>
+  but <code>equals(&amp;this, &amp;other: Self)</code> must work on one.</li>
 <li>A bad program must produce a diagnostic, never a "FIR/FLIR verification failed" error.</li>
 </ul>
 <h3 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h3>
-<h4 id="t-if-01-fix-generic-functions-returning-a-generic-class-s-todo">T-IF-01: Fix generic functions returning a generic class (S) — <code>todo</code><a class="headerlink" href="#t-if-01-fix-generic-functions-returning-a-generic-class-s-todo" title="Permanent link">&para;</a></h4>
+<h4 id="t-if-01-fix-generic-functions-returning-a-generic-class-s-done-9140249">T-IF-01: Fix generic functions returning a generic class (S) — <code>done (9140249)</code><a class="headerlink" href="#t-if-01-fix-generic-functions-returning-a-generic-class-s-done-9140249" title="Permanent link">&para;</a></h4>
 <p>Depends on: nothing.
 <code>fn build&lt;T&gt;(v: T) -&gt; Cell&lt;T&gt;</code> called as <code>built: Cell&lt;int32&gt; = build&lt;int32&gt;(7);</code> fails with
 "Type mismatch for variable 'built'. Expected Cell<int32>, got Cell<T>". The return type's nested
 type parameter is not substituted at the call site. Cover inferred and explicit type arguments,
 nesting (<code>ArrayList&lt;Cell&lt;T&gt;&gt;</code>), and a generic class method returning another generic class.
 <strong>Done:</strong> each case runs; regression test in <code>tests/sources/generics/</code>.</p>
+<h4 id="t-if-01b-type-check-calls-into-imported-modules-m-todo">T-IF-01b: Type-check calls into imported modules (M) — <code>todo</code><a class="headerlink" href="#t-if-01b-type-check-calls-into-imported-modules-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-01. Split from it: all three predate it and are wider than its return-type fix.
+With <code>same&lt;T&gt;(v: T) -&gt; T</code>, <code>num() -&gt; int32</code> and a generic class <code>Maker&lt;T&gt;</code> whose <code>wrap()</code> returns
+<code>Cell&lt;T&gt;</code>, all imported from another module:
+- <code>x: int32 = same&lt;int32&gt;(7);</code> fails with "got same<int32>": the parser reads an imported generic
+  function called with explicit type arguments as a generic class constructor.
+- <code>x: string = num();</code> and <code>x: string = same(7);</code> are internal "FLIR verification failed" errors:
+  nothing checks an imported call's return type after the merge.
+- <code>w: Cell&lt;string&gt; = m.wrap();</code> on a <code>Maker&lt;int32&gt;</code> compiles without any error.</p>
+<p>Fix the post-merge check first: today the first case is the only reason a mismatch with explicit
+type arguments is reported at all.
+<strong>Done:</strong> the first case runs; the others are compile errors; tests in <code>tests/sources/generics/</code>
+and <code>tests/sources/invalid/generics/</code>.</p>
 <h4 id="t-if-02-parse-interface-declarations-and-implements-m-todo">T-IF-02: Parse interface declarations and <code>implements</code> (M) — <code>todo</code><a class="headerlink" href="#t-if-02-parse-interface-declarations-and-implements-m-todo" title="Permanent link">&para;</a></h4>
 <p>Depends on: slice decisions confirmed.
 Keywords <code>interface</code>, <code>implements</code>, <code>override</code>, and the type name <code>Self</code>. AST nodes for an
@@ -2678,7 +2791,7 @@ variable type (<code>decl.iface.8</code>); any other interface used as a type is
 <strong>Done:</strong> conforming classes run their methods as ordinary calls; each violation has a
 compile-fail test, same-file and imported.</p>
 <h4 id="t-if-04-interface-bounds-on-generics-m-todo">T-IF-04: Interface bounds on generics (M) — <code>todo</code><a class="headerlink" href="#t-if-04-interface-bounds-on-generics-m-todo" title="Permanent link">&para;</a></h4>
-<p>Depends on: T-IF-01, T-IF-03. The riskiest task; split it if it grows.
+<p>Depends on: T-IF-01b, T-IF-03. The riskiest task; split it if it grows.
 <code>&lt;T: A + B&gt;</code> on functions <strong>and classes</strong> (check what class type parameters accept today). A type
 argument must implement every bound (<code>type.gen.6</code>); a bound must be an interface or an existing
 constraint (<code>type.gen.7</code>). Inside the generic, a method call on a <code>T</code> resolves through the bounds
@@ -2691,7 +2804,7 @@ Built-in <code>Equatable</code> (<code>lib.eq.1</code>), with primitives and <co
 <code>Equatable</code> class calls <code>equals</code> (<code>!=</code> is its negation). <code>==</code> on a type parameter needs the bound;
 add bounds to standard library generics that compare. That tightening is a Breaking Change in the
 changelog. Make <code>&amp;other: Self</code> work on copyable classes.
-<strong>Done:</strong> <code>==</code> on user classes and <code>CopyablePair</code>-shaped copyable classes; compile-fail for <code>==</code>
+<strong>Done:</strong> <code>==</code> on user classes, including copyable ones; compile-fail for <code>==</code>
 on a class that is not <code>Equatable</code> and on an unbounded <code>T</code>.</p>
 <h4 id="t-if-06-hashable-move-hashmap-and-set-onto-it-m-todo">T-IF-06: <code>Hashable</code>; move <code>HashMap</code> and <code>Set</code> onto it (M) — <code>todo</code><a class="headerlink" href="#t-if-06-hashable-move-hashmap-and-set-onto-it-m-todo" title="Permanent link">&para;</a></h4>
 <p>Depends on: T-IF-05.
@@ -2704,8 +2817,8 @@ Check that arrays of copyable classes work in <code>fs_rt_array_new</code>.
 tests unchanged; determinism passes; compile-fail for a non-<code>Hashable</code> key.</p>
 <h4 id="t-if-07-conditional-conformance-pair-and-set-equality-m-todo">T-IF-07: Conditional conformance; <code>Pair</code> and <code>Set</code> equality (M) — <code>todo</code><a class="headerlink" href="#t-if-07-conditional-conformance-pair-and-set-equality-m-todo" title="Permanent link">&para;</a></h4>
 <p>Depends on: T-IF-06.
-<code>where</code> clauses (slice decision 1), including the specification rule. <code>Pair</code> and <code>CopyablePair</code>
-are <code>Hashable</code> when both arguments are. <code>Set&lt;T&gt;</code> is <code>Equatable</code>: same size and every element of
+<code>where</code> clauses (slice decision 1), including the specification rule. <code>Pair</code>
+is <code>Hashable</code> when both arguments are. <code>Set&lt;T&gt;</code> is <code>Equatable</code>: same size and every element of
 one is in the other, whatever the insertion order.
 <strong>Done:</strong> the goal at the top of this slice runs, including sets built in different orders and
 after removals; <code>Set&lt;Pair&lt;T, U&gt;&gt;</code> with owned pairs compares correctly; compile-fail for comparing
@@ -2718,7 +2831,7 @@ Method-level <code>where</code> clauses (slice decision 8). Add <code>contains</
 an owned element and frees it twice. Update the specification (<code>lib.list.1</code>) and
 <code>docs/reference/std/collections.md</code>.
 <strong>Done:</strong> <code>contains</code> runs for primitives, <code>string</code>, a user <code>Equatable</code> class and
-<code>CopyablePair</code>; a list of a non-<code>Equatable</code> class still compiles and works as long as <code>contains</code>
+<code>Pair</code>; a list of a non-<code>Equatable</code> class still compiles and works as long as <code>contains</code>
 is not called; compile-fail when it is; list equality covers different lengths and orders.</p>
 <h4 id="t-if-09-close-the-slice-s-todo">T-IF-09: Close the slice (S) — <code>todo</code><a class="headerlink" href="#t-if-09-close-the-slice-s-todo" title="Permanent link">&para;</a></h4>
 <p>Depends on: T-IF-08.
@@ -2726,6 +2839,70 @@ Reference page for interfaces (add it to <code>mkdocs.yml</code>), status marker
 <code>CLAUDE.md</code>, changelog review, <code>.</code> completion showing interface methods on a bounded <code>T</code>, and an
 update to the 0.9.0 tables below saying what already landed.
 <strong>Done:</strong> <code>python tests/run.py --profile ci</code> passes.</p>
+<h2 id="unpacking-slice">Unpacking slice<a class="headerlink" href="#unpacking-slice" title="Permanent link">&para;</a></h2>
+<p><strong>Goal:</strong> bind the parts of a value to separate names, first in <code>for-in</code>, then in declarations:</p>
+<pre><code class="language-firescript">for (i: int32, x: int32 in enumerate(list)) {
+</code></pre>
+<pre><code class="language-firescript">q: int32, r: int32 = divmod(7, 2);
+</code></pre>
+<p><strong>In:</strong> <code>Pair</code>; <code>for-in</code> headers; variable declarations.
+<strong>Out:</strong> nested unpacking, <code>_</code> to discard a part, omitted types (<code>for (i, x in ...)</code>), assigning to
+existing variables, unpacking in parameters or <code>match</code>, tuple literals and tuple types, <code>enumerate</code>
+over arrays or strings.</p>
+<p>Independent of the Interfaces slice. Both edit the parser and <code>std/types</code>, so do not run them at
+the same time.</p>
+<p><strong>Specification:</strong> <a href="../../spec/05-statements/">05 unpacking</a> (<code>stmt.unpack.*</code>),
+<a href="../../spec/11-core-library/">11 §11.10 Pair</a> (<code>lib.pair.*</code>); rationale in
+<a href="../language_model_redesign/">language_model_redesign.md</a> §21. The rules are written but unverified.</p>
+<h3 id="slice-decisions_1">Slice decisions<a class="headerlink" href="#slice-decisions_1" title="Permanent link">&para;</a></h3>
+<p>Decided by the owner 2026-12-08:</p>
+<ul>
+<li><strong><code>Pair</code> only.</strong> <code>CopyablePair</code> is being dropped and gets no unpacking support.</li>
+<li><strong>Expandable.</strong> The compiler keeps one table from a type to its ordered part names. Parsing,
+  checks and lowering loop over the parts and never assume two. A standard-library directive,
+  <code>@unpack(first, second)</code> on <code>Pair</code>, fills the table, so another type is added without touching the
+  checks or lowering.</li>
+</ul>
+<p>Where fsc is narrower than the specification until later releases (proposed, owner may edit):</p>
+<ul>
+<li>Every variable needs a type: fsc has no unannotated <code>for-in</code> yet.</li>
+<li><code>Pair</code> is still imported from <code>std.types</code>: the core prelude does not exist yet.</li>
+<li>Copyable parts are copied. Owned parts are read-only borrows, like <code>match</code> payload bindings, until
+  the 0.8.0 value model adds copying and moving them.</li>
+<li>No reference-typed variables (0.8.0), and no comprehensions (not implemented).</li>
+<li><code>export</code> on an unpacking declaration is rejected (the specification leaves it TBD).</li>
+</ul>
+<h3 id="tasks_1">Tasks<a class="headerlink" href="#tasks_1" title="Permanent link">&para;</a></h3>
+<h4 id="t-up-01-fix-breakcontinue-over-a-generator-of-owned-values-s-todo">T-UP-01: Fix <code>break</code>/<code>continue</code> over a generator of owned values (S) — <code>todo</code><a class="headerlink" href="#t-up-01-fix-breakcontinue-over-a-generator-of-owned-values-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: nothing.
+<code>for (p: Pair&lt;int32, int32&gt; in enumerate(v))</code> with a <code>break</code> or <code>continue</code> in the body fails with
+an internal compiler error (FIRV-O3, <code>p</code> is not consumed). <code>_convert_for_in_generator</code> in
+<code>ast_to_fir.py</code> drops the loop value only on normal fall-through. Cover <code>return</code> from inside the
+loop as well, and the generator object itself on each exit.
+<strong>Done:</strong> each exit runs; regression test in <code>tests/sources/generators/</code>.</p>
+<h4 id="t-up-02-check-the-for-in-loop-variable-type-s-todo">T-UP-02: Check the <code>for-in</code> loop variable type (S) — <code>todo</code><a class="headerlink" href="#t-up-02-check-the-for-in-loop-variable-type-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: nothing.
+<code>for (p: int32 in enumerate(v))</code> fails with an internal compiler error (FLIRV-T5) instead of a
+diagnostic. Check the declared type against the element type for generators, arrays and strings.
+<strong>Done:</strong> compile-fail tests for each source kind, with the generator local and imported.</p>
+<h4 id="t-up-03-unpack-in-for-in-m-todo">T-UP-03: Unpack in <code>for-in</code> (M) — <code>todo</code><a class="headerlink" href="#t-up-03-unpack-in-for-in-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-UP-01, T-UP-02.
+Parse the binding list in <code>parse_for_statement</code>, add the directive to <code>std/types/pair.fire</code>, and
+lower to a hidden loop variable plus one binding per part at the top of the body. The element type
+is only reliable after the import merge, so do the checks there. Look at every consumer of
+<code>FOR_IN_STATEMENT</code> (preprocessor, <code>nullability.py</code>, semantic analyzer, LSP).
+<strong>Done:</strong> works over <code>enumerate</code>, an array of <code>Pair</code> and a user generator yielding <code>Pair</code>,
+including <code>break</code> and <code>continue</code>; compile-fail tests for wrong count, wrong type and a type that
+does not unpack; changelog, <code>docs/reference/std/collections.md</code> and the <code>CLAUDE.md</code> feature table.</p>
+<h4 id="t-up-04-unpack-in-declarations-m-todo">T-UP-04: Unpack in declarations (M) — <code>todo</code><a class="headerlink" href="#t-up-04-unpack-in-declarations-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-UP-03.
+<code>a: A, b: B = expr;</code> locally and at module level, with <code>expr</code> evaluated once. Reuse the checks and
+lowering from T-UP-03. <code>const</code> applies to the whole list, and <code>export</code> is rejected.
+<strong>Done:</strong> unpacking a call result and a named variable runs; the named variable stays usable; owned
+parts cannot be moved or outlive the value; compile-fail tests match T-UP-03; changelog and
+reference docs.</p>
+<p><code>enumerate</code> reads elements with <code>get()</code>, so it stays unsafe for owned element types
+(<code>ArrayList&lt;string&gt;</code>). Unpacking does not change that.</p>
 <h2 id="070-chimera">0.7.0 — Chimera<a class="headerlink" href="#070-chimera" title="Permanent link">&para;</a></h2>
 <p><strong>Carried over from 0.6.0</strong> (found during the 0.6.0 close-out, not yet scheduled as tasks):
 - A method call on a literal (<code>"abc".length()</code>) fails to parse: the literal branch of

@@ -2432,6 +2432,7 @@
 </ul>
 <h3 id="bug-fixes">Bug Fixes<a class="headerlink" href="#bug-fixes" title="Permanent link">&para;</a></h3>
 <ul>
+<li>A generic function or method can now return a generic class over its type parameters (<code>fn build&lt;T&gt;(v: T) -&gt; Cell&lt;T&gt;</code>, <code>-&gt; ArrayList&lt;Cell&lt;T&gt;&gt;</code>, a <code>Maker&lt;T&gt;</code> method returning <code>Cell&lt;T&gt;</code>); using the result failed with <code>Expected Cell&lt;int32&gt;, got Cell&lt;T&gt;</code>, and in a file with no imports the declaration was rejected with <code>Return type 'Cell' is not a declared type parameter</code>. Explicit type arguments on a generic function imported from another module (<code>build&lt;int32&gt;(7)</code>) still do not work.</li>
 <li>A list of lists (<code>ArrayList&lt;ArrayList&lt;bool&gt;&gt;</code>) and other generic containers of generic objects now compile; they failed with <code>unknown class ArrayList&lt;bool&gt;[]</code>.</li>
 <li>Using a type you never imported (<code>ArrayList</code> with nothing imported from <code>std.collections</code>) is now reported, in the editor too, as <code>FS-IMP-0006</code> with the import line to add (<code>Unknown type 'X'</code> for a name nothing defines). It was previously accepted silently when the file had other imports, and compiling it crashed.</li>
 <li><code>char</code> can now be used as a type in a file with no imports (<code>c: char = 'a';</code>, <code>-&gt; char</code>); it was rejected with <code>Expected type</code> because it had no type keyword.</li>
