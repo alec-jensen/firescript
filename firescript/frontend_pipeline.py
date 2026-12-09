@@ -18,7 +18,9 @@ from errors import (
     ImportSymbolConflictError,
     SymbolNotImportedError,
     InvalidTypeError,
+    SelfInterfaceTypeError,
 )
+from interface_conformance import interface_uses_self
 from imports import (
     ModuleResolver,
     Module,
@@ -242,6 +244,35 @@ def resolve_imports_and_deferred_identifiers(
             ),
             token=Token("IDENTIFIER", name, _locate_name(parser_instance.file, name, node.index)),
         )
+    # An exported class may not name a private interface of its module in `implements`
+    # (the interface would not be importable, so no importer could see what the class implements).
+    # (A class of the entry file itself is checked by the semantic analyzer.)
+    for mod in topo:
+        if mod is entry_mod:
+            continue
+        local_interfaces = {
+            c.name: c for c in mod.ast.children if c.node_type == NodeTypes.INTERFACE_DEFINITION
+        }
+        for c in mod.ast.children:
+            if c.node_type != NodeTypes.CLASS_DEFINITION or not getattr(c, "is_exported", False):
+                continue
+            for ref in getattr(c, "implements", None) or []:
+                iface = local_interfaces.get(ref.split("<", 1)[0])
+                if iface is None or getattr(iface, "is_exported", False):
+                    continue
+                error = InvalidTypeError(
+                    detail=(
+                        f"Exported class '{c.name}' implements interface '{iface.name}', which is not "
+                        f"exported (module '{mod.dotted}')"
+                    ),
+                    source_file=entry_mod.path,
+                )
+                anchor = next(
+                    (imp for imp in entry_mod.imports if imp.module_path == mod.dotted),
+                    entry_mod.imports[0] if entry_mod.imports else None,
+                )
+                if anchor is not None:
+                    parser_instance.report_error(error, token=Token("IMPORT", "import", anchor.span[0]))
     for name, node in find_unknown_types(merged_ast, entry_mod, topo):
         if any(f"'{name}'" in str(e.message) for e in parser_instance.errors):
             continue  # already reported
@@ -250,9 +281,22 @@ def resolve_imports_and_deferred_identifiers(
             c.node_type == NodeTypes.INTERFACE_DEFINITION and c.name == name
             for c in (merged_ast.children or [])
         ):
-            error = InvalidTypeError(
-                detail=f"Interface '{name}' cannot be used as a type yet", source_file=entry_mod.path
+            iface_node = next(
+                c for c in merged_ast.children
+                if c.node_type == NodeTypes.INTERFACE_DEFINITION and c.name == name
             )
+            if interface_uses_self(iface_node):
+                error = SelfInterfaceTypeError(
+                    detail=(
+                        f"Interface '{name}' uses 'Self' in a parameter or return type and "
+                        f"cannot be used as a type"
+                    ),
+                    source_file=entry_mod.path,
+                )
+            else:
+                error = InvalidTypeError(
+                    detail=f"Interface '{name}' cannot be used as a type yet", source_file=entry_mod.path
+                )
         elif module is not None:
             error = SymbolNotImportedError(
                 symbol=name,

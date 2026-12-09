@@ -169,6 +169,8 @@ The table below reflects the **current implementation status** of major language
 | Array utility methods (`index`, `count`) | [IMPLEMENTED] |
 | Classes (fields, methods, constructors, inheritance) | [IMPLEMENTED] |
 | Generic classes (`class Pair<T, U>`) | [IMPLEMENTED] |
+| Interfaces (`interface`, `implements`, `from`, `override`, `Self`): declarations and conformance checking | [IMPLEMENTED] |
+| Interfaces used as types, interface bounds on generics, `Equatable`/`Hashable` | [PLANNED] |
 | Class static methods | [IMPLEMENTED] |
 | Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
 | `&this` / `&mut this` borrow receivers (required on instance methods and constructors) | [IMPLEMENTED] |

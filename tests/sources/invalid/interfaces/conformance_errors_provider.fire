@@ -1,0 +1,22 @@
+//@ helper
+// Provider for conformance_errors_imported.fire: exported interfaces (one with a
+// `from` list, one generic), and an exported class that is not an interface.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export interface Counter from Named
+{
+    fn bump(&mut this, by: int32) -> int32;
+    fn same(&this, &other: Self) -> Self;
+}
+
+export interface Box<T>
+{
+    fn get(&this) -> T;
+}
+
+export class Plain
+{
+}

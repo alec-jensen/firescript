@@ -1,0 +1,12 @@
+//@ helper
+// Provider for conformance_private_interface_imported.fire: an exported class
+// that implements an interface its module does not export.
+interface Hidden {
+    fn secret(&this) -> int32;
+}
+
+export class Leaky implements Hidden {
+    public override fn secret(&this) -> int32 {
+        return 1;
+    }
+}

@@ -1,0 +1,25 @@
+// An exported class may not name an interface that is not exported in its
+// `implements` list; a class that is not exported may.
+interface Hidden {
+    fn secret(&this) -> int32;
+}
+
+export interface Visible {
+    fn shown(&this) -> int32;
+}
+
+export class Leaky implements Hidden, Visible {  //~ ERROR FS-SEM-0010 @31
+    public override fn secret(&this) -> int32 {
+        return 1;
+    }
+
+    public override fn shown(&this) -> int32 {
+        return 2;
+    }
+}
+
+class Internal implements Hidden {
+    public override fn secret(&this) -> int32 {
+        return 3;
+    }
+}

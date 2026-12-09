@@ -1,0 +1,173 @@
+// A class that implements interfaces declares every prototype (including those
+// of the interfaces named in `from`, once each even through a diamond), each as
+// `public override`, with the exact receiver, parameter and return types.
+// `Self` is the implementing class and a generic interface's type parameters
+// are replaced by its type arguments. The methods are ordinary calls.
+import @firescript/std.io.println;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Counter
+{
+    fn bump(&mut this, by: int32) -> int32;
+    fn total(&this) -> int32;
+}
+
+interface Resettable from Counter, Named
+{
+    fn reset(&mut this) -> void;
+}
+
+interface Both from Resettable, Named
+{
+    fn describe(&this) -> string;
+}
+
+interface Container<T>
+{
+    fn first(&this) -> T;
+    fn put(&mut this, item: T) -> void;
+    fn plus(&this, &other: Self) -> Self;
+}
+
+class Tally implements Both
+{
+    label: string;
+    count: int32;
+
+    public fn Tally(&mut this, label: string)
+    {
+        this.label = label;
+        this.count = 0;
+    }
+
+    public override fn name(&this) -> string
+    {
+        return this.label;
+    }
+
+    public override fn bump(&mut this, by: int32) -> int32
+    {
+        this.count = this.count + by;
+        return this.count;
+    }
+
+    public override fn total(&this) -> int32
+    {
+        return this.count;
+    }
+
+    public override fn reset(&mut this) -> void
+    {
+        this.count = 0;
+    }
+
+    public override fn describe(&this) -> string
+    {
+        return this.label + "!";
+    }
+}
+
+class Slot implements Container<float64>, Named
+{
+    held: float64;
+
+    public fn Slot(&mut this, held: float64)
+    {
+        this.held = held;
+    }
+
+    public override fn first(&this) -> float64
+    {
+        return this.held;
+    }
+
+    public override fn put(&mut this, item: float64) -> void
+    {
+        this.held = item;
+    }
+
+    public override fn plus(&this, &other: Slot) -> Slot
+    {
+        return Slot(this.held + other.held);
+    }
+
+    public override fn name(&this) -> string
+    {
+        return "slot";
+    }
+
+    public fn extra(&this) -> int32
+    {
+        return 7;
+    }
+}
+
+class Wrapper<T> implements Container<T>
+{
+    item: T;
+
+    public fn Wrapper(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public override fn first(&this) -> T
+    {
+        return this.item;
+    }
+
+    public override fn put(&mut this, item: T) -> void
+    {
+        this.item = item;
+    }
+
+    public override fn plus(&this, &other: Wrapper<T>) -> Wrapper<T>
+    {
+        return Wrapper<T>(this.item);
+    }
+}
+
+fn main() -> void
+{
+    t: Tally = Tally("tally");
+    println(t.bump(3));
+    println(t.bump(4));
+    println(t.total());
+    t.reset();
+    println(t.total());
+    println(t.name());
+    println(t.describe());
+
+    s: Slot = Slot(1.5);
+    s.put(2.5);
+    println(s.first());
+    println(s.name());
+    println(s.extra());
+    sum: Slot = s.plus(Slot(1.0));
+    println(sum.first());
+
+    w: Wrapper<int32> = Wrapper<int32>(9);
+    w.put(10);
+    println(w.first());
+    w2: Wrapper<int32> = w.plus(Wrapper<int32>(1));
+    println(w2.first());
+}
+
+/* EXPECT
+3
+7
+7
+0
+tally
+tally!
+2.500000
+slot
+7
+3.500000
+10
+10
+*/

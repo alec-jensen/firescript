@@ -1,0 +1,127 @@
+// Conformance rules for a class and its interfaces, all in one file: missing
+// methods, a wrong receiver, parameter type or return type, a wrong `Self` or
+// type-argument substitution, a missing or stray `override`, a method that is
+// not public, and names in `implements` / `from` that are not interfaces.
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Counter from Named
+{
+    fn bump(&mut this, by: int32) -> int32;
+    fn same(&this, &other: Self) -> Self;
+}
+
+interface Box<T>
+{
+    fn get(&this) -> T;
+}
+
+class Plain
+{
+}
+
+enum Color { Red, Green }
+
+class MissingAll implements Counter {  //~ ERROR FS-DECL-0030 @7
+//~^ ERROR FS-DECL-0030 @7
+//~^^ ERROR FS-DECL-0030 @7
+}
+
+class WrongReceiver implements Named
+{
+    public override fn name(&mut this) -> string {  //~ ERROR FS-DECL-0025 @24
+        return "x";
+    }
+}
+
+class WrongParam implements Counter
+{
+    public override fn name(&this) -> string
+    {
+        return "x";
+    }
+
+    public override fn bump(&mut this, by: int64) -> int32 {  //~ ERROR FS-DECL-0025 @24
+        return 1;
+    }
+
+    public override fn same(&this, &other: WrongParam) -> WrongParam
+    {
+        return this;
+    }
+}
+
+class WrongReturn implements Named
+{
+    public override fn name(&this) -> int32 {  //~ ERROR FS-DECL-0025 @24
+        return 1;
+    }
+}
+
+class WrongSelf implements Counter
+{
+    public override fn name(&this) -> string
+    {
+        return "x";
+    }
+
+    public override fn bump(&mut this, by: int32) -> int32
+    {
+        return 1;
+    }
+
+    public override fn same(&this, &other: Plain) -> WrongSelf {  //~ ERROR FS-DECL-0025 @24
+        return this;
+    }
+}
+
+class WrongTypeArgument implements Box<float64>
+{
+    public override fn get(&this) -> int32 {  //~ ERROR FS-DECL-0025 @24
+        return 1;
+    }
+}
+
+class NoOverride implements Named
+{
+    public fn name(&this) -> string {  //~ ERROR FS-DECL-0024 @15
+        return "x";
+    }
+}
+
+class StrayOverride implements Named
+{
+    public override fn name(&this) -> string
+    {
+        return "x";
+    }
+
+    public override fn other(&this) -> int32 {  //~ ERROR FS-DECL-0023 @24
+        return 1;
+    }
+}
+
+class StrayOverrideNoInterface
+{
+    public override fn name(&this) -> string {  //~ ERROR FS-DECL-0023 @24
+        return "x";
+    }
+}
+
+class NotPublic implements Named
+{
+    override fn name(&this) -> string {  //~ ERROR FS-DECL-0025 @17
+        return "x";
+    }
+}
+
+class ImplementsClass implements Plain {  //~ ERROR FS-DECL-0008 @34
+}
+
+class ImplementsEnum implements Color {  //~ ERROR FS-DECL-0008 @33
+}
+
+interface FromClass from Plain {  //~ ERROR FS-DECL-0036 @26
+}

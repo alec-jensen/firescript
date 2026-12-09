@@ -1,7 +1,9 @@
 // Conditional conformance and conditional methods parse: a `where` clause
 // after the `implements` list (`T: A + B` joins bounds, clauses are
 // comma-separated), and a method-level `where` before the body. Nothing
-// checks the bounds yet; the declarations must simply be accepted.
+// checks the bounds yet; the declarations must simply be accepted. The class
+// still declares every prototype of its interfaces (conformance is checked
+// as if unconditional).
 import @firescript/std.io.println;
 
 interface Equatable
@@ -23,6 +25,11 @@ class Holder<T, U> implements Hashable where T: Hashable, U: Equatable + Hashabl
     {
         this.first = first;
         this.second = second;
+    }
+
+    public override fn equals(&this, &other: Holder<T, U>) -> bool
+    {
+        return true;
     }
 
     public override fn hash(&this) -> int64

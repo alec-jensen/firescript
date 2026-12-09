@@ -1,0 +1,4 @@
+//@ helper
+export interface Comparable {
+    fn compare(&this, &other: Self) -> int32;
+}

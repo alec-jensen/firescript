@@ -1,0 +1,6 @@
+// The rule is checked for a class imported from another module too.
+import conformance_private_interface_provider.Leaky;  //~ ERROR FS-SEM-0010 @1
+
+fn main() -> void {
+    l: Leaky = Leaky();
+}

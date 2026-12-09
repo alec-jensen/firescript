@@ -689,6 +689,9 @@ class DeclarationsMixin(TypeSystemMixin):
         setattr(iface_node, "from_interfaces", from_names)
         setattr(iface_node, "from_tokens", from_tokens)
         setattr(iface_node, "prototypes", prototypes)
+        from interface_conformance import interface_uses_self
+        if interface_uses_self(iface_node):
+            self.self_interfaces.add(name_tok.value)
         return iface_node
 
     def _parse_function_definition(self):

@@ -18,9 +18,24 @@ class Tri implements Shape<float64>, Describable
         this.base = base;
     }
 
+    public override fn name(&this) -> string
+    {
+        return "tri";
+    }
+
+    public override fn describe(&this) -> string
+    {
+        return "a triangle";
+    }
+
     public override fn area(&this) -> float64
     {
         return this.base;
+    }
+
+    public override fn merge(&this, &other: Tri) -> Tri
+    {
+        return Tri(this.base + other.base);
     }
 }
 
@@ -30,9 +45,13 @@ fn main() -> void
     println(s.area());
     t: Tri = Tri(2.0);
     println(t.area());
+    println(t.describe());
+    println(s.merge(Square(1.0)).area());
 }
 
 /* EXPECT
 9.000000
 2.000000
+a triangle
+16.000000
 */

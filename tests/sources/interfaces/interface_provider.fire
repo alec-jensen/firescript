@@ -1,7 +1,7 @@
 //@ helper
 // Provider module for interface_export_import.fire: an exported interface
 // (with a `from` list and type parameters), a private interface, and an
-// exported class implementing one of them.
+// exported class implementing the exported ones.
 export interface Named
 {
     fn name(&this) -> string;
@@ -18,7 +18,7 @@ interface Hidden
     fn secret(&this) -> int32;
 }
 
-export class Square implements Shape<float64>, Hidden
+export class Square implements Shape<float64>
 {
     side: float64;
 
@@ -27,9 +27,19 @@ export class Square implements Shape<float64>, Hidden
         this.side = side;
     }
 
+    public override fn name(&this) -> string
+    {
+        return "square";
+    }
+
     public override fn area(&this) -> float64
     {
         return this.side * this.side;
+    }
+
+    public override fn merge(&this, &other: Square) -> Square
+    {
+        return Square(this.side + other.side);
     }
 }
 

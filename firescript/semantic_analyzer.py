@@ -12,6 +12,7 @@ from enums import NodeTypes
 from parser import ASTNode
 from nullability import NullabilityChecker
 from member_visibility import VisibilityMixin
+from interface_conformance import ConformanceMixin
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
@@ -60,7 +61,7 @@ class BorrowInfo:
         self.scope_depth = scope_depth
 
 
-class SemanticAnalyzer(VisibilityMixin):
+class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
     """
     Performs semantic analysis for ownership and borrowing.
     
@@ -92,6 +93,7 @@ class SemanticAnalyzer(VisibilityMixin):
         # Definitions found in the (merged) AST, for call/inheritance checks.
         self.function_defs: Dict[str, ASTNode] = {}
         self.class_defs: Dict[str, ASTNode] = {}
+        self.interface_defs: Dict[str, ASTNode] = {}
         self.method_defs: Dict[Tuple[str, str], ASTNode] = {}
         self.errors: List[CompileTimeError] = []
         
@@ -165,6 +167,7 @@ class SemanticAnalyzer(VisibilityMixin):
         """
         # First pass: collect function signatures
         self._collect_function_signatures(self.ast)
+        self._check_interface_conformance()
         if self.check_references:
             self._check_class_hierarchy()
             self._resolve_deferred_generic_calls(self.ast)
@@ -220,6 +223,10 @@ class SemanticAnalyzer(VisibilityMixin):
                 self.method_signatures[(class_name, child.name)] = method_params
 
             # Don't recurse into method bodies during signature collection.
+            return
+
+        if node.node_type == NodeTypes.INTERFACE_DEFINITION:
+            self.interface_defs[node.name] = node
             return
 
         if node.node_type == NodeTypes.ENUM_DEFINITION:

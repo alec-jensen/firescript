@@ -1,0 +1,15 @@
+// An interface that uses `Self` in a parameter or return type cannot be used
+// as a type; an interface that does not stays "not supported yet".
+interface Comparable {
+    fn compare(&this, &other: Self) -> int32;
+}
+
+interface Maker {
+    fn make(&this) -> Self;
+}
+
+fn first(a: Comparable) -> void {  //~ ERROR FS-DECL-0037 @13
+}
+
+fn second(a: Maker) -> void {  //~ ERROR FS-DECL-0037 @14
+}

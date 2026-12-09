@@ -1,0 +1,5 @@
+// The same rule for an interface imported from another module.
+import interface_self_as_type_provider.Comparable;
+
+fn first(a: Comparable) -> void {  //~ ERROR FS-DECL-0037 @13
+}

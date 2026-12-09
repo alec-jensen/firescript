@@ -226,7 +226,7 @@ error with a new FS-DECL code. Add `public` to every existing member used from o
 the stdlib, tests and examples; keep internals private. Interface methods are implicitly public.
 **Done:** same-file and imported violations are compile-fail tests; the full suite passes.
 
-#### T-IF-03: Check conformance (M) — `todo`
+#### T-IF-03: Check conformance (M) — `done (uncommitted)`
 
 Depends on: T-IF-02b.
 A class that `implements I` declares every prototype of `I` and of `I`'s `from` interfaces, with
@@ -234,8 +234,17 @@ matching receiver, parameters and return type (`Self` meaning the class), each m
 `override` on anything else is an error. `implements` and `from` must name interfaces
 (`decl.class` FS-DECL-0008, `decl.iface.7`). An interface using `Self` cannot be a parameter or
 variable type (`decl.iface.8`); any other interface used as a type is "not supported yet".
+Confirmed 2026-12-09: an exported class naming a non-exported interface is an error; `override` on
+a method that overrides nothing is an error (FS-DECL-0023, base-class overrides stay valid); a
+method implementing a prototype without `override` is an error (FS-DECL-0024); signature matching
+is exact (decl.over.7) and the implementing method must be `public`.
 **Done:** conforming classes run their methods as ordinary calls; each violation has a
 compile-fail test, same-file and imported.
+**Notes for later tasks:** the check is `firescript/interface_conformance.py` (`ConformanceMixin`,
+run from `SemanticAnalyzer.analyze`); a class `where` clause is checked as unconditional (T-IF-07
+makes it conditional); an exported class naming a private interface of an imported module is
+reported at the entry's import (that interface is not merged); inherited base methods may satisfy a
+prototype without `override`.
 
 #### T-IF-04: Interface bounds on generics (M) — `todo`
 

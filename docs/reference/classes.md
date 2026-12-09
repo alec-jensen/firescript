@@ -405,10 +405,11 @@ The following features are planned for future versions of firescript:
 
 ### Interfaces [IN DEVELOPMENT]
 
-Interface **declarations** are parsed and accepted, but nothing uses them yet: a class's `implements`
-list and `where` clause are not checked, an interface cannot be used as a type, and `override` is
-parsed but not enforced. Conformance checking, interface bounds on generics and
-`Equatable`/`Hashable` are [PLANNED] (see the Interfaces slice in `docs/internal/version_planning.md`).
+Interface **declarations** and **conformance checking** work: a class that `implements` an interface
+must declare every prototype (see below). An interface cannot be used as a type yet, and a class's
+`where` clause is parsed but checked as if conformance were unconditional. Interface bounds on
+generics and `Equatable`/`Hashable` are [PLANNED] (see the Interfaces slice in
+`docs/internal/version_planning.md`).
 
 ```firescript
 interface Drawable {
@@ -424,7 +425,7 @@ interface Movable<T> from Drawable {
 class Circle implements Drawable {
     radius: float32;
 
-    fn Circle(&mut this, radius: float32) {
+    public fn Circle(&mut this, radius: float32) {
         this.radius = radius;
     }
 
@@ -445,6 +446,28 @@ An interface body holds only method prototypes: a method body is `FS-DECL-0034`,
 `static` method or a constructor is `FS-DECL-0035`. `export interface` works like exporting a class.
 `interface`, `implements`, `override`, `where`, `public`, `private` and `protected` are reserved words, and `Self` is a reserved
 type name.
+
+**Conformance [IMPLEMENTED].** A class that `implements I` declares every prototype of `I` and of the
+interfaces `I` names in `from` (transitively, each once), each as `public override`, with exactly
+the same receiver (`&this` vs `&mut this`), parameter types (including `&`/`&mut`) and return type.
+`Self` in a prototype means the implementing class, and a generic interface's type parameters are
+replaced by the type arguments of the `implements` entry (`implements Shape<float64>`). The
+implementing methods are ordinary methods and are called as such. Violations:
+
+- a prototype with no matching method is `FS-DECL-0030`;
+- a method whose receiver, parameters, return type or visibility differ from the prototype is `FS-DECL-0025`;
+- a method implementing a prototype without `override` is `FS-DECL-0024`;
+- `override` on a method that overrides nothing (no implemented prototype and no non-private
+  base-class method of that name) is `FS-DECL-0023`;
+- a name in an `implements` list that is not an interface is `FS-DECL-0008`, and one in an
+  interface's `from` list is `FS-DECL-0036`;
+- an exported class that names an interface its module does not export is an error;
+- an interface that uses `Self` in a parameter or return type used as a type is `FS-DECL-0037`; any
+  other interface used as a type is still "not supported yet".
+
+Checks run after imports are merged, so interfaces and classes from other modules are covered.
+Conditional conformance (`where`) is not yet conditional: the class must declare every prototype.
+`override` on a method that overrides a base-class method is not required by the compiler yet.
 
 ### Abstract Classes and Methods
 
@@ -495,7 +518,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Copyable classes (`copyable class`)
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
-- [IN DEVELOPMENT] Interfaces (declarations parse; conformance checking and use are [PLANNED])
+- [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; use as a type, bounds on generics and `Equatable`/`Hashable` are [PLANNED])
 - [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
 - [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes

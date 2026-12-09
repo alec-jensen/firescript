@@ -278,6 +278,48 @@ class InterfaceMemberError(CompileTimeError):
     message_template = "{detail}"
 
 
+class NotAnInterfaceError(CompileTimeError):
+    code = "FS-DECL-0008"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class StrayOverrideError(CompileTimeError):
+    code = "FS-DECL-0023"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class MissingOverrideError(CompileTimeError):
+    code = "FS-DECL-0024"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class OverrideSignatureError(CompileTimeError):
+    code = "FS-DECL-0025"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class MissingInterfaceMethodError(CompileTimeError):
+    code = "FS-DECL-0030"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class FromNotInterfaceError(CompileTimeError):
+    code = "FS-DECL-0036"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class SelfInterfaceTypeError(CompileTimeError):
+    code = "FS-DECL-0037"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class IRVerificationError(Exception):
     """Internal compiler error: generated IR violates a validity rule.
 

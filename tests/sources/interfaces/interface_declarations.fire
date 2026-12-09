@@ -1,8 +1,8 @@
-// Interface declarations parse and compile: optional type parameters, a
-// `from` list, prototypes ending in `;` (including `Self`), and a class
-// `implements` list with `public override` methods. Nothing uses the
-// interfaces yet, so this only checks the declarations are accepted and the
-// program still runs.
+// Interface declarations compile: optional type parameters, a `from` list,
+// prototypes ending in `;` (including `Self`), and a class `implements` list
+// whose conformance is checked. The implementing class declares every
+// prototype (of `Shape` and of its `from` interfaces) as `public override`,
+// and its methods are ordinary calls.
 import @firescript/std.io.println;
 
 interface Named
@@ -40,6 +40,27 @@ class Circle implements Shape<float64>, Named
         return this.radius * this.radius * 3.0;
     }
 
+    public override fn merge(&this, &other: Circle) -> Circle
+    {
+        return Circle(this.radius + other.radius);
+    }
+
+    public override fn scale(&mut this, factor: float64) -> float64
+    {
+        this.radius = this.radius * factor;
+        return this.radius;
+    }
+
+    public override fn name(&this) -> string
+    {
+        return "Circle";
+    }
+
+    public override fn print(&this) -> void
+    {
+        println(this.radius);
+    }
+
     public fn describe(&this) -> string
     {
         return "circle";
@@ -69,6 +90,11 @@ fn main() -> void
     c: Circle = Circle(2.0);
     println(c.area());
     println(c.describe());
+    println(c.name());
+    println(c.scale(2.0));
+    c.print();
+    m: Circle = c.merge(Circle(1.0));
+    println(m.area());
     p: Plain = Plain(5);
     println(p.value2);
 }
@@ -76,5 +102,9 @@ fn main() -> void
 /* EXPECT
 12.000000
 circle
+Circle
+4.000000
+4.000000
+75.000000
 5
 */

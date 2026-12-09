@@ -28,6 +28,7 @@ from errors import (
     InvalidOperatorError,
     ControlFlowError,
     InvalidSuperError,
+    SelfInterfaceTypeError,
 )
 from .ast_node import ASTNode
 
@@ -178,6 +179,8 @@ class ParserBase:
         self.user_types: set[str] = set()
         # Names of interfaces declared in this file (no type of their own yet).
         self.user_interfaces: set[str] = set()
+        # The subset of those that use `Self` in a parameter or return type (decl.iface.8).
+        self.self_interfaces: set[str] = set()
         # User-defined enum registry: enum name -> {variant name -> [(field_name, field_type), ...]}
         # (declaration order preserved; empty list means a tag-only variant)
         self.user_enums: dict[str, dict[str, list[tuple[str, str]]]] = {}
@@ -357,9 +360,21 @@ class ParserBase:
             ):
                 # Reported once; parsing carries on as if it were a type so the
                 # rest of the declaration does not cascade.
-                self.invalid_type_error(
-                    f"Interface '{self.current_token.value}' cannot be used as a type yet", self.current_token
-                )
+                if self.current_token.value in self.self_interfaces:
+                    self.report_error(
+                        SelfInterfaceTypeError(
+                            detail=(
+                                f"Interface '{self.current_token.value}' uses 'Self' in a parameter or return "
+                                f"type and cannot be used as a type"
+                            ),
+                            source_file=self.filename,
+                        ),
+                        token=self.current_token,
+                    )
+                else:
+                    self.invalid_type_error(
+                        f"Interface '{self.current_token.value}' cannot be used as a type yet", self.current_token
+                    )
             elif not (self.current_token and (self._is_type_token(self.current_token) or deferred_ok)):
                 self.expected_token_error("type", self.current_token)
                 return None
