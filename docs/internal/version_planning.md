@@ -398,7 +398,7 @@ through the aliasing `get()` until T-IF-05b-4b); an implicit constructor of a su
 first in the parser but the inherited ones first in FIR (`Sub(Part("p"), 2)` is FIRV-T9); enums cannot
 be exported or imported.
 
-##### T-IF-05b-3: The `move x` keyword (S) — `done (uncommitted)`
+##### T-IF-05b-3: The `move x` keyword (S) — `done (e3c4933)`
 
 Depends on: T-IF-05b-2. Lexer, parser, operand rules (a whole local or by-value parameter),
 `MoveInst`, preprocessor and verifier. Legal but redundant while assignment still moves; rename the
