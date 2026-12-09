@@ -479,3 +479,20 @@ fn findAnswer(values: int32[]) -> void {
 Because `exit` returns `void`, the compiler does not know that the code after a call is unreachable.
 **TBD:** whether a call to `exit` ends control flow for the missing-return check
 ([[decl.fn.3]]), which needs a type for a function that never returns.
+
+## 11.10 Pair
+
+#### Static semantics
+
+r[lib.pair.1]
+`Pair<T, U>` is a class with the fields `first: T` and `second: U`. It is made with
+`Pair<T, U>(first, second)`, and has no [[copy hook]] and no [[drop hook]].
+
+r[lib.pair.2]
+`Pair<T, U>` is [[unpackable]]. Its parts are `first` and `second`, in that order.
+
+#### Notes
+
+`Pair` is the only unpackable type in this draft. A type added later states its parts in its own rule, and
+the rules of unpacking ([[stmt.unpack.3]]) apply to it unchanged. An unpackable type has no [[drop hook]],
+so that its parts can be moved out one by one.

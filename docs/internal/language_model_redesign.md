@@ -931,3 +931,15 @@ Decided 2026-12-01 (spec chapter 11, batch 1).
 - **Format specs** are Python's mini-language: `[[fill]align][sign][0][width][.precision][type]`, with
   `type` `d x X o b` for integers, `f e g` for floats, and `s` for strings; no thousands separator in 1.0.
 
+## 21. Unpacking [PLANNED]
+
+Decided 2026-12-08 (spec chapters 5 and 11).
+
+- **A list of variables unpacks a value**, in a declaration (`a: int32, b: int32 = pair;`) and in a `for`
+  clause (`for (i, name in source)`, annotations optional as for one variable). No parentheses, tuple
+  literals, or tuple types.
+- **`Pair` is the only unpackable type for now**, and joins the core contract because the language names
+  it. `CopyablePair` gets no support: it is being dropped (§1.5).
+- **Built to grow**: unpacking is defined over a type's ordered list of parts, never over "two fields".
+  Adding a type means stating its parts. How user classes would opt in is not designed yet.
+- One level only; a list declares new names and never assigns to existing ones.

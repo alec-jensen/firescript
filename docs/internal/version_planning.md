@@ -102,7 +102,7 @@ Confirmed by the owner. Design detail is in
 
 ## Interfaces slice (pulled forward from 0.9.0, ahead of 0.7.0)
 
-**Goal:** `Set<CopyablePair<int32, int32>> == Set<CopyablePair<int32, int32>>` and
+**Goal:** `Set<Pair<int32, int32>> == Set<Pair<int32, int32>>` and
 `list.contains(x)` on an `ArrayList` of any `Equatable` element work, built from
 real interfaces. This is a strict subset of the specification with static dispatch only, not a
 stopgap: nothing here should need to be torn out when the rest of 0.9.0 lands.
@@ -167,7 +167,7 @@ outcome here.
   `parser/base.py` (`_register_generic_instance`) and `flir/lowering.py` (monomorphization) are
   where past generic bugs were.
 - **Borrowing a copyable class** is rejected today ("borrowing is only allowed for Owned types"),
-  but `equals(&this, &other: Self)` must work on `CopyablePair`.
+  but `equals(&this, &other: Self)` must work on one.
 - A bad program must produce a diagnostic, never a "FIR/FLIR verification failed" error.
 
 ### Tasks
@@ -220,7 +220,7 @@ Built-in `Equatable` (`lib.eq.1`), with primitives and `string` conforming. `==`
 `Equatable` class calls `equals` (`!=` is its negation). `==` on a type parameter needs the bound;
 add bounds to standard library generics that compare. That tightening is a Breaking Change in the
 changelog. Make `&other: Self` work on copyable classes.
-**Done:** `==` on user classes and `CopyablePair`-shaped copyable classes; compile-fail for `==`
+**Done:** `==` on user classes, including copyable ones; compile-fail for `==`
 on a class that is not `Equatable` and on an unbounded `T`.
 
 #### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
@@ -237,8 +237,8 @@ tests unchanged; determinism passes; compile-fail for a non-`Hashable` key.
 #### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `todo`
 
 Depends on: T-IF-06.
-`where` clauses (slice decision 1), including the specification rule. `Pair` and `CopyablePair`
-are `Hashable` when both arguments are. `Set<T>` is `Equatable`: same size and every element of
+`where` clauses (slice decision 1), including the specification rule. `Pair`
+is `Hashable` when both arguments are. `Set<T>` is `Equatable`: same size and every element of
 one is in the other, whatever the insertion order.
 **Done:** the goal at the top of this slice runs, including sets built in different orders and
 after removals; `Set<Pair<T, U>>` with owned pairs compares correctly; compile-fail for comparing
@@ -253,7 +253,7 @@ Method-level `where` clauses (slice decision 8). Add `contains` to `ArrayList<T>
 an owned element and frees it twice. Update the specification (`lib.list.1`) and
 `docs/reference/std/collections.md`.
 **Done:** `contains` runs for primitives, `string`, a user `Equatable` class and
-`CopyablePair`; a list of a non-`Equatable` class still compiles and works as long as `contains`
+`Pair`; a list of a non-`Equatable` class still compiles and works as long as `contains`
 is not called; compile-fail when it is; list equality covers different lengths and orders.
 
 #### T-IF-09: Close the slice (S) — `todo`
@@ -263,6 +263,89 @@ Reference page for interfaces (add it to `mkdocs.yml`), status markers, the feat
 `CLAUDE.md`, changelog review, `.` completion showing interface methods on a bounded `T`, and an
 update to the 0.9.0 tables below saying what already landed.
 **Done:** `python tests/run.py --profile ci` passes.
+
+## Unpacking slice
+
+**Goal:** bind the parts of a value to separate names, first in `for-in`, then in declarations:
+
+```firescript
+for (i: int32, x: int32 in enumerate(list)) {
+```
+```firescript
+q: int32, r: int32 = divmod(7, 2);
+```
+
+**In:** `Pair`; `for-in` headers; variable declarations.
+**Out:** nested unpacking, `_` to discard a part, omitted types (`for (i, x in ...)`), assigning to
+existing variables, unpacking in parameters or `match`, tuple literals and tuple types, `enumerate`
+over arrays or strings.
+
+Independent of the Interfaces slice. Both edit the parser and `std/types`, so do not run them at
+the same time.
+
+**Specification:** [05 unpacking](../spec/05-statements.md) (`stmt.unpack.*`),
+[11 §11.10 Pair](../spec/11-core-library.md) (`lib.pair.*`); rationale in
+[language_model_redesign.md](language_model_redesign.md) §21. The rules are written but unverified.
+
+### Slice decisions
+
+Decided by the owner 2026-12-08:
+
+- **`Pair` only.** `CopyablePair` is being dropped and gets no unpacking support.
+- **Expandable.** The compiler keeps one table from a type to its ordered part names. Parsing,
+  checks and lowering loop over the parts and never assume two. A standard-library directive,
+  `@unpack(first, second)` on `Pair`, fills the table, so another type is added without touching the
+  checks or lowering.
+
+Where fsc is narrower than the specification until later releases (proposed, owner may edit):
+
+- Every variable needs a type: fsc has no unannotated `for-in` yet.
+- `Pair` is still imported from `std.types`: the core prelude does not exist yet.
+- Copyable parts are copied. Owned parts are read-only borrows, like `match` payload bindings, until
+  the 0.8.0 value model adds copying and moving them.
+- No reference-typed variables (0.8.0), and no comprehensions (not implemented).
+- `export` on an unpacking declaration is rejected (the specification leaves it TBD).
+
+### Tasks
+
+#### T-UP-01: Fix `break`/`continue` over a generator of owned values (S) — `todo`
+
+Depends on: nothing.
+`for (p: Pair<int32, int32> in enumerate(v))` with a `break` or `continue` in the body fails with
+an internal compiler error (FIRV-O3, `p` is not consumed). `_convert_for_in_generator` in
+`ast_to_fir.py` drops the loop value only on normal fall-through. Cover `return` from inside the
+loop as well, and the generator object itself on each exit.
+**Done:** each exit runs; regression test in `tests/sources/generators/`.
+
+#### T-UP-02: Check the `for-in` loop variable type (S) — `todo`
+
+Depends on: nothing.
+`for (p: int32 in enumerate(v))` fails with an internal compiler error (FLIRV-T5) instead of a
+diagnostic. Check the declared type against the element type for generators, arrays and strings.
+**Done:** compile-fail tests for each source kind, with the generator local and imported.
+
+#### T-UP-03: Unpack in `for-in` (M) — `todo`
+
+Depends on: T-UP-01, T-UP-02.
+Parse the binding list in `parse_for_statement`, add the directive to `std/types/pair.fire`, and
+lower to a hidden loop variable plus one binding per part at the top of the body. The element type
+is only reliable after the import merge, so do the checks there. Look at every consumer of
+`FOR_IN_STATEMENT` (preprocessor, `nullability.py`, semantic analyzer, LSP).
+**Done:** works over `enumerate`, an array of `Pair` and a user generator yielding `Pair`,
+including `break` and `continue`; compile-fail tests for wrong count, wrong type and a type that
+does not unpack; changelog, `docs/reference/std/collections.md` and the `CLAUDE.md` feature table.
+
+#### T-UP-04: Unpack in declarations (M) — `todo`
+
+Depends on: T-UP-03.
+`a: A, b: B = expr;` locally and at module level, with `expr` evaluated once. Reuse the checks and
+lowering from T-UP-03. `const` applies to the whole list, and `export` is rejected.
+**Done:** unpacking a call result and a named variable runs; the named variable stays usable; owned
+parts cannot be moved or outlive the value; compile-fail tests match T-UP-03; changelog and
+reference docs.
+
+`enumerate` reads elements with `get()`, so it stays unsafe for owned element types
+(`ArrayList<string>`). Unpacking does not change that.
 
 ## 0.7.0 — Chimera
 

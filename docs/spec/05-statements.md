@@ -5,7 +5,7 @@
 > verified until it is recorded in [review.json](review.json).
 
 A statement is a unit of execution. This chapter defines blocks and scopes, variable declarations,
-expression statements, the conditional and loop statements, `match`, and `return`. Assignment and
+unpacking, expression statements, the conditional and loop statements, `match`, and `return`. Assignment and
 `++`/`--` are in chapter 4, `throw` and `try` in chapter 8, and `yield` in chapter 6.
 
 ## 5.1 Blocks, scopes, and declarations
@@ -83,6 +83,83 @@ total: int32;
 
 r[stmt.decl.3]
 The initializer is evaluated, and its [[value]] becomes the [[value]] of the new [[binding]].
+
+### Unpacking
+
+#### Syntax
+
+r[stmt.unpack.1]
+A variable declaration may declare a list of variables, `a: A, b: B = initializer;`, optionally preceded
+by `final` or `const`, which then applies to every variable in the list. Each variable has its own type.
+
+```firescript valid
+low: int32, high: int32 = Pair<int32, int32>(1, 9);
+```
+
+r[stmt.unpack.2]
+A `for` clause ([[expr.iter.1]]) may name a list of variables instead of one, as in
+`for (i, name in source)`. Each variable may have its own annotation.
+
+#### Static semantics
+
+r[stmt.unpack.3]
+A list of variables unpacks a [[value]] of an [[unpackable]] type: the variable in each position receives
+the part in the same position. The core library contract states which types are [[unpackable]], and their
+parts ([[lib.pair.2]]).
+
+r[stmt.unpack.4]
+In a declaration whose initializer is a [[place]], each variable is initialized as it would be by its own
+declaration from that part of the [[place]]. When the initializer is not a [[place]], each variable takes its
+part by [[move]], and the unpacked [[value]] is not [[drop|dropped]] as a whole.
+
+r[stmt.unpack.5]
+In a `for` clause, the rules of [[expr.iter.2]] and [[expr.iter.3]] apply to each part as they would to an
+element: an unannotated variable is a [[shared reference]] to its part, a [[mutable reference]] to it, or
+its owner, according to the source.
+
+#### Legality
+
+r[stmt.unpack.6]
+A [[value]] unpacked into a list of variables MUST have an [[unpackable]] type (FS-STMT-0014).
+
+```firescript invalid FS-STMT-0014
+a: int32, b: int32 = 5;
+```
+
+r[stmt.unpack.7]
+The number of variables in the list MUST equal the number of parts (FS-STMT-0015).
+
+```firescript invalid FS-STMT-0015
+a: int32, b: int32, c: int32 = Pair<int32, int32>(1, 2);
+```
+
+r[stmt.unpack.8]
+The names in a list of variables MUST differ from one another (FS-STMT-0016).
+
+```firescript invalid FS-STMT-0016
+a: int32, a: int32 = Pair<int32, int32>(1, 2);
+```
+
+r[stmt.unpack.9]
+A variable of [[reference]] type in an unpacking declaration MUST have an initializer that is a [[place]]
+(FS-STMT-0017).
+
+```firescript invalid FS-STMT-0017
+a: &string, b: &string = Pair<string, string>("a", "b");
+```
+
+#### Dynamic semantics
+
+r[stmt.unpack.10]
+The initializer, or each element, is evaluated once. The variables are then initialized in the order of
+the list.
+
+#### Notes
+
+Unpacking is one level deep: a part that is itself unpackable is bound as a whole. A list of variables
+declares new names; it does not assign to existing ones.
+
+**TBD:** whether a module-level unpacking declaration can be exported (chapter 9).
 
 ### Expression statements
 

@@ -49,6 +49,9 @@ The type that the context of an expression requires, if it requires one (chapter
 d[place]
 An expression that designates storage: a [[binding]], a field of a place, or an element of a place.
 
+d[unpackable]
+Describes a type whose values can be unpacked into a list of variables. Such a type has a fixed, ordered list of at least two fields, its parts.
+
 d[value]
 The contents denoted by a [[binding]], a field, or an array element. Every type is a value type; a class instance is stored inline in the place that holds it.
 
