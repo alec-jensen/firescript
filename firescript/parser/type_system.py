@@ -495,6 +495,25 @@ class TypeSystemMixin(StatementsMixin):
             and type_name in (getattr(fn, "type_params", None) or [])
         )
 
+    def _is_user_value_type(self, type_name) -> bool:
+        """True for a class (also a generic instance or one that arrives with an import) or
+        an enum. `==` on such a type compiles only when it is Equatable, which is decided by
+        the semantic analyzer on the merged AST (interface_bounds.py), not here."""
+        if not isinstance(type_name, str) or type_name.endswith("[]") or type_name.endswith("?"):
+            return False
+        base = type_name.split("<", 1)[0]
+        return (
+            base in self.user_types
+            or base in self.user_enums
+            or base in self.generic_class_templates
+            or (
+                self.defer_undefined_identifiers
+                and base not in self.TYPE_TOKEN_NAMES
+                and base not in ("void", "null", "generator")
+                and base[:1].isupper()
+            )
+        )
+
     def _is_class_type_param(self, type_name) -> bool:
         """True if `type_name` is a type parameter of the generic class whose body is
         being parsed."""
@@ -1440,6 +1459,7 @@ class TypeSystemMixin(StatementsMixin):
                 or (left_type == right_type and left_type in {"string", "bool", "char"})
                 or (left_type == "null" or right_type == "null")
                 or (left_type == right_type and is_type_param)
+                or (left_type == right_type and self._is_user_value_type(left_type))
             ):
                 node_type_str = "bool"
             else:

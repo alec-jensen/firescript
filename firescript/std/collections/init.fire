@@ -142,7 +142,7 @@ export fn fs_rt_hash_string(&s: string) -> uint64 {
 
 export @owns_elements("_keys", "_cap", "states")
 @owns_elements("_values", "_cap", "states")
-class HashMap<K, V> {
+class HashMap<K: Equatable, V> {
     _keys: K[];
     _values: V[];
     states: uint8[];
@@ -307,7 +307,7 @@ class HashMap<K, V> {
 // addressing (linear probing, tombstones, capacity doubling at 70% load) and
 // the same hashable element types as HashMap's keys.
 export @owns_elements("_items", "_cap", "_states")
-class Set<T> {
+class Set<T: Equatable> {
     _items: T[];
     _states: uint8[];
     _cap: int32;

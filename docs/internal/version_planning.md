@@ -309,23 +309,29 @@ static parameters are used for inference. **Generic base classes do not parse** 
 Base<T>` and `class D from Base<int32>` are syntax errors today), so the base-class bound check
 (`_bcu_walk`, `base_class`) exists but is untested; see T-IF-04c.
 
-#### T-IF-04c: Generic base classes (size to be set) — `todo`
+#### T-IF-04c: Generic base classes (size to be set) — `todo` (deferred out of the interfaces slice)
 
-Depends on: T-IF-04b. Added 2026-12-09 while doing T-IF-04b: `class D<T: Named> from Base<T>` and
+Depends on: T-IF-04b. Deferred 2026-12-09: the slice goal does not need it. Added 2026-12-09 while doing T-IF-04b: `class D<T: Named> from Base<T>` and
 `class D from Base<int32>` are syntax errors (`_parse_class_definition` reads only an identifier after
 `from`), and `_register_generic_class_instance` registers every instance with no base class. Scope it
 (parse, inherited fields/methods with type arguments substituted, lowering) and split it if larger than
 M. Then add the compile-fail tests for a bound violated in base-class position, same-file and imported.
 
-#### T-IF-05: `Equatable` and `==` (M) — `todo`
+#### T-IF-05: `Equatable` and `==` (M) — `done (uncommitted)`
 
 Depends on: T-IF-04b.
 Built-in `Equatable` (`lib.eq.1`), with primitives and `string` conforming. `==`/`!=` on an
 `Equatable` class calls `equals` (`!=` is its negation). `==` on a type parameter needs the bound;
 add bounds to standard library generics that compare. That tightening is a Breaking Change in the
 changelog. Make `&other: Self` work on copyable classes.
+Confirmed 2026-12-09: `==`/`!=` on a class that is not `Equatable` is a compile error (no identity
+fallback); `!=` is the negation of `equals` and is not separately overridable; `HashMap<K, V>` and
+`Set<T>` get class-level `K: Equatable` / `T: Equatable` bounds now (T-IF-06 changes them to
+`Hashable`); primitives, `string`, `bool`, `char`, floats **and tag-only/data enums** count as
+`Equatable` through the compiler table, while arrays do not.
 **Done:** `==` on user classes, including copyable ones; compile-fail for `==`
 on a class that is not `Equatable` and on an unbounded `T`.
+**Notes for later tasks:** `Equatable` is declared in firescript syntax in `firescript/builtin_interfaces.py` (`BUILTIN_INTERFACE_SOURCE`, parsed once) and added to `SemanticAnalyzer.interface_defs` in `analyze`, so conformance, bounds, `from` and `implements` treat it like a user interface; `Hashable` (T-IF-06) is added the same way (name sets in that module drive the parser's reserved-name check and the "cannot be used as a type" error). Built-in conformance is a compiler table in `BoundsMixin._type_implements` (`EQUATABLE_PRIMITIVES`, enums via `_enum_is_equatable`: payload types must be Equatable). The `==`/`!=` check is `_check_equality_operands` (`interface_bounds.py`, called for `EQUALITY_EXPRESSION` in the semantic pass; FS-SEM-0014 for a non-Equatable class or enum, FS-TYPE-0017 for an unbounded `T`); the parser accepts same-type user-class/enum operands (`_is_user_value_type`, `type_system.py`) and leaves Equatable to the semantic pass. Lowering: `lower_binary` and `lower_method_call` (`flir/lowering.py`) use `_lower_eq_value`: a class calls `C.equals` (monomorphized), an enum calls a generated `<enum>__equals` (tag, then the active variant's fields), built-in types compare directly; `a.equals(b)` on a built-in type or enum is reached only through a bounded `T`. `Self` inside a class body now names the class (`_defining_class_name`, `parser/base.py`). `_validate_borrow` now accepts any user class, which fixes borrowing a copyable class (single-letter class names had been silently exempt as if type parameters). Enums had no `==` before this task (the planning text said they did): concrete enum `==`/`!=` now works through the same path. The array builtin methods `index`/`count` (`std/internal/builtin_arrays.fire`) are bounded `T: Equatable` (their call sites are generated, so the bound is not checked there: an array of a non-Equatable class would fail in lowering with a `LoweringError`, not a diagnostic). `ArrayList` compares nothing with `==`, so it is unbounded. For T-IF-06: `HashMap<K: Equatable, V>` / `Set<T: Equatable>` still hash through the fixed `_HASHABLE_TYPES` list, so `Set<UserEquatableClass>` passes the bound and then fails in lowering (`_lower_hash`) with a `LoweringError` until `Hashable` replaces it. For T-IF-05b: a temporary operand of `==` on an owned class (`mk(1) == mk(1)`) is not dropped (a leak, not a crash). The reserved name `Equatable` forced `interface_where_clauses.fire` to drop its own `interface Equatable` (it now uses the built-in).
 
 #### T-IF-05b: Remove the owned/copyable split (size to be set) — `todo`
 

@@ -5,6 +5,7 @@ from typing import Optional
 from enums import NodeTypes, CompilerDirective
 from .ast_node import ASTNode
 from .type_system import TypeSystemMixin
+from builtin_interfaces import BUILTIN_INTERFACE_NAMES
 from errors import InterfaceMethodBodyError, InterfaceMemberError, InvalidBoundError, MultipleVisibilityError
 
 
@@ -525,6 +526,8 @@ class DeclarationsMixin(TypeSystemMixin):
         """`Self` is a reserved type name: it cannot name a class, interface or type parameter."""
         if tok is not None and tok.value == "Self":
             self.invalid_expression_error("'Self' is a reserved type name", tok)
+        elif tok is not None and tok.value in BUILTIN_INTERFACE_NAMES and not self.allow_builtin_names:
+            self.invalid_expression_error(f"'{tok.value}' is a reserved built-in interface name", tok)
 
     def _parse_interface_ref(self, what: str):
         """Parse `Name` or `Name<TypeArgs>` naming an interface (in an `implements` or
@@ -1528,6 +1531,7 @@ class DeclarationsMixin(TypeSystemMixin):
         class_interface_bounds: dict[str, list] = {}
         prev_class_type_params = self._current_type_params
         prev_generic_class_name = self._current_generic_class_name
+        prev_defining_class = (self._defining_class_name, self._defining_class_params)
         if self.current_token and self.current_token.type == "LESS_THAN":
             self.advance()  # consume <
             while True:
@@ -1564,6 +1568,8 @@ class DeclarationsMixin(TypeSystemMixin):
             # Make type params visible while parsing the class body
             self._current_type_params = class_type_params.copy()
             self._current_generic_class_name = name_tok.value
+        self._defining_class_name = name_tok.value
+        self._defining_class_params = class_type_params.copy()
 
         base_class: Optional[str] = None
         if self.current_token and self.current_token.type == "FROM":
@@ -1964,6 +1970,7 @@ class DeclarationsMixin(TypeSystemMixin):
         # Restore previous type parameter context
         self._current_type_params = prev_class_type_params
         self._current_generic_class_name = prev_generic_class_name
+        self._defining_class_name, self._defining_class_params = prev_defining_class
 
         if class_type_params:
             # Generic class: store as a template, do NOT register as a concrete type yet.

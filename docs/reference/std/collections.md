@@ -202,6 +202,11 @@ println(ages.has("Bob"));      // false
 
 ### Key type restrictions
 
+`HashMap<K: Equatable, V>` and `Set<T: Equatable>` require an `Equatable` key or element type
+(see [Equatable and `==`](../type_system.md#equatable-and--)); a type that is not is the compile
+error `FS-TYPE-0012`, and a generic class that uses them declares the bound on its own type
+parameter (bounds are never inferred).
+
 `HashMap<K,V>` is restricted to a fixed hashable key set: integer types (`int8`..`uint64`),
 `bool`, `char`, and `string`. firescript has no `Hashable` trait to dispatch hashing
 through generically yet (planned for a future release alongside `Owned`/`Copyable`

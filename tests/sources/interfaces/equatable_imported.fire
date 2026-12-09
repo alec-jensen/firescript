@@ -1,0 +1,62 @@
+// `==` and `!=` on classes imported from another module that implement Equatable (owned
+// and copyable), an imported bounded function and class instantiated with them, and a
+// class of this file that implements Equatable used with the imported generics.
+import @firescript/std.io.println;
+import equatable_provider.{Tag, Id, allSame, Slot};
+
+class Mine implements Equatable
+{
+    public v: int32;
+
+    public fn Mine(&mut this, v: int32)
+    {
+        this.v = v;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.v == other.v;
+    }
+}
+
+t1: Tag = Tag("a");
+t2: Tag = Tag("a");
+t3: Tag = Tag("b");
+println(t1 == t2);
+println(t1 != t3);
+i1: Id = Id(1);
+i2: Id = Id(1);
+i3: Id = Id(2);
+println(i1 == i2);
+println(i1 != i3);
+println(allSame(t1, t3));
+println(allSame(i1, i2));
+println(allSame(7, 7));
+println(allSame("x", "y"));
+m1: Mine = Mine(4);
+m2: Mine = Mine(4);
+println(allSame(m1, m2));
+slot: Slot<Tag> = Slot<Tag>(Tag("z"));
+println(slot.holds(t1));
+slotId: Slot<Id> = Slot<Id>(i1);
+println(slotId.holds(i2));
+slotMine: Slot<Mine> = Slot<Mine>(Mine(4));
+println(slotMine.holds(m1));
+slotInt: Slot<int32> = Slot<int32>(9);
+println(slotInt.holds(9));
+
+/* EXPECT
+true
+true
+true
+true
+false
+true
+true
+false
+true
+false
+true
+true
+true
+*/

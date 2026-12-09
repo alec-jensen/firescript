@@ -424,6 +424,7 @@ class FIRToFLIRLowering:
         self.lowered_names: dict[tuple[str, tuple], str] = {}
         self.worklist: list[tuple[FIRFunction, dict[str, str], str]] = []
         self.destructors: dict[str, str] = {}  # concrete class key -> destroy fn name
+        self.enum_equals: dict[str, str] = {}  # enum equality function name -> itself (generated once)
         self.generators_lowered: set[str] = set()
         # concrete struct name -> (TypeDef, type_map) for destructor generation
         self.struct_sources: dict[str, tuple[TypeDef, dict[str, str]]] = {}
@@ -1103,6 +1104,14 @@ class FIRToFLIRLowering:
                 return
             raise LoweringError(f"unsupported string operator {op}")
 
+        if op in ("==", "!=") and not is_null_cmp:
+            # A class compares through its `equals` (Equatable), an enum by tag and payload.
+            eq_type = operand_type_str or lhs_type_str or rhs_type_str
+            if self._equality_typedef(eq_type) is not None:
+                eq = self._lower_eq_value(eq_type, lhs, rhs, ctx)
+                self.set_val(inst, eq if op == "==" else ctx.emit(Not(eq)), ctx)
+                return
+
         operand_type = self.lower_type_str(
             operand_type_str or lhs_type_str or rhs_type_str or "int32", ctx.type_map
         )
@@ -1183,6 +1192,97 @@ class FIRToFLIRLowering:
             self.set_val(inst, ctx.emit(BinOp(flir_op, BOOL, lhs, rhs, BOOL)), ctx)
             return
         raise LoweringError(f"unsupported binary operator {op}")
+
+    # -- Equatable equality (lib.eq.1) --------------------------------------
+
+    def _equality_typedef(self, type_str: str):
+        """The TypeDef of a class or enum type (also a generic instance), else None."""
+        t = (type_str or "").rstrip("?")
+        if not t or t.endswith("[]"):
+            return None
+        return self.typedefs.get(t.split("<")[0])
+
+    def _lower_eq_value(self, type_str: str, lhs: FValue, rhs: FValue, ctx: _FuncCtx) -> FValue:
+        """`lhs == rhs` as a bool for the concrete Equatable type `type_str`: a class calls its
+        `equals`, an enum compares tag and payload, the built-in value types compare directly."""
+        t = type_str.rstrip("?")
+        td = self._equality_typedef(t)
+        if td is not None and td.kind == "enum":
+            struct_name = self.struct_for_class_str(t, ctx.type_map)
+            return ctx.emit(Call(self.ensure_enum_equals(struct_name), [lhs, rhs], BOOL))
+        if td is not None:
+            base = t.split("<")[0]
+            type_args: list[str] = []
+            if "<" in t and t.endswith(">"):
+                type_args = self._split_type_args(t.split("<", 1)[1][:-1])
+            elif td.generic_params:
+                type_args = [ctx.type_map.get(p, p) for p in td.generic_params]
+            fir_name = f"{base}.equals"
+            if fir_name not in self.fir_funcs:
+                raise LoweringError(f"type '{t}' does not implement Equatable (no method {fir_name})")
+            lowered_name = self.request_function(fir_name, type_args)
+            return ctx.emit(Call(lowered_name, [lhs, rhs], BOOL))
+        if t == "string":
+            return self.rt_call("fs_rt_str_eq", [lhs, rhs], BOOL, ctx)
+        lowered = self.lower_type_str(t, ctx.type_map)
+        if lowered == F128:
+            return self.rt_call("fs_rt_f128_eq", [lhs, rhs], BOOL, ctx)
+        if lowered.kind == "ptr":
+            lowered = PTR
+        return ctx.emit(BinOp("eq", lowered, lhs, rhs, BOOL))
+
+    def ensure_enum_equals(self, struct_name: str) -> str:
+        """Generate (once) and return `<enum>__equals(a, b) -> bool`: equal tags, and for the
+        active variant every payload field equal."""
+        name = f"{struct_name}__equals"
+        if name in self.enum_equals:
+            return name
+        self.enum_equals[name] = name
+        type_def, type_map = self.struct_sources[struct_name]
+        struct = self.flir.struct(struct_name)
+        func = FLIRFunction(name, [("a", ptr_to(struct_name)), ("b", ptr_to(struct_name))], BOOL)
+        self.flir.add_function(func)
+        ctx = _FuncCtx(func, type_map)
+        ctx.block = func.new_block()
+        ctx.slot_types["a"] = ptr_to(struct_name)
+        ctx.slot_types["b"] = ptr_to(struct_name)
+        _, tag_ftype, tag_offset = struct.field("tag")
+        false_block = func.new_block()
+        true_block = func.new_block()
+
+        def tag_of(slot: str) -> FValue:
+            return ctx.emit(Load(tag_ftype, ctx.emit(SlotLoad(slot, ptr_to(struct_name))), tag_offset))
+
+        same_tag = func.new_block()
+        ctx.emit(Br(ctx.emit(BinOp("eq", tag_ftype, tag_of("a"), tag_of("b"), BOOL)), same_tag.id, false_block.id))
+        ctx.block = same_tag
+        for tag_index, variant in enumerate(type_def.variants):
+            if not variant.payload:
+                continue
+            tag_const = ctx.emit(ConstInt(str(tag_index), tag_ftype))
+            is_variant = ctx.emit(BinOp("eq", tag_ftype, tag_of("a"), tag_const, BOOL))
+            variant_block = func.new_block()
+            next_block = func.new_block()
+            ctx.emit(Br(is_variant, variant_block.id, next_block.id))
+            ctx.block = variant_block
+            layout = {fname: (ft, off) for fname, ft, off in struct.variant_layouts[variant.name]}
+            for fname, ftype in variant.payload:
+                lowered_ftype, offset = layout[fname]
+                fa = ctx.emit(Load(lowered_ftype, ctx.emit(SlotLoad("a", ptr_to(struct_name))), offset))
+                fb = ctx.emit(Load(lowered_ftype, ctx.emit(SlotLoad("b", ptr_to(struct_name))), offset))
+                concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
+                eq = self._lower_eq_value(concrete, fa, fb, ctx)
+                field_next = func.new_block()
+                ctx.emit(Br(eq, field_next.id, false_block.id))
+                ctx.block = field_next
+            ctx.emit(Jmp(true_block.id))
+            ctx.block = next_block
+        ctx.emit(Jmp(true_block.id))
+        ctx.block = true_block
+        ctx.emit(Ret(ctx.emit(ConstBool(True))))
+        ctx.block = false_block
+        ctx.emit(Ret(ctx.emit(ConstBool(False))))
+        return name
 
     # -- runtime traps ------------------------------------------------------
     #
@@ -2444,6 +2544,13 @@ class FIRToFLIRLowering:
             type_args = [ctx.type_map.get(p, p) for p in self.typedefs[base].generic_params]
 
         fir_name = f"{base}.{inst.method}"
+        if inst.method == "equals" and len(inst.operands) == 2 and fir_name not in self.fir_funcs:
+            # `Equatable.equals` of a built-in value type or an enum is `==` (lib.eq.1).
+            eq = self._lower_eq_value(
+                receiver_type, self.val(inst.operands[0], ctx), self.val(inst.operands[1], ctx), ctx
+            )
+            self.set_val(inst, eq, ctx)
+            return
         if fir_name not in self.fir_funcs:
             raise LoweringError(f"unknown method {fir_name}")
         lowered_name = self.request_function(fir_name, type_args)

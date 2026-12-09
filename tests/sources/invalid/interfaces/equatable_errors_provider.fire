@@ -1,0 +1,33 @@
+//@ helper
+// Provider for equatable_errors_imported.fire: an exported class that is not Equatable, an
+// exported Equatable class, and an exported bounded generic function and class.
+export class Plain
+{
+    public v: int32;
+
+    public fn Plain(&mut this, v: int32)
+    {
+        this.v = v;
+    }
+}
+
+export class Named implements Equatable
+{
+    public fn Named(&mut this) { }
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+}
+
+export fn needsEq<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a == b;
+}
+
+export class Wrap<T: Equatable>
+{
+    item: T;
+
+    public fn Wrap(&mut this, item: T)
+    {
+        this.item = item;
+    }
+}

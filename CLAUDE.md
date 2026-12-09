@@ -176,6 +176,7 @@ The table below reflects the **current implementation status** of major language
 | Class static methods | [IMPLEMENTED] |
 | Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
 | `&this` / `&mut this` borrow receivers (required on instance methods and constructors) | [IMPLEMENTED] |
+| Built-in `Equatable` interface (`==` / `!=` on `Equatable` classes, enums and bounded `T: Equatable`) | [IMPLEMENTED] |
 | Logical operators (`&&`, `||`, `!`) | [IMPLEMENTED] |
 | Exponentiation (`**`) | [IMPLEMENTED] |
 | Checked integer arithmetic and division (overflow / divide-by-zero trap, exit 101) | [IMPLEMENTED] |

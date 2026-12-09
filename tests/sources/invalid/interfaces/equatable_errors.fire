@@ -1,0 +1,75 @@
+// `==` and `!=` need `Equatable`: a class that does not implement it is not comparable
+// (FS-SEM-0014; there is no identity fallback), an unbounded type parameter has no `==`
+// (FS-TYPE-0017), and `T: Equatable` is not met by such a class or by an array (FS-TYPE-0012).
+import @firescript/std.io.println;
+
+class Plain
+{
+    public v: int32;
+
+    public fn Plain(&mut this, v: int32)
+    {
+        this.v = v;
+    }
+}
+
+class Named implements Equatable
+{
+    public fn Named(&mut this) { }
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+}
+
+fn same<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a == b;
+}
+
+fn unbounded<T>(&a: T, &b: T) -> bool
+{
+    return a == b;  //~ ERROR FS-TYPE-0017 @14
+}
+
+fn unboundedNe<T>(&a: T, &b: T) -> bool
+{
+    return a != b;  //~ ERROR FS-TYPE-0017 @14
+}
+
+class Holder<T>
+{
+    item: T;
+
+    public fn Holder(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn has(&this, &other: T) -> bool
+    {
+        return this.item == other;  //~ ERROR FS-TYPE-0017 @26
+    }
+}
+
+class Bounded<T: Equatable>
+{
+    item: T;
+
+    public fn Bounded(&mut this, item: T)
+    {
+        this.item = item;
+    }
+}
+
+a: Plain = Plain(1);
+b: Plain = Plain(1);
+println(a == b);  //~ ERROR FS-SEM-0014 @11
+println(a != b);  //~ ERROR FS-SEM-0014 @11
+n: Named = Named();
+m: Named = Named();
+println(n == m);
+println(same(n, m));
+println(same(a, b));  //~ ERROR FS-TYPE-0012 @9
+println(same<Plain>(a, b));  //~ ERROR FS-TYPE-0012 @9
+bp: Bounded<Plain> = Bounded<Plain>(a);  //~ ERROR FS-TYPE-0012 @1
+xs: int32[2] = [1, 2];
+ys: int32[2] = [1, 2];
+println(same(xs, ys));  //~ ERROR FS-TYPE-0012 @9

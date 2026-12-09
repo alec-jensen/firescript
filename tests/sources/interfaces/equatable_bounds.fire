@@ -1,0 +1,198 @@
+// `T: Equatable` is met by the built-in value types (primitives, string, char, bool,
+// floats), enums (tag-only and data) and classes implementing it. Inside the bounded
+// function or class `==`, `!=` and `a.equals(b)` all work, and one definition is
+// instantiated with several types in one program.
+import @firescript/std.io.println;
+
+class Name implements Equatable
+{
+    text: string;
+
+    public fn Name(&mut this, text: string)
+    {
+        this.text = text;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.text == other.text;
+    }
+}
+
+copyable class Cell implements Equatable
+{
+    public n: int32;
+
+    public fn Cell(&mut this, n: int32)
+    {
+        this.n = n;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.n == other.n;
+    }
+}
+
+enum Color { Red, Green }
+
+enum Shape
+{
+    Circle(radius: float64),
+    Label(name: string, id: int32),
+    Dot
+}
+
+fn same<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a == b;
+}
+
+fn differ<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a != b;
+}
+
+fn viaMethod<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a.equals(b);
+}
+
+class Holder<T: Equatable>
+{
+    item: T;
+
+    public fn Holder(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn isItem(&this, &other: T) -> bool
+    {
+        return this.item == other;
+    }
+
+    public fn isNotItem(&this, &other: T) -> bool
+    {
+        return this.item != other;
+    }
+
+    public fn equalsItem(&this, &other: T) -> bool
+    {
+        return this.item.equals(other);
+    }
+}
+
+fn red() -> Color
+{
+    return Color.Red;
+}
+
+println("int32");
+println(same(3, 3));
+println(same(3, 4));
+println(differ(3, 4));
+println(viaMethod<int32>(5, 5));
+
+println("string");
+println(same("a", "a"));
+println(same("a", "b"));
+println(viaMethod("x", "x"));
+
+println("other built-ins");
+println(viaMethod(2.5, 2.5));
+println(viaMethod(true, false));
+println(viaMethod('a', 'a'));
+
+println("classes");
+n1: Name = Name("ann");
+n2: Name = Name("ann");
+n3: Name = Name("bob");
+println(same(n1, n2));
+println(same(n1, n3));
+println(differ(n1, n3));
+println(viaMethod(n1, n3));
+c1: Cell = Cell(1);
+c2: Cell = Cell(1);
+println(same(c1, c2));
+println(differ(c1, c2));
+
+println("enums");
+r1: Color = Color.Red;
+r2: Color = Color.Red;
+g1: Color = Color.Green;
+println(same(r1, r2));
+println(same(r1, g1));
+println(r1 == r2);
+println(r1 != g1);
+s1: Shape = Shape.Label("hi", 3);
+s2: Shape = Shape.Label("hi", 3);
+s3: Shape = Shape.Label("hi", 4);
+s4: Shape = Shape.Circle(1.5);
+s5: Shape = Shape.Circle(1.5);
+s6: Shape = Shape.Dot;
+s7: Shape = Shape.Dot;
+println(viaMethod(s1, s2));
+println(viaMethod(s1, s3));
+println(same(s4, s5));
+println(same(s4, s1));
+println(same(s6, s7));
+
+println("bounded class");
+hi: Holder<int32> = Holder<int32>(5);
+println(hi.isItem(5));
+println(hi.isNotItem(5));
+println(hi.equalsItem(6));
+hs: Holder<string> = Holder<string>("q");
+println(hs.isItem("q"));
+hn: Holder<Name> = Holder<Name>(Name("ann"));
+println(hn.isItem(n2));
+println(hn.equalsItem(n3));
+hc: Holder<Cell> = Holder<Cell>(c1);
+println(hc.isItem(c2));
+he: Holder<Color> = Holder<Color>(red());
+println(he.isItem(r2));
+println(he.equalsItem(g1));
+
+/* EXPECT
+int32
+true
+false
+true
+true
+string
+true
+false
+true
+other built-ins
+true
+false
+true
+classes
+true
+false
+true
+false
+true
+false
+enums
+true
+false
+true
+true
+true
+false
+true
+false
+true
+bounded class
+true
+false
+false
+true
+true
+false
+true
+true
+false
+*/

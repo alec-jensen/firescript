@@ -4,12 +4,8 @@
 // checks the bounds yet; the declarations must simply be accepted. The class
 // still declares every prototype of its interfaces (conformance is checked
 // as if unconditional).
+// `Equatable` is built in.
 import @firescript/std.io.println;
-
-interface Equatable
-{
-    fn equals(&this, &other: Self) -> bool;
-}
 
 interface Hashable from Equatable
 {

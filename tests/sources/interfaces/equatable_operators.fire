@@ -1,0 +1,70 @@
+// `Equatable` is built in (no import). `==` and `!=` on a class that implements it call
+// `equals` (`!=` is the negation); the operands are borrowed, so they stay usable, also
+// for a copyable class. A class says `Self` for its own type in the signature.
+import @firescript/std.io.println;
+
+class Point implements Equatable
+{
+    public x: int32;
+    public y: int32;
+
+    public fn Point(&mut this, x: int32, y: int32)
+    {
+        this.x = x;
+        this.y = y;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.x == other.x && this.y == other.y;
+    }
+}
+
+copyable class Pixel implements Equatable
+{
+    public r: int32;
+    public g: int32;
+
+    public fn Pixel(&mut this, r: int32, g: int32)
+    {
+        this.r = r;
+        this.g = g;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.r == other.r && this.g == other.g;
+    }
+}
+
+a: Point = Point(1, 2);
+b: Point = Point(1, 2);
+c: Point = Point(3, 4);
+println(a == b);
+println(a != b);
+println(a == c);
+println(a != c);
+println(a.equals(c));
+// The operands were only borrowed.
+println(a.x + b.x + c.x);
+
+p: Pixel = Pixel(1, 2);
+q: Pixel = Pixel(1, 2);
+r: Pixel = Pixel(1, 3);
+println(p == q);
+println(p != r);
+println(p.equals(r));
+println(p.r + q.g + r.g);
+
+/* EXPECT
+true
+false
+false
+true
+false
+5
+true
+true
+false
+6
+*/

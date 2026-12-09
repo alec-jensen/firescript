@@ -1,0 +1,20 @@
+// With the classes and generics imported: `==` on an imported class that is not Equatable
+// (FS-SEM-0014), and `T: Equatable` of an imported function or class not met by such a
+// class or by an array (FS-TYPE-0012).
+import @firescript/std.io.println;
+import equatable_errors_provider.{Plain, Named, needsEq, Wrap};
+
+a: Plain = Plain(1);
+b: Plain = Plain(1);
+println(a == b);  //~ ERROR FS-SEM-0014 @11
+println(a != b);  //~ ERROR FS-SEM-0014 @11
+n: Named = Named();
+m: Named = Named();
+println(n == m);
+println(needsEq(n, m));
+println(needsEq(a, b));  //~ ERROR FS-TYPE-0012 @9
+println(needsEq<Plain>(a, b));  //~ ERROR FS-TYPE-0012 @9
+w: Wrap<Plain> = Wrap<Plain>(a);  //~ ERROR FS-TYPE-0012 @1
+xs: int32[2] = [1, 2];
+ys: int32[2] = [1, 2];
+println(needsEq(xs, ys));  //~ ERROR FS-TYPE-0012 @9

@@ -1,0 +1,16 @@
+// `Equatable` is built in: its name is reserved and it cannot be used as a type (its
+// `equals` takes `Self`).
+import @firescript/std.io.println;
+
+interface Equatable {  //~ ERROR FS-PARSE-0012 @11
+//~^ ERROR FS-SEM-0010 @11
+    fn equals(&this, &other: Self) -> bool;
+}
+
+class Equatable {  //~ ERROR FS-PARSE-0012 @7
+//~^ ERROR FS-SEM-0010 @7
+    public fn Equatable(&mut this) { }
+}
+
+x: Equatable = 1;  //~ ERROR FS-DECL-0037 @4
+//~^ ERROR FS-SEM-0002 @1

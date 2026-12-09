@@ -8,6 +8,7 @@ import re
 from typing import Optional, Dict, Set, List, Tuple
 from enum import Enum, auto
 
+from builtin_interfaces import get_builtin_interfaces
 from enums import NodeTypes
 from parser import ASTNode
 from nullability import NullabilityChecker
@@ -171,6 +172,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
         """
         # First pass: collect function signatures
         self._collect_function_signatures(self.ast)
+        self.interface_defs.update(get_builtin_interfaces())
         self._check_interface_conformance()
         self._check_generic_bound_declarations()
         self._check_bounded_class_uses()
@@ -1264,6 +1266,11 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
         # Allow borrowing of generic type parameters (T, U, etc.)
         if var_type and len(var_type) == 1 and var_type.isupper():
             return  # Generic type parameter - skip validation
+
+        # A copyable class may be borrowed too (`equals(&this, &other: Self)`, lib.eq.1): the
+        # borrow is a read-only view of the caller's value, with no ownership to give up.
+        if var_type and not is_array and var_type.split("<", 1)[0] in self.class_defs:
+            return
             
         if not is_owned(var_type, is_array):
             type_str = f"{var_type}[]" if is_array else var_type
@@ -1844,6 +1851,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
                             )
             for child in node.children:
                 self._analyze_node(child)
+
+        # `==` / `!=`: operands are only read; the operand type must be Equatable
+        elif node.node_type == NodeTypes.EQUALITY_EXPRESSION:
+            for child in node.children:
+                self._analyze_node(child)
+            self._check_equality_operands(node)
 
         # Default: recurse
         else:

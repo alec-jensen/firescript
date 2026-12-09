@@ -2,6 +2,7 @@ import logging
 from typing import Optional
 
 from lexer import Token
+from builtin_interfaces import BUILTIN_INTERFACE_NAMES, BUILTIN_SELF_INTERFACE_NAMES
 from utils.type_utils import split_type_args, substitute_type
 from utils.file_utils import get_line_and_coumn_from_index, get_line
 from enums import NodeTypes, CompilerDirective
@@ -178,9 +179,14 @@ class ParserBase:
         self.user_classes: dict[str, dict[str, str]] = {}
         self.user_types: set[str] = set()
         # Names of interfaces declared in this file (no type of their own yet).
-        self.user_interfaces: set[str] = set()
+        self.user_interfaces: set[str] = set(BUILTIN_INTERFACE_NAMES)
         # The subset of those that use `Self` in a parameter or return type (decl.iface.8).
-        self.self_interfaces: set[str] = set()
+        self.self_interfaces: set[str] = set(BUILTIN_SELF_INTERFACE_NAMES)
+        # The class whose definition is being parsed (so `Self` can name it) and its type parameters.
+        self._defining_class_name: Optional[str] = None
+        self._defining_class_params: list[str] = []
+        # Only the compiler's own parse of the built-in interface source may declare them.
+        self.allow_builtin_names: bool = False
         # User-defined enum registry: enum name -> {variant name -> [(field_name, field_type), ...]}
         # (declaration order preserved; empty list means a tag-only variant)
         self.user_enums: dict[str, dict[str, list[tuple[str, str]]]] = {}
@@ -265,6 +271,16 @@ class ParserBase:
                 or tok.value in self.generic_class_templates
             )
         return False
+
+    def _is_class_self(self, tok) -> bool:
+        """Whether `tok` is the reserved type name `Self` used inside a class definition."""
+        return bool(
+            tok is not None
+            and tok.type == "IDENTIFIER"
+            and tok.value == "Self"
+            and self._defining_class_name
+            and "Self" not in self._current_type_params
+        )
 
     def _normalize_type_name(self, tok: Token) -> str:
         """Normalize token.value to canonical firescript type name (handles legacy aliases)."""
@@ -375,12 +391,25 @@ class ParserBase:
                     self.invalid_type_error(
                         f"Interface '{self.current_token.value}' cannot be used as a type yet", self.current_token
                     )
-            elif not (self.current_token and (self._is_type_token(self.current_token) or deferred_ok)):
+            elif not (
+                self.current_token
+                and (self._is_type_token(self.current_token) or deferred_ok or self._is_class_self(self.current_token))
+            ):
                 self.expected_token_error("type", self.current_token)
                 return None
             type_tok = self.current_token
             self.advance()
             base = self._normalize_type_name(type_tok)
+            if self._is_class_self(type_tok):
+                # `Self` inside a class body names the class (`&other: Self`), as in an interface.
+                base = self._defining_class_name
+                if self._defining_class_params:
+                    composite = self._register_generic_class_instance(
+                        self._defining_class_name, list(self._defining_class_params), type_tok
+                    )
+                    if composite is None:
+                        return None
+                    base = composite
 
             if (
                 type_tok.type == "IDENTIFIER"

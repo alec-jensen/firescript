@@ -563,7 +563,7 @@ The following standard library types are planned but not yet implemented:
 
 ## Generics
 
-> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) and generic **classes** (`class C<T: A + B>`) are [IMPLEMENTED]; the built-in `Equatable`/`Hashable`/`Comparable` interfaces are [PLANNED] and are marked as such below.
+> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) and generic **classes** (`class C<T: A + B>`) are [IMPLEMENTED]; the built-in `Equatable` interface is [IMPLEMENTED] (see [Equatable and `==`](#equatable-and--)); `Hashable` and `Comparable` are [PLANNED].
 
 Generics allow you to write flexible, reusable code that works with multiple types while maintaining type safety. Instead of writing separate functions for each type, you write one generic function that works with any compatible type.
 
@@ -619,8 +619,35 @@ Rules:
 - A type argument, written (`show<Dog>(d)`) or inferred (`show(d)`), must implement every bound of its parameter, directly, through an interface's `from` chain, or through a base class. Otherwise it is the compile error `FS-TYPE-0012`. This is also checked for a function imported from another module.
 - A bound must be an interface, optionally with type arguments (`FS-TYPE-0013` otherwise, for example an unknown name, a class declared after the function, or an interface that its module does not export). A built-in type, `Union<...>` or a constraint alias keeps its meaning as a type constraint, and cannot be mixed with interfaces in one bound (`T: Named + Union<int32, int64>` is `FS-TYPE-0013`).
 - Calling a method on a value of type `T` that no bound provides is `FS-TYPE-0017`. This includes an unbounded `T`: `fn f<T>(&a: T) -> string { return a.name(); }` is an error.
-- Operators (`==`, `+`, `>` ...) on a value of type `T` are not yet tied to bounds; they work as before until `Equatable`/`Comparable` arrive.
+- `==` and `!=` on a value of type `T` need the bound `T: Equatable` (`FS-TYPE-0017` otherwise; see [Equatable and `==`](#equatable-and--)). Other operators (`+`, `>` ...) on a `T` are not yet tied to bounds; they work as before until `Comparable` and the numeric interfaces arrive.
 - The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods ([PLANNED]).
+
+#### Equatable and `==` [IMPLEMENTED]
+
+`Equatable` is built into the compiler: it needs no import and its name is reserved. It declares
+`fn equals(&this, &other: Self) -> bool`.
+
+```firescript
+class Point implements Equatable {
+    public x: int32;
+    public y: int32;
+    public fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }
+    public override fn equals(&this, &other: Self) -> bool {
+        return this.x == other.x && this.y == other.y;
+    }
+}
+
+fn same<T: Equatable>(&a: T, &b: T) -> bool {
+    return a == b;   // or a.equals(b)
+}
+```
+
+- `a == b` on a class that implements `Equatable` calls `a.equals(b)`, and `a != b` is `!a.equals(b)` (it cannot be overridden separately). Both operands are borrowed, so they are not moved or dropped; this also works for a `copyable` class. Both operands must have the same class.
+- `==` and `!=` on a class that does not implement `Equatable` is the compile error `FS-SEM-0014`: there is no comparison by identity.
+- Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
+- Inside a generic function or class, `==` and `!=` on a value of type `T` need `T: Equatable`; on an unbounded `T` they are `FS-TYPE-0017`.
+- `HashMap<K: Equatable, V>` and `Set<T: Equatable>` carry these bounds; a generic class that holds one declares the bound itself.
+- Calling `a.equals(b)` directly on a `string`, a primitive or an enum value (outside a bounded `T`) is not supported yet; write `a == b`.
 
 **Interface bounds on generic classes [IMPLEMENTED]:**
 
@@ -683,7 +710,7 @@ fn clamp<T: Intersection<Comparable, Union<int32, float64>>>(value: T, min: T, m
 
 - **Type unions** (`T: Union<int32, float64>`): When you want to explicitly list allowed types, simple and explicit — available today
 - **Constraint aliases** (`T: Numeric`): Named, reusable type unions — available today (see [Custom Type Constraints](#custom-type-constraints))
-- **Interface bounds** (`T: Named + Pairable`) [IMPLEMENTED] for generic functions: When you need types with specific capabilities, works with any class that implements the interfaces. The built-in `Comparable`/`Equatable` interfaces themselves are [PLANNED]
+- **Interface bounds** (`T: Named + Pairable`) [IMPLEMENTED] for generic functions: When you need types with specific capabilities, works with any class that implements the interfaces. The built-in `Equatable` interface is [IMPLEMENTED]; `Comparable` is [PLANNED]
 
 #### Type Union Constraints
 
@@ -751,7 +778,7 @@ The standard library defines common constraint aliases as type unions (in `fires
 - **`Integer`** — `SignedInteger | UnsignedInteger`
 - **`FloatingPoint`** — `float32 | float64 | float128`
 
-These are not yet importable from user code; for now, define equivalent constraint aliases in your own modules (see [Custom Type Constraints](#custom-type-constraints)). Interface-style constraints with behavioral requirements (`Comparable`, `Equatable`, etc.) are [PLANNED] as part of the interface system.
+These are not yet importable from user code; for now, define equivalent constraint aliases in your own modules (see [Custom Type Constraints](#custom-type-constraints)). Interface-style constraints with behavioral requirements: `Equatable` is [IMPLEMENTED] (use `T: Equatable`); `Comparable` and the numeric interfaces are [PLANNED].
 
 
 
@@ -1095,16 +1122,17 @@ Interfaces can inherit from other interfaces, creating a hierarchy of capabiliti
 
 ```firescript
 // Base interface
-interface Equatable {
-    fn equals(&this, &other: this) -> bool;
+interface Named {
+    fn name(&this) -> string;
 }
 
 // Child interface inherits parent's requirements
-interface Comparable from Equatable {
-    fn compare(&this, &other: this) -> int32;  // Returns -1, 0, or 1
+interface Greeter from Named {
+    fn greet(&this, greeting: string) -> string;
 }
 
-// Types implementing Comparable must also implement Equatable
+// Types implementing Greeter must also implement Named (the built-in Equatable
+// and its planned children Hashable and Comparable work the same way)
 ```
 
 #### Implementing Interfaces for Types

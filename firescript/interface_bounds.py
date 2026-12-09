@@ -25,15 +25,20 @@ constructor and static calls, nested type arguments, a base class) and every inf
 enclosing generic function or class meets a bound only if it is declared with it. Inside the
 class, a method call on `T` resolves through its bounds like a function's.
 
-Operators on a `T` are not covered (T-IF-05).
+`==` and `!=` (T-IF-05): both operands have one type, which must be Equatable: a primitive,
+`string`, an enum whose payloads are, a class implementing `Equatable` (FS-SEM-0014 otherwise),
+or a type parameter of the enclosing function or class bounded by `Equatable` (FS-TYPE-0017
+otherwise, `type.gen.11`). Other operators on a `T` are not covered.
 """
 import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
+from builtin_interfaces import EQUATABLE_PRIMITIVES
 from enums import NodeTypes
 from errors import (
     InvalidBoundError,
+    InvalidOperatorError,
     InvalidTypeError,
     TypeParameterMemberError,
     UnsatisfiedBoundError,
@@ -113,6 +118,11 @@ class BoundsMixin:
         """Whether the class type `concrete` (or one of its base classes) implements the
         interface `iname<iargs>`, directly or through an interface's `from` chain."""
         base, targs = self._split_type_args(concrete[:-1] if concrete.endswith("?") else concrete)
+        if iname == "Equatable" and not iargs:
+            if base in EQUATABLE_PRIMITIVES:
+                return True  # compiler table (lib.eq.1)
+            if base in self.enum_variants:
+                return self._enum_is_equatable(base, set())
         seen_classes: Set[str] = set()
         current: Optional[str] = base
         while current and current not in seen_classes:
@@ -133,6 +143,27 @@ class BoundsMixin:
                 return False
             current, targs = self._split_type_args(substitute_type(parent, subst))
         return False
+
+    def _enum_is_equatable(self, ename: str, visiting: Set[str]) -> bool:
+        """An enum is Equatable when every payload field type of every variant is (compiler
+        table, lib.eq.1: the tag and then the active variant's fields are compared)."""
+        if ename in visiting:
+            return True
+        visiting = visiting | {ename}
+        for fields in self.enum_variants.get(ename, {}).values():
+            for _fname, ftype in fields:
+                ftype = ftype[:-1] if ftype.endswith("?") else ftype
+                fbase = self._split_type_args(ftype)[0]
+                if ftype.endswith("[]"):
+                    return False
+                if fbase in EQUATABLE_PRIMITIVES:
+                    continue
+                if fbase in self.enum_variants:
+                    if not self._enum_is_equatable(fbase, visiting):
+                        return False
+                elif not self._type_implements(ftype, "Equatable", ()):
+                    return False
+        return True
 
     def _type_param_satisfies(self, tparam: str, iname: str, iargs: Tuple[str, ...], fn=None) -> bool:
         """Whether the bounds of the enclosing function's (or class's) type parameter `tparam`
@@ -373,6 +404,50 @@ class BoundsMixin:
         if any(tp not in mapping for tp in tparams):
             return
         self._bcu_check_instance(cname, [mapping[tp] for tp in tparams], ctx, node)
+
+    # -- `==` / `!=` (lib.eq.1, T-IF-05) ----------------------------------------------------
+
+    def _operand_type(self, node) -> Optional[str]:
+        t = getattr(node, "_tc_result", None)
+        if not (isinstance(t, str) and t):
+            t = self._type_of(node)
+        return t
+
+    def _check_equality_operands(self, node) -> None:
+        if len(node.children) != 2:
+            return
+        lt = self._operand_type(node.children[0])
+        rt = self._operand_type(node.children[1])
+        if not lt or lt != rt or lt == "null" or lt.endswith("?") or lt.endswith("[]"):
+            return
+        sf = getattr(node, "source_file", None)
+        index = getattr(node, "index", None)
+        fn = self._bounds_current_fn()
+        if fn is not None and lt in (getattr(fn, "type_params", None) or []):
+            if self._type_param_satisfies(lt, "Equatable", (), fn):
+                return
+            bounded = (getattr(fn, "interface_bounds", None) or {}).get(lt)
+            if bounded and not self._bounds_resolved(fn, lt):
+                return  # the bad bound is reported where it is declared
+            self._conf_report(
+                TypeParameterMemberError(
+                    detail=(
+                        f"Operator '{node.name}' cannot be applied to values of type '{lt}': "
+                        f"type parameter '{lt}' is not bounded by 'Equatable' (declare '{lt}: Equatable')"
+                    ),
+                    source_file=sf,
+                ),
+                index, sf,
+            )
+            return
+        base = self._split_type_args(lt)[0]
+        if base in EQUATABLE_PRIMITIVES:
+            return
+        if base in self.class_defs or base in self.enum_variants:
+            if not self._type_implements(lt, "Equatable", ()):
+                self._conf_report(
+                    InvalidOperatorError(operator=node.name, type_name=lt, source_file=sf), index, sf
+                )
 
     # -- method calls on a type parameter (type.gen.11) ----------------------------------
 

@@ -1,0 +1,52 @@
+//@ helper
+// Provider for equatable_imported.fire: exported classes (owned and copyable) implementing
+// Equatable, and an exported bounded generic function and class.
+export class Tag implements Equatable
+{
+    label: string;
+
+    public fn Tag(&mut this, label: string)
+    {
+        this.label = label;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.label == other.label;
+    }
+}
+
+export copyable class Id implements Equatable
+{
+    public value: int32;
+
+    public fn Id(&mut this, value: int32)
+    {
+        this.value = value;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.value == other.value;
+    }
+}
+
+export fn allSame<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a == b;
+}
+
+export class Slot<T: Equatable>
+{
+    item: T;
+
+    public fn Slot(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn holds(&this, &other: T) -> bool
+    {
+        return this.item == other;
+    }
+}

@@ -30,7 +30,7 @@ fn fs_rt_array_size<T>(&arr: T[], len: int32) -> int32 {
 }
 
 @builtin_method("array", "index", needs_length=true)
-fn fs_rt_array_index<T>(&arr: T[], len: int32, needle: T) -> int32 {
+fn fs_rt_array_index<T: Equatable>(&arr: T[], len: int32, needle: T) -> int32 {
     i: int32 = 0;
     while (i < len) {
         if (arr[i] == needle) {
@@ -42,7 +42,7 @@ fn fs_rt_array_index<T>(&arr: T[], len: int32, needle: T) -> int32 {
 }
 
 @builtin_method("array", "count", needs_length=true)
-fn fs_rt_array_count<T>(&arr: T[], len: int32, needle: T) -> int32 {
+fn fs_rt_array_count<T: Equatable>(&arr: T[], len: int32, needle: T) -> int32 {
     i: int32 = 0;
     n: int32 = 0;
     while (i < len) {
