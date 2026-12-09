@@ -1,0 +1,16 @@
+// A call into another module is checked against the declared type once the
+// import is merged: explicit and inferred type arguments, a non-generic
+// function, and a method of an imported generic class.
+import generics_return_type_provider.Cell;
+import generics_return_type_provider.Maker;
+import generics_return_type_provider.build;
+import generics_return_type_provider.same;
+import generics_return_type_provider.num;
+
+wrongCell: Cell<string> = build<int32>(7);  //~ ERROR FS-SEM-0002 @1
+wrongInferred: Cell<string> = build(7);  //~ ERROR FS-SEM-0002 @1
+wrongExplicit: string = same<int32>(7);  //~ ERROR FS-SEM-0002 @1
+wrongPlain: string = same(7);  //~ ERROR FS-SEM-0002 @1
+wrongNonGeneric: string = num();  //~ ERROR FS-SEM-0002 @1
+maker: Maker<int32> = Maker<int32>(1);
+wrongMethod: Cell<string> = maker.wrap();  //~ ERROR FS-SEM-0002 @1

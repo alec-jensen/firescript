@@ -33,3 +33,13 @@ export fn build<T>(v: T) -> Cell<T>
 {
     return Cell<T>(v);
 }
+
+export fn same<T>(v: T) -> T
+{
+    return v;
+}
+
+export fn num() -> int32
+{
+    return 1;
+}

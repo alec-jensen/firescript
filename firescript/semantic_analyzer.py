@@ -11,8 +11,8 @@ from enum import Enum, auto
 from enums import NodeTypes
 from parser import ASTNode
 from nullability import NullabilityChecker
-from errors import CompileTimeError, SemanticError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
-from utils.type_utils import is_owned
+from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
+from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
 from utils.file_utils import get_line_and_coumn_from_index, get_line
 
@@ -164,6 +164,7 @@ class SemanticAnalyzer:
         self._collect_function_signatures(self.ast)
         if self.check_references:
             self._check_class_hierarchy()
+            self._resolve_deferred_generic_calls(self.ast)
 
         # Second pass: analyze ownership and borrows
         self._analyze_node(self.ast)
@@ -344,6 +345,114 @@ class SemanticAnalyzer:
                 )
             elif kind == "range":
                 self._invalid_type(detail, arg)
+
+    def _resolve_deferred_generic_calls(self, node: Optional[ASTNode]) -> None:
+        """`build<int32>(7)` on a function from another module is parsed as a
+        generic class constructor, because the parser cannot tell the two
+        apart before the import is merged. Now that it can, turn a call whose
+        base name is a generic function into an ordinary call with explicit
+        type arguments; a call on a class gets its instance type."""
+        if node is None:
+            return
+        if node.node_type == NodeTypes.FUNCTION_CALL and "<" in node.name:
+            base, targs = self._split_type_args(node.name)
+            fdef = self.function_defs.get(base)
+            if fdef is not None and base not in self.class_defs:
+                node.name = base
+                node.type_args = targs
+                node.return_type = None
+            elif base in self.class_defs:
+                node.return_type = node.name
+        for child in node.children or []:
+            self._resolve_deferred_generic_calls(child)
+
+    def _deferred_call_type(self, node: Optional[ASTNode]) -> Optional[str]:
+        """The type a call into another module produces, from the callee's
+        declared return type with type arguments substituted; None when the
+        callee, a type argument or the receiver cannot be resolved."""
+        if node is None:
+            return None
+        if node.node_type == NodeTypes.FUNCTION_CALL:
+            fdef = self.function_defs.get(node.name)
+            if fdef is None:
+                # Only an explicit instantiation (`Box<int32>(1)`): a bare
+                # generic constructor's type arguments are inferred later.
+                base = node.name.split("<", 1)[0]
+                return node.name if "<" in node.name and base in self.class_defs else None
+            ret = fdef.return_type
+            if not ret:
+                return None
+            tparams = list(getattr(fdef, "type_params", []) or [])
+            if not tparams:
+                return ret
+            targs = list(getattr(node, "type_args", []) or [])
+            if len(targs) != len(tparams):
+                mapping: Dict[str, str] = {}
+                params = [c for c in fdef.children if c.node_type == NodeTypes.PARAMETER]
+                for param, arg in zip(params, node.children):
+                    if param.var_type not in tparams:
+                        continue
+                    actual = self._type_of(arg)
+                    if actual is None:
+                        return None
+                    if param.is_array and actual.endswith("[]"):
+                        actual = actual[:-2]
+                    if mapping.setdefault(param.var_type, actual) != actual:
+                        return None
+                if any(tp not in mapping for tp in tparams):
+                    return None
+                targs = [mapping[tp] for tp in tparams]
+            return substitute_type(ret, dict(zip(tparams, targs)))
+        if node.node_type == NodeTypes.METHOD_CALL and node.children:
+            receiver_type = self._type_of(node.children[0]) or self._deferred_call_type(node.children[0])
+            if receiver_type is None or receiver_type.endswith("[]"):
+                return None
+            base, targs = self._split_type_args(receiver_type)
+            cdef = self.class_defs.get(base)
+            mdef = self.method_defs.get((base, node.name))
+            if cdef is None or mdef is None or getattr(mdef, "type_params", None):
+                return None
+            ret = getattr(mdef, "return_type", None)
+            if not ret or getattr(mdef, "is_constructor", False) or bool(getattr(mdef, "is_static", False)):
+                return None
+            cparams = list(getattr(cdef, "type_params", []) or [])
+            if len(cparams) != len(targs):
+                return None
+            return substitute_type(ret, dict(zip(cparams, targs)))
+        return None
+
+    def _check_deferred_initializer(self, node: ASTNode) -> None:
+        """A variable declared from a call into another module: the parser
+        could not compare the declared type with the call's type before the
+        import was merged."""
+        init = node.children[0] if node.children else None
+        if (
+            init is None
+            or init.node_type not in (NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL)
+        ):
+            return
+        actual = self._deferred_call_type(init)
+        declared = f"{node.var_type}[]" if node.is_array else (node.var_type or "")
+        if actual is None or not declared:
+            return
+        if any(tp in re.findall(r"\w+", actual) for tp in self._enclosing_type_params()):
+            return
+        kind, _ = self._argument_problem(declared, bool(node.is_nullable), init, actual, False)
+        if kind == "mismatch":
+            self.report_error(
+                FsTypeError(
+                    detail=f"Type mismatch for variable '{node.name}'. Expected {declared}, got {actual}",
+                    source_file=self.source_file,
+                ),
+                node,
+            )
+
+    def _enclosing_type_params(self) -> Set[str]:
+        """Every type parameter name declared by a function or class here."""
+        params: Set[str] = set()
+        for d in [*self.function_defs.values(), *self.class_defs.values()]:
+            params |= set(getattr(d, "type_params", []) or [])
+        return params
 
     def _is_known_callee(self, name: str) -> bool:
         from parser.base import ParserBase
@@ -1231,6 +1340,9 @@ class SemanticAnalyzer:
                 if init_expr.node_type == NodeTypes.IDENTIFIER:
                     self._mark_moved(init_expr.name, node)
             
+            if self.check_references:
+                self._check_deferred_initializer(node)
+
             # Register the new binding
             self._register_binding(node.name, node.var_type, node.is_array, node)
         

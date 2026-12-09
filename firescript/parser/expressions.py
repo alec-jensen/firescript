@@ -626,6 +626,10 @@ class ExpressionsMixin(ParserBase):
                         arguments = self._parse_argument_list()
                         node = ASTNode(NodeTypes.FUNCTION_CALL, token, composite_name, arguments, token.index)
                         node.return_type = composite_name
+                        # The name may be a generic function from another
+                        # module, not a class: the semantic analyzer decides
+                        # once the imports are merged.
+                        node.deferred_generic = True
                         continue
                     else:
                         # Not a generic function or class, this is a comparison operator

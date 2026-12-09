@@ -1013,7 +1013,7 @@ class TypeSystemMixin(StatementsMixin):
                     if applied:
                         if lit_err:
                             self.invalid_type_error(lit_err, node.children[0].token or node.token)
-                    elif declared_type != init_base:
+                    elif declared_type != init_base and not getattr(node.children[0], "deferred_generic", False):
                         # Strict: no implicit coercions between numeric families
                         self.type_error(
                             f"Type mismatch for variable '{node.name}'. Expected {declared_type}, got {initializer_type}",
