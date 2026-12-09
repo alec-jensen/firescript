@@ -317,7 +317,7 @@ Depends on: T-IF-04b. Deferred 2026-12-09: the slice goal does not need it. Adde
 (parse, inherited fields/methods with type arguments substituted, lowering) and split it if larger than
 M. Then add the compile-fail tests for a bound violated in base-class position, same-file and imported.
 
-#### T-IF-05: `Equatable` and `==` (M) — `done (uncommitted)`
+#### T-IF-05: `Equatable` and `==` (M) — `done (d9f34b7)`
 
 Depends on: T-IF-04b.
 Built-in `Equatable` (`lib.eq.1`), with primitives and `string` conforming. `==`/`!=` on an
