@@ -353,7 +353,7 @@ enums; copyable classes are already inline (only owned classes and enums are hea
 with a string field is copied bitwise today (shared string); hooks need a visibility exemption in
 `member_visibility.py`; `Point(1, 2)` relies on the implicit all-fields constructor.
 
-##### T-IF-05b-1: Derived predicates and hook declarations (M) — `todo`
+##### T-IF-05b-1: Derived predicates and hook declarations (M) — `done (uncommitted)`
 
 Depends on: T-IF-05. New internal module computing *trivially copyable*, *needs destructor* and
 *copyable / move-only* per concrete instantiation from fields, arrays, generators, the `unique` flag

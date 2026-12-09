@@ -1,0 +1,8 @@
+//@ helper
+// Provider for hook_declaration_errors_imported.fire: a class with an invalid copy hook.
+export class WrongCopy
+{
+    public x: int32;
+
+    fn copy(&this, n: int32) -> WrongCopy { return WrongCopy(1); }
+}

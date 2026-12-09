@@ -1,0 +1,72 @@
+// The `copy` and `drop` hook declarations: a method named `copy` or `drop` must have the
+// hook signature (FS-VAL-0016, FS-VAL-0015), a hook takes no visibility modifier
+// (FS-DECL-0005), and `unique` applies only to classes (FS-DECL-0003).
+class CopyWithParam
+{
+    x: int32;
+
+    fn copy(&this, n: int32) -> CopyWithParam { return this; }  //~ ERROR FS-VAL-0016
+}
+
+class CopyWrongReturn
+{
+    x: int32;
+
+    fn copy(&this) -> int32 { return 1; }  //~ ERROR FS-VAL-0016
+}
+
+class CopyMutReceiver
+{
+    x: int32;
+
+    fn copy(&mut this) -> CopyMutReceiver { return this; }  //~ ERROR FS-VAL-0016
+}
+
+class CopyStatic
+{
+    x: int32;
+
+    static fn copy() -> CopyStatic { return CopyStatic(1); }  //~ ERROR FS-VAL-0016
+}
+
+unique class DropWithReturn
+{
+    x: int32;
+
+    fn drop(&mut this) -> int32 { return 1; }  //~ ERROR FS-VAL-0015
+}
+
+unique class DropSharedReceiver
+{
+    x: int32;
+
+    fn drop(&this) { }  //~ ERROR FS-VAL-0015
+}
+
+unique class DropWithParam
+{
+    x: int32;
+
+    fn drop(&mut this, n: int32) { }  //~ ERROR FS-VAL-0015
+}
+
+class PublicCopyHook
+{
+    x: int32;
+
+    public fn copy(&this) -> PublicCopyHook { return PublicCopyHook(1); }  //~ ERROR FS-DECL-0005
+}
+
+unique class PrivateDropHook
+{
+    x: int32;
+
+    private fn drop(&mut this) { }  //~ ERROR FS-DECL-0005
+}
+
+unique interface Shape  //~ ERROR FS-DECL-0003
+{
+    fn area(&this) -> int32;
+}
+
+unique enum Color { Red, Green }  //~ ERROR FS-DECL-0003

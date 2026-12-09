@@ -140,6 +140,7 @@ class VisibilityMixin:
             owner = self._vis_class_of(node.children[0])
             if owner is not None:
                 member = self._vis_find_member(owner, node.name, want_field=False)
+                self._check_drop_hook_call(node, member, node.name)
                 self._vis_check_access(node, member, "Method", node.name, owner)
         elif nt == NodeTypes.TYPE_METHOD_CALL:
             class_name = _strip_generic(getattr(node, "class_name", None))

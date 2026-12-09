@@ -1,0 +1,23 @@
+//@ helper
+// Provider for hook_errors_imported.fire: exported classes that break the hook rules.
+// The importing file reports them (after the merge), at their own location here.
+export class DropOnly
+{
+    handle: int32;
+
+    fn drop(&mut this) { }
+}
+
+export unique class UniqueWithCopy
+{
+    id: int32;
+
+    fn copy(&this) -> UniqueWithCopy { return UniqueWithCopy(this.id); }
+}
+
+export unique class Handle
+{
+    public id: int32;
+
+    fn drop(&mut this) { }
+}

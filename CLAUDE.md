@@ -214,4 +214,5 @@ The table below reflects the **current implementation status** of major language
 | Built-in `input()` function | Removed in 0.5.0 |
 | `enum` declarations, tag-only and named-data-payload variants (`Circle(float64 radius)`) | [IMPLEMENTED] |
 | Generic enums (`enum Option<T>`) | [PLANNED] |
+| `unique class`, `copy` / `drop` hook declarations (parsed and checked; hooks not yet called) | [IN DEVELOPMENT] |
 | `match` expressions, statement and value-producing forms | [IMPLEMENTED] |

@@ -6,7 +6,10 @@ from enums import NodeTypes, CompilerDirective
 from .ast_node import ASTNode
 from .type_system import TypeSystemMixin
 from builtin_interfaces import BUILTIN_INTERFACE_NAMES
-from errors import InterfaceMethodBodyError, InterfaceMemberError, InvalidBoundError, MultipleVisibilityError
+from errors import (
+    HookVisibilityError, InterfaceMethodBodyError, InterfaceMemberError, InvalidBoundError,
+    InvalidCopyHookError, InvalidDropHookError, ModifierNotApplicableError, MultipleVisibilityError,
+)
 
 
 class DeclarationsMixin(TypeSystemMixin):
@@ -625,6 +628,67 @@ class DeclarationsMixin(TypeSystemMixin):
                     return
             self.advance()
 
+    def _check_hook_declaration(self, method_node, class_name: str, name_tok, is_static: bool, vis_tok) -> None:
+        """Recognize the `copy(&this) -> Self` and `drop(&mut this)` hooks (value.copy.2,
+        value.drop.12). A method with either name and any other signature is an error
+        (FS-VAL-0016, FS-VAL-0015); a hook takes no visibility modifier (FS-DECL-0005) and
+        is exempt from the private-by-default rule, so the node is marked public."""
+        hook = name_tok.value
+        params = [c for c in method_node.children if c.node_type == NodeTypes.PARAMETER]
+        receiver = params[0] if params and params[0].name == "this" else None
+        problems: list[str] = []
+        if is_static:
+            problems.append("it is static")
+        if receiver is None or not getattr(receiver, "is_borrowed", False):
+            problems.append("the receiver must be `&this`" if hook == "copy" else "the receiver must be `&mut this`")
+        elif hook == "copy" and getattr(receiver, "is_mutable_borrow", False):
+            problems.append("the receiver must be `&this`")
+        elif hook == "drop" and not getattr(receiver, "is_mutable_borrow", False):
+            problems.append("the receiver must be `&mut this`")
+        if len(params) > 1:
+            problems.append("it takes no parameters besides the receiver")
+        ret = method_node.return_type or "void"
+        if hook == "copy":
+            if ret.replace(" ", "") not in ("Self", class_name) and not ret.startswith(class_name + "<"):
+                problems.append(f"it must return '{class_name}'")
+        elif ret != "void":
+            problems.append("it must not return a value")
+        if problems:
+            if hook == "copy":
+                err = InvalidCopyHookError(
+                    detail=(
+                        f"A method named 'copy' must be the copy hook `fn copy(&this) -> {class_name}`: "
+                        + "; ".join(problems)
+                    ),
+                    source_file=self.filename,
+                )
+            else:
+                err = InvalidDropHookError(
+                    detail=(
+                        "A method named 'drop' must be the drop hook `fn drop(&mut this)`: "
+                        + "; ".join(problems)
+                    ),
+                    source_file=self.filename,
+                )
+            self.report_error(err, token=name_tok)
+            return
+        if vis_tok is not None:
+            self.report_error(
+                HookVisibilityError(
+                    detail=f"The '{hook}' hook takes no visibility modifier; remove '{vis_tok.value}'",
+                    source_file=self.filename,
+                ),
+                token=vis_tok,
+            )
+        setattr(method_node, "hook_kind", hook)
+        setattr(method_node, "visibility", "public")
+        setattr(method_node, "is_public", True)
+
+    def _unique_precedes_non_class(self) -> bool:
+        """Whether the current `unique` modifier is followed by `interface` or `enum`."""
+        nxt = self.peek(1)
+        return bool(nxt and nxt.type in ("INTERFACE", "ENUM"))
+
     def _parse_interface_definition(self):
         """Parse: 'interface' Name ['<' T, ... '>'] ['from' I, J] '{' prototypes '}'
 
@@ -1014,7 +1078,19 @@ class DeclarationsMixin(TypeSystemMixin):
                 self._pending_export = True
                 continue
             # Class definition (with optional 'copyable' annotation)
-            if self.current_token.type == "CLASS" or self.current_token.type == "COPYABLE":
+            if self.current_token.type == "UNIQUE" and self._unique_precedes_non_class():
+                # `unique interface` / `unique enum`: the modifier does not apply (FS-DECL-0003);
+                # report it and parse the declaration normally.
+                self.report_error(
+                    ModifierNotApplicableError(
+                        detail="The modifier 'unique' applies only to classes",
+                        source_file=self.filename,
+                    ),
+                    token=self.current_token,
+                )
+                self.advance()
+                continue
+            if self.current_token.type in ("CLASS", "COPYABLE", "UNIQUE"):
                 cls = self._parse_class_definition()
                 if cls:
                     if getattr(self, "_pending_export", False):
@@ -1072,7 +1148,7 @@ class DeclarationsMixin(TypeSystemMixin):
                     self._skip_comment()
                 if not (
                     self.current_token
-                    and self.current_token.type in ("FN", "CLASS", "COPYABLE")
+                    and self.current_token.type in ("FN", "CLASS", "COPYABLE", "UNIQUE")
                 ):
                     self.invalid_expression_error(
                         "Decorators may only precede a function or class definition", self.current_token
@@ -1085,7 +1161,7 @@ class DeclarationsMixin(TypeSystemMixin):
                 if stmt is not None and decorators:
                     setattr(stmt, "decorators", decorators)
                     self._validate_builtin_method_decorators(stmt, decorators)
-            elif decorators and self.current_token.type in ("CLASS", "COPYABLE"):
+            elif decorators and self.current_token.type in ("CLASS", "COPYABLE", "UNIQUE"):
                 stmt = self._parse_class_definition()
                 if stmt is not None:
                     setattr(stmt, "decorators", decorators)
@@ -1503,11 +1579,21 @@ class DeclarationsMixin(TypeSystemMixin):
 
     def _parse_class_definition(self):
         """Parse a class definition: [copyable] class Name[<T, U>] [from Base] { <type> <field>; ... }"""
-        # Check for optional 'copyable' annotation
+        # Check for optional 'copyable' / 'unique' modifiers (either order)
         is_copyable = False
-        if self.current_token and self.current_token.type == "COPYABLE":
-            is_copyable = True
+        is_unique = False
+        unique_tok = None
+        while self.current_token and self.current_token.type in ("COPYABLE", "UNIQUE"):
+            if self.current_token.type == "COPYABLE":
+                is_copyable = True
+            else:
+                if is_unique:
+                    self.invalid_expression_error("Duplicate modifier 'unique'", self.current_token)
+                is_unique = True
+                unique_tok = self.current_token
             self.advance()
+        if is_unique and is_copyable:
+            self.invalid_expression_error("A class cannot be both 'copyable' and 'unique'", unique_tok)
         
         class_tok = self.consume("CLASS")
         if class_tok is None:
@@ -1702,6 +1788,10 @@ class DeclarationsMixin(TypeSystemMixin):
                         return_type_value = ret_parsed.base + ("[]" if ret_parsed.is_array else "")
                         if ret_parsed.is_nullable and not ret_parsed.is_array:
                             return_type_value += "?"
+                elif method_name_tok.value == "drop" and not is_constructor and not local_is_static:
+                    # The `drop` hook returns nothing and is written without `->`
+                    # (docs/spec/07-values.md, value.drop.12).
+                    return_type_value = "void"
                 elif not is_constructor:
                     self.expected_token_error("'->' return type after ')'", self.current_token)
                     return None
@@ -1800,6 +1890,10 @@ class DeclarationsMixin(TypeSystemMixin):
                 setattr(method_node, "is_override", local_override_tok is not None)
                 setattr(method_node, "where_bounds", method_where)
                 setattr(method_node, "where_tokens", method_where_tokens)
+                if method_name_tok.value in ("copy", "drop") and not is_constructor:
+                    self._check_hook_declaration(
+                        method_node, name_tok.value, method_name_tok, local_is_static, local_vis_tok
+                    )
                 methods.append(method_node)
                 continue
 
@@ -1960,6 +2054,7 @@ class DeclarationsMixin(TypeSystemMixin):
         cls_node = ASTNode(NodeTypes.CLASS_DEFINITION, name_tok, name_tok.value, [*all_fields, *all_methods], name_tok.index)
         setattr(cls_node, "base_class", base_class)
         setattr(cls_node, "is_copyable", is_copyable)
+        setattr(cls_node, "is_unique", is_unique)
         setattr(cls_node, "type_params", class_type_params)
         setattr(cls_node, "interface_bounds", class_interface_bounds)
         setattr(cls_node, "implements", implements_names)

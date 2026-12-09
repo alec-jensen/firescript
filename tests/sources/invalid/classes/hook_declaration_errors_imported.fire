@@ -1,0 +1,7 @@
+// A hook declaration error in an imported module is reported, at its own location in the
+// provider (a parse error of that module): the invalid `copy` signature (FS-VAL-0016).
+// The harness matches diagnostics by line only, so the annotation sits on the same line
+// number as the hook in hook_declaration_errors_provider.fire (keep them in step).
+import hook_declaration_errors_provider.{WrongCopy};
+
+//~ ERROR FS-VAL-0016

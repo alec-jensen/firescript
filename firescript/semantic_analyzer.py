@@ -15,6 +15,7 @@ from nullability import NullabilityChecker
 from member_visibility import VisibilityMixin
 from interface_conformance import ConformanceMixin
 from interface_bounds import BoundsMixin
+from ownership_hooks import OwnershipHooksMixin
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
@@ -63,7 +64,7 @@ class BorrowInfo:
         self.scope_depth = scope_depth
 
 
-class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
+class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, OwnershipHooksMixin):
     """
     Performs semantic analysis for ownership and borrowing.
     
@@ -174,6 +175,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
         self._collect_function_signatures(self.ast)
         self.interface_defs.update(get_builtin_interfaces())
         self._check_interface_conformance()
+        self._check_ownership_hooks()
         self._check_generic_bound_declarations()
         self._check_bounded_class_uses()
         if self.check_references:

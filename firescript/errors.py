@@ -260,6 +260,48 @@ class MultipleVisibilityError(CompileTimeError):
     message_template = "{detail}"
 
 
+class ModifierNotApplicableError(CompileTimeError):
+    code = "FS-DECL-0003"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
+class HookVisibilityError(CompileTimeError):
+    code = "FS-DECL-0005"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
+class DropHookNeedsUniqueError(CompileTimeError):
+    code = "FS-VAL-0011"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class UniqueWithCopyHookError(CompileTimeError):
+    code = "FS-VAL-0012"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class DropHookCallError(CompileTimeError):
+    code = "FS-VAL-0014"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class InvalidDropHookError(CompileTimeError):
+    code = "FS-VAL-0015"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
+class InvalidCopyHookError(CompileTimeError):
+    code = "FS-VAL-0016"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
 class VisibilityError(CompileTimeError):
     code = "FS-DECL-0004"
     category = ErrorCategory.SEMANTIC

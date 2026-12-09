@@ -1,0 +1,61 @@
+// `unique` classes and the `copy` / `drop` hooks compile and run. The hooks are only
+// declared and checked so far: the compiler does not call a drop hook when a value is
+// dropped, and does not use a copy hook for implicit copies (that is later work); an
+// explicit `x.copy()` is an ordinary method call.
+import @firescript/std.io.println;
+
+unique class Handle
+{
+    public id: int32;
+
+    fn drop(&mut this)
+    {
+        println("handle dropped");
+    }
+}
+
+unique class Token
+{
+    public id: int32;
+}
+
+class FileHandle from Handle
+{
+}
+
+class Doc
+{
+    public title: string;
+
+    fn copy(&this) -> Doc
+    {
+        return Doc(this.title);
+    }
+
+    fn drop(&mut this)
+    {
+        println("doc dropped");
+    }
+}
+
+class Plain
+{
+    public x: int32;
+}
+
+h: Handle = Handle(7);
+t: Token = Token(3);
+d: Doc = Doc("abc");
+e: Doc = d.copy();
+p: Plain = Plain(5);
+println(h.id);
+println(t.id);
+println(e.title);
+println(p.x);
+
+/* EXPECT
+7
+3
+abc
+5
+*/

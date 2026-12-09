@@ -811,6 +811,7 @@ class ParserBase:
             "DIRECTIVE",
             "CLASS",
             "COPYABLE",
+            "UNIQUE",
             "CONSTRAINT",
         }
 

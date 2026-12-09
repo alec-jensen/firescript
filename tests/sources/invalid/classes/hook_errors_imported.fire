@@ -1,0 +1,15 @@
+// The hook rules apply to classes imported from another module exactly as to ones in the
+// same file. The provider's classes that break them are reported at their own location in
+// the provider; the harness matches diagnostics by line only, so the two annotations below
+// sit on the same line numbers as those classes' hooks in hook_rule_errors_provider.fire
+// (keep them in step). An imported drop hook cannot be called either (FS-VAL-0014).
+import hook_rule_errors_provider.{DropOnly, UniqueWithCopy, Handle};
+
+//~ ERROR FS-VAL-0011
+fn callDrop(&mut h: Handle) -> void
+{
+    h.drop();  //~ ERROR FS-VAL-0014
+}
+
+
+//~ ERROR FS-VAL-0012

@@ -391,7 +391,7 @@ _BUILTIN_TYPE_NAMES = frozenset(
     }
 )
 _STD_EXPORTED_CLASS = re.compile(
-    r"^export(?:\s+@\w+\([^)]*\))*\s+(?:copyable\s+)?class\s+(\w+)", re.MULTILINE
+    r"^export(?:\s+@\w+\([^)]*\))*\s+(?:(?:copyable|unique)\s+)*class\s+(\w+)", re.MULTILINE
 )
 
 

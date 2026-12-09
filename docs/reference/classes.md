@@ -399,6 +399,38 @@ copyable class Point {
 
 Copyable class values copy bitwise; moves do not invalidate the source.
 
+## `unique` Classes and the `copy` / `drop` Hooks [IN DEVELOPMENT]
+
+Declaring and checking is [IMPLEMENTED]; using them is [PLANNED]. Today the compiler parses and
+checks the declarations, but it never calls a hook (a `drop` hook does not run when a value is
+dropped, and a `copy` hook is not used by implicit copies), and `unique` does not yet change how
+the existing Owned/Copyable checks treat a class.
+
+```firescript
+unique class File {          // move-only; inherited by subclasses
+    public handle: int64;
+    fn drop(&mut this) { }   // run by the language when a File is dropped (not yet)
+}
+
+class Doc {
+    public title: string;
+    fn copy(&this) -> Doc { return Doc(this.title); }   // replaces the derived field-wise copy
+}
+```
+
+- `fn copy(&this) -> Self` (the return type is the class itself) may also be called explicitly as
+  `x.copy()`. `fn drop(&mut this)` returns nothing, is written without `->`, and is called only by the
+  language: `x.drop()` is `FS-VAL-0014`. A method named `copy` or `drop` with any other receiver,
+  parameters or return type is `FS-VAL-0016` / `FS-VAL-0015`.
+- A hook takes no visibility modifier (`FS-DECL-0005`) and is not subject to the private-by-default
+  rule.
+- A class that defines a `drop` hook must be declared `unique` or define a `copy` hook (`FS-VAL-0011`);
+  a `unique` class, declared or inherited from a `unique` base, cannot define a `copy` hook
+  (`FS-VAL-0012`). `unique` applies to classes only (`FS-DECL-0003`), and `unique` is a reserved word.
+- The compiler derives three internal facts per type (trivially copyable, needs a destructor,
+  copyable or move-only) in `firescript/ownership_kind.py`; they are not yet used by code generation.
+  See `docs/internal/language_model_redesign.md` section 1.
+
 ## Planned Class Features (Not Yet Implemented)
 
 The following features are planned for future versions of firescript:
@@ -524,5 +556,5 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
 - [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes
-- [PLANNED] Custom `drop(this)` destructors
+- [IN DEVELOPMENT] `unique` classes and `copy` / `drop` hooks (declarations and rules are [IMPLEMENTED]; the hooks are not called yet, and `unique` is not yet used by the ownership checks)
 - [PLANNED] Default parameter values

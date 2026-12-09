@@ -1,0 +1,2 @@
+// `unique` is a reserved word: it cannot name a variable.
+unique: int32 = 1;  //~ ERROR FS-PARSE-0012 @7

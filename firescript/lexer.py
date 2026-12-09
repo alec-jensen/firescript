@@ -52,6 +52,7 @@ class Lexer:
         "CONST": r"const\b",
         "TERNARY": r"ternary\b",
         "COPYABLE": r"copyable\b",
+        "UNIQUE": r"unique\b",
         "MUT": r"mut\b",
         "OWNED": r"owned\b",
         "AS": r"as\b",

@@ -1,0 +1,46 @@
+// A class with a drop hook must be `unique` or define a copy hook (FS-VAL-0011); a `unique`
+// class, declared or inherited, must not define a copy hook (FS-VAL-0012); user code cannot
+// call a drop hook (FS-VAL-0014).
+class DropOnly
+{
+    handle: int32;
+
+    fn drop(&mut this) { }  //~ ERROR FS-VAL-0011
+}
+
+unique class UniqueWithCopy
+{
+    id: int32;
+
+    fn copy(&this) -> UniqueWithCopy { return UniqueWithCopy(this.id); }  //~ ERROR FS-VAL-0012
+}
+
+unique class UniqueBase
+{
+    public id: int32;
+}
+
+class OptsOut from UniqueBase
+{
+    fn copy(&this) -> OptsOut { return OptsOut(this.id); }  //~ ERROR FS-VAL-0012
+}
+
+unique class Resource
+{
+    handle: int32;
+
+    fn drop(&mut this) { }
+}
+
+class WithBothHooks
+{
+    handle: int32;
+
+    fn copy(&this) -> WithBothHooks { return WithBothHooks(this.handle); }
+    fn drop(&mut this) { }
+}
+
+fn callDrop(&mut r: Resource) -> void
+{
+    r.drop();  //~ ERROR FS-VAL-0014
+}
