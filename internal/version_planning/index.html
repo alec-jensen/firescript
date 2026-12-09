@@ -1655,10 +1655,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#t-if-01b-type-check-calls-into-imported-modules-m-todo" class="md-nav__link">
+  <a href="#t-if-01b-type-check-calls-into-imported-modules-m-done-b0ec151" class="md-nav__link">
     <span class="md-ellipsis">
       
-        T-IF-01b: Type-check calls into imported modules (M) — todo
+        T-IF-01b: Type-check calls into imported modules (M) — done (b0ec151)
       
     </span>
   </a>
@@ -2759,7 +2759,7 @@ outcome here.</p>
 type parameter is not substituted at the call site. Cover inferred and explicit type arguments,
 nesting (<code>ArrayList&lt;Cell&lt;T&gt;&gt;</code>), and a generic class method returning another generic class.
 <strong>Done:</strong> each case runs; regression test in <code>tests/sources/generics/</code>.</p>
-<h4 id="t-if-01b-type-check-calls-into-imported-modules-m-todo">T-IF-01b: Type-check calls into imported modules (M) — <code>todo</code><a class="headerlink" href="#t-if-01b-type-check-calls-into-imported-modules-m-todo" title="Permanent link">&para;</a></h4>
+<h4 id="t-if-01b-type-check-calls-into-imported-modules-m-done-b0ec151">T-IF-01b: Type-check calls into imported modules (M) — <code>done (b0ec151)</code><a class="headerlink" href="#t-if-01b-type-check-calls-into-imported-modules-m-done-b0ec151" title="Permanent link">&para;</a></h4>
 <p>Depends on: T-IF-01. Split from it: all three predate it and are wider than its return-type fix.
 With <code>same&lt;T&gt;(v: T) -&gt; T</code>, <code>num() -&gt; int32</code> and a generic class <code>Maker&lt;T&gt;</code> whose <code>wrap()</code> returns
 <code>Cell&lt;T&gt;</code>, all imported from another module:
