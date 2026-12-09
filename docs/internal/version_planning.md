@@ -282,7 +282,7 @@ generic-class instantiation as the type argument, but `_call_type_arguments` inf
 `T[]` parameters (not `ArrayList<T>`); `C<X>` uses need the same check at every instantiation
 (`type_system.py` `_ensure_generic_instance` and the semantic merge).
 
-#### T-IF-04b: Interface bounds on generic classes (M) — `done (uncommitted)`
+#### T-IF-04b: Interface bounds on generic classes (M) — `done (f3e780b)`
 
 Depends on: T-IF-04. Added 2026-12-09. `class C<T: A + B>`: check what class type parameters
 accept today; type arguments at every use of `C<X>` must satisfy the bounds; inside the class a
