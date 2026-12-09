@@ -181,7 +181,7 @@ type parameter is not substituted at the call site. Cover inferred and explicit 
 nesting (`ArrayList<Cell<T>>`), and a generic class method returning another generic class.
 **Done:** each case runs; regression test in `tests/sources/generics/`.
 
-#### T-IF-01b: Type-check calls into imported modules (M) — `in-progress (task/T-IF-01b)`
+#### T-IF-01b: Type-check calls into imported modules (M) — `done (b0ec151)`
 
 Depends on: T-IF-01. Split from it: all three predate it and are wider than its return-type fix.
 With `same<T>(v: T) -> T`, `num() -> int32` and a generic class `Maker<T>` whose `wrap()` returns
