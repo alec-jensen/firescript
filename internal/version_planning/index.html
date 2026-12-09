@@ -1598,6 +1598,161 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#interfaces-slice-pulled-forward-from-090-ahead-of-070" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interfaces slice (pulled forward from 0.9.0, ahead of 0.7.0)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Interfaces slice (pulled forward from 0.9.0, ahead of 0.7.0)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#slice-decisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slice decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#read-before-any-task-in-this-slice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read before any task in this slice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#t-if-01-fix-generic-functions-returning-a-generic-class-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-01: Fix generic functions returning a generic class (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-02-parse-interface-declarations-and-implements-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-02: Parse interface declarations and implements (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-03-check-conformance-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-03: Check conformance (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-04-interface-bounds-on-generics-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-04: Interface bounds on generics (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-05-equatable-and-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-05: Equatable and == (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-06-hashable-move-hashmap-and-set-onto-it-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-06: Hashable; move HashMap and Set onto it (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-07-conditional-conformance-pair-and-set-equality-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-07: Conditional conformance; Pair and Set equality (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-08-arraylistcontains-and-list-equality-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-08: ArrayList.contains and list equality (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-if-09-close-the-slice-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-IF-09: Close the slice (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#070-chimera" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2433,6 +2588,144 @@ Sizes: <strong>S</strong> is a short session, <strong>M</strong> is one full ses
   arithmetic functions (camelCase vs snake_case); whether <code>catch</code> can rethrow; the <code>std.fs</code> split
   between <code>Result</code> and exceptions.</li>
 </ul>
+<h2 id="interfaces-slice-pulled-forward-from-090-ahead-of-070">Interfaces slice (pulled forward from 0.9.0, ahead of 0.7.0)<a class="headerlink" href="#interfaces-slice-pulled-forward-from-090-ahead-of-070" title="Permanent link">&para;</a></h2>
+<p><strong>Goal:</strong> <code>Set&lt;CopyablePair&lt;int32, int32&gt;&gt; == Set&lt;CopyablePair&lt;int32, int32&gt;&gt;</code> and
+<code>list.contains(x)</code> on an <code>ArrayList</code> of any <code>Equatable</code> element work, built from
+real interfaces. This is a strict subset of the specification with static dispatch only, not a
+stopgap: nothing here should need to be torn out when the rest of 0.9.0 lands.</p>
+<p><strong>In:</strong> <code>interface</code>, <code>implements</code>, <code>Self</code>, <code>override</code>, interface bounds on generics, <code>Equatable</code>,
+<code>Hashable</code>, conditional conformance, <code>HashMap</code>/<code>Set</code> on <code>Hashable</code>.
+<strong>Out (stays in 0.9.0):</strong> <code>&amp;Interface</code> dynamic dispatch and vtables, <code>Object</code>, abstract classes,
+<code>Comparable</code> and the numeric interfaces, <code>@bind</code> primitive bindings, enums implementing interfaces,
+default method bodies (the specification forbids them).</p>
+<p><strong>Specification:</strong> <a href="../../spec/06-declarations/">06 §6.4 interfaces</a> (<code>decl.iface.*</code>, <code>decl.over.*</code>,
+<code>decl.class.1</code>), <a href="../../spec/03-types/">03 generics</a> (<code>type.gen.1</code>, <code>.6</code>, <code>.7</code>, <code>.11</code>),
+<a href="../../spec/11-core-library/">11 §11.3</a> (<code>lib.eq.1</code>, <code>lib.eq.2</code>).</p>
+<h3 id="slice-decisions">Slice decisions<a class="headerlink" href="#slice-decisions" title="Permanent link">&para;</a></h3>
+<p>Proposed 2026-12-08. <strong>The owner confirms or edits these before T-IF-02 starts</strong>; record the
+outcome here.</p>
+<ol>
+<li><strong>Conditional conformance</strong> (the specification states it for library types but has no syntax):
+   a <code>where</code> clause after the <code>implements</code> list, applying to every interface in that list.
+   <code>firescript
+   class Pair&lt;T, U&gt; implements Hashable where T: Hashable, U: Hashable
+   {</code>
+   The interface methods exist only on instantiations that meet the clause, and inside them <code>T</code> and
+   <code>U</code> have those bounds. Any other instantiation is still a valid class that does not implement the
+   interface. <code>Hashable from Equatable</code>, so one clause covers both. T-IF-07 adds the rule to the
+   specification, unverified.</li>
+<li><strong>Parameter syntax:</strong> use today's <code>&amp;other: Self</code>, not the specification's <code>other: &amp;Self</code>. The
+   0.8.0 reference-type work moves every parameter at once.</li>
+<li><strong>No <code>public</code> yet:</strong> member visibility is 0.8.0. <code>override</code> <strong>is</strong> required on a method that
+   implements an interface prototype (<code>decl.over.1</code>).</li>
+<li><strong><code>Equatable</code> and <code>Hashable</code> are built into the compiler</strong> and need no import, matching the core
+   contract (<code>lib.scope.2</code>).</li>
+<li><strong>Primitives and <code>string</code></strong> implement both through a compiler table (<code>@bind</code> is 0.9.0):
+   <code>a.equals(b)</code> is <code>a == b</code>; <code>a.hash()</code> returns <code>int64</code>. Floats are <code>Equatable</code> but not
+   <code>Hashable</code> in this slice.</li>
+<li><strong>Bounds:</strong> interface bounds are written <code>T: A + B</code>. Existing <code>Union&lt;...&gt;</code> type constraints keep
+   working and cannot be mixed with interfaces in one bound.</li>
+<li><strong><code>Set.items()</code> / <code>HashMap.keys()</code></strong> need to copy elements. They work for primitives, <code>string</code>
+   and copyable classes; on other element types calling them is a compile error until 0.8.0 adds
+   copying.</li>
+<li><strong>Conditional methods:</strong> a method may carry its own <code>where</code> clause, so a container still holds
+   any type and only the methods that compare need the bound:
+   <code>firescript
+   fn contains(&amp;this, &amp;value: T) -&gt; bool where T: Equatable
+   {</code>
+   Calling it on an instantiation that does not meet the clause is a compile error; an uncalled
+   conditional method is never lowered for that instantiation. The specification has neither this
+   syntax nor <code>ArrayList.contains</code>; T-IF-08 adds both, unverified.</li>
+</ol>
+<h3 id="read-before-any-task-in-this-slice">Read before any task in this slice<a class="headerlink" href="#read-before-any-task-in-this-slice" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Checks are deferred for imported names.</strong> The parser accepts anything a later import might
+  supply, and several internal compiler errors came from nothing re-checking after the merge. Every
+  new rule needs a test with the class or interface in the same file <strong>and</strong> one with it imported
+  from another module. Post-merge checks live in <code>semantic_analyzer.py</code> (<code>check_references</code>) and
+  <code>frontend_pipeline.py</code>.</li>
+<li><strong>Generic code has been fragile.</strong> <code>utils/type_utils.py</code> (ownership of <code>Name&lt;Args&gt;</code>),
+  <code>parser/base.py</code> (<code>_register_generic_instance</code>) and <code>flir/lowering.py</code> (monomorphization) are
+  where past generic bugs were.</li>
+<li><strong>Borrowing a copyable class</strong> is rejected today ("borrowing is only allowed for Owned types"),
+  but <code>equals(&amp;this, &amp;other: Self)</code> must work on <code>CopyablePair</code>.</li>
+<li>A bad program must produce a diagnostic, never a "FIR/FLIR verification failed" error.</li>
+</ul>
+<h3 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h3>
+<h4 id="t-if-01-fix-generic-functions-returning-a-generic-class-s-todo">T-IF-01: Fix generic functions returning a generic class (S) — <code>todo</code><a class="headerlink" href="#t-if-01-fix-generic-functions-returning-a-generic-class-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: nothing.
+<code>fn build&lt;T&gt;(v: T) -&gt; Cell&lt;T&gt;</code> called as <code>built: Cell&lt;int32&gt; = build&lt;int32&gt;(7);</code> fails with
+"Type mismatch for variable 'built'. Expected Cell<int32>, got Cell<T>". The return type's nested
+type parameter is not substituted at the call site. Cover inferred and explicit type arguments,
+nesting (<code>ArrayList&lt;Cell&lt;T&gt;&gt;</code>), and a generic class method returning another generic class.
+<strong>Done:</strong> each case runs; regression test in <code>tests/sources/generics/</code>.</p>
+<h4 id="t-if-02-parse-interface-declarations-and-implements-m-todo">T-IF-02: Parse interface declarations and <code>implements</code> (M) — <code>todo</code><a class="headerlink" href="#t-if-02-parse-interface-declarations-and-implements-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: slice decisions confirmed.
+Keywords <code>interface</code>, <code>implements</code>, <code>override</code>, and the type name <code>Self</code>. AST nodes for an
+interface (type parameters, <code>from</code> list, method prototypes) and for <code>implements</code>/<code>where</code> on a
+class. Legality that needs no type checking: no method body (<code>decl.iface.5</code>), no fields, statics or
+constructors (<code>decl.iface.6</code>). Export and import of interfaces (<code>imports.py</code> merges only classes,
+functions and variables today). Add the new keywords to the VS Code grammar and LSP keyword list.
+<strong>Done:</strong> valid declarations compile (nothing uses them yet); each legality rule has a
+compile-fail test; an exported interface imports.</p>
+<h4 id="t-if-03-check-conformance-m-todo">T-IF-03: Check conformance (M) — <code>todo</code><a class="headerlink" href="#t-if-03-check-conformance-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-02.
+A class that <code>implements I</code> declares every prototype of <code>I</code> and of <code>I</code>'s <code>from</code> interfaces, with
+matching receiver, parameters and return type (<code>Self</code> meaning the class), each marked <code>override</code>.
+<code>override</code> on anything else is an error. <code>implements</code> and <code>from</code> must name interfaces
+(<code>decl.class</code> FS-DECL-0008, <code>decl.iface.7</code>). An interface using <code>Self</code> cannot be a parameter or
+variable type (<code>decl.iface.8</code>); any other interface used as a type is "not supported yet".
+<strong>Done:</strong> conforming classes run their methods as ordinary calls; each violation has a
+compile-fail test, same-file and imported.</p>
+<h4 id="t-if-04-interface-bounds-on-generics-m-todo">T-IF-04: Interface bounds on generics (M) — <code>todo</code><a class="headerlink" href="#t-if-04-interface-bounds-on-generics-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-01, T-IF-03. The riskiest task; split it if it grows.
+<code>&lt;T: A + B&gt;</code> on functions <strong>and classes</strong> (check what class type parameters accept today). A type
+argument must implement every bound (<code>type.gen.6</code>); a bound must be an interface or an existing
+constraint (<code>type.gen.7</code>). Inside the generic, a method call on a <code>T</code> resolves through the bounds
+and is an error otherwise (<code>type.gen.11</code>). Lowering monomorphizes to a direct call.
+<strong>Done:</strong> <code>fn same&lt;T: Equatable&gt;(&amp;a: T, &amp;b: T) -&gt; bool</code> works with a test interface and a user
+class; compile-fail tests for an unsatisfied bound and an unprovided method.</p>
+<h4 id="t-if-05-equatable-and-m-todo">T-IF-05: <code>Equatable</code> and <code>==</code> (M) — <code>todo</code><a class="headerlink" href="#t-if-05-equatable-and-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-04.
+Built-in <code>Equatable</code> (<code>lib.eq.1</code>), with primitives and <code>string</code> conforming. <code>==</code>/<code>!=</code> on an
+<code>Equatable</code> class calls <code>equals</code> (<code>!=</code> is its negation). <code>==</code> on a type parameter needs the bound;
+add bounds to standard library generics that compare. That tightening is a Breaking Change in the
+changelog. Make <code>&amp;other: Self</code> work on copyable classes.
+<strong>Done:</strong> <code>==</code> on user classes and <code>CopyablePair</code>-shaped copyable classes; compile-fail for <code>==</code>
+on a class that is not <code>Equatable</code> and on an unbounded <code>T</code>.</p>
+<h4 id="t-if-06-hashable-move-hashmap-and-set-onto-it-m-todo">T-IF-06: <code>Hashable</code>; move <code>HashMap</code> and <code>Set</code> onto it (M) — <code>todo</code><a class="headerlink" href="#t-if-06-hashable-move-hashmap-and-set-onto-it-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-05.
+Built-in <code>Hashable from Equatable</code> with <code>fn hash(&amp;this) -&gt; int64</code> (<code>lib.eq.2</code>: a function of the
+value alone, so no addresses or per-run seeds). Replace the fixed type list in
+<code>flir/lowering.py</code> (<code>_lower_hash</code>, <code>_HASHABLE_TYPES</code>) with the bound <code>K: Hashable</code> /
+<code>T: Hashable</code> in <code>std/collections</code>. Apply slice decision 7 to <code>items()</code>/<code>keys()</code> (<code>fs_rt_dup</code>).
+Check that arrays of copyable classes work in <code>fs_rt_array_new</code>.
+<strong>Done:</strong> <code>Set&lt;UserClass&gt;</code> and <code>HashMap&lt;UserClass, V&gt;</code> with a user <code>hash</code>; existing collection
+tests unchanged; determinism passes; compile-fail for a non-<code>Hashable</code> key.</p>
+<h4 id="t-if-07-conditional-conformance-pair-and-set-equality-m-todo">T-IF-07: Conditional conformance; <code>Pair</code> and <code>Set</code> equality (M) — <code>todo</code><a class="headerlink" href="#t-if-07-conditional-conformance-pair-and-set-equality-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-06.
+<code>where</code> clauses (slice decision 1), including the specification rule. <code>Pair</code> and <code>CopyablePair</code>
+are <code>Hashable</code> when both arguments are. <code>Set&lt;T&gt;</code> is <code>Equatable</code>: same size and every element of
+one is in the other, whatever the insertion order.
+<strong>Done:</strong> the goal at the top of this slice runs, including sets built in different orders and
+after removals; <code>Set&lt;Pair&lt;T, U&gt;&gt;</code> with owned pairs compares correctly; compile-fail for comparing
+sets of pairs whose arguments are not <code>Equatable</code>.</p>
+<h4 id="t-if-08-arraylistcontains-and-list-equality-m-todo">T-IF-08: <code>ArrayList.contains</code> and list equality (M) — <code>todo</code><a class="headerlink" href="#t-if-08-arraylistcontains-and-list-equality-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-07.
+Method-level <code>where</code> clauses (slice decision 8). Add <code>contains</code> to <code>ArrayList&lt;T&gt;</code> in
+<code>std/collections</code>, and make <code>ArrayList&lt;T&gt;</code> <code>Equatable</code> when <code>T</code> is, element by element in order
+(<code>lib.list.2</code>). Compare elements by borrowing them: reading one out of the buffer by value aliases
+an owned element and frees it twice. Update the specification (<code>lib.list.1</code>) and
+<code>docs/reference/std/collections.md</code>.
+<strong>Done:</strong> <code>contains</code> runs for primitives, <code>string</code>, a user <code>Equatable</code> class and
+<code>CopyablePair</code>; a list of a non-<code>Equatable</code> class still compiles and works as long as <code>contains</code>
+is not called; compile-fail when it is; list equality covers different lengths and orders.</p>
+<h4 id="t-if-09-close-the-slice-s-todo">T-IF-09: Close the slice (S) — <code>todo</code><a class="headerlink" href="#t-if-09-close-the-slice-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-IF-08.
+Reference page for interfaces (add it to <code>mkdocs.yml</code>), status markers, the feature table in
+<code>CLAUDE.md</code>, changelog review, <code>.</code> completion showing interface methods on a bounded <code>T</code>, and an
+update to the 0.9.0 tables below saying what already landed.
+<strong>Done:</strong> <code>python tests/run.py --profile ci</code> passes.</p>
 <h2 id="070-chimera">0.7.0 — Chimera<a class="headerlink" href="#070-chimera" title="Permanent link">&para;</a></h2>
 <p><strong>Carried over from 0.6.0</strong> (found during the 0.6.0 close-out, not yet scheduled as tasks):
 - A method call on a literal (<code>"abc".length()</code>) fails to parse: the literal branch of
@@ -2572,7 +2865,7 @@ on it. Full design: <a href="../language_model_redesign/">language_model_redesig
 </thead>
 <tbody>
 <tr>
-<td>Interfaces, with static dispatch by default and <code>&amp;Interface</code> for dynamic dispatch</td>
+<td>Interfaces, with static dispatch by default and <code>&amp;Interface</code> for dynamic dispatch (static dispatch, <code>Equatable</code> and <code>Hashable</code> are pulled forward: see the Interfaces slice above)</td>
 <td>Abstraction over AST node types, type representations and backends; <code>Comparable</code>, <code>Iterable</code>, <code>Hashable</code>.</td>
 </tr>
 <tr>
