@@ -52,6 +52,8 @@ class ASTNode:
         self.type_params: list[str] = []  # Type parameter names for generic functions
         self.type_constraints: dict[str, str] = {}  # Type param -> constraint
         self.type_args: list[str] = []  # Concrete type arguments for generic calls
+        # Type param -> [(interface text, token)] for `fn f<T: A + B>` (see interface_bounds.py)
+        self.interface_bounds: dict = {}
         # source_file is intentionally NOT initialized here; it is set dynamically
         # by annotate_source_file (imports.py) so that getattr(node, 'source_file', fallback)
         # correctly returns the fallback for nodes whose file hasn't been annotated yet.

@@ -485,6 +485,16 @@ class TypeSystemMixin(StatementsMixin):
             elif kind == "range":
                 self.invalid_type_error(detail, tok)
 
+    def _is_free_function_type_param(self, type_name) -> bool:
+        """True if `type_name` is a type parameter of the free generic function
+        being checked."""
+        fn = self._current_callable
+        return bool(
+            fn is not None
+            and fn.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION)
+            and type_name in (getattr(fn, "type_params", None) or [])
+        )
+
     def _type_param_is_float_only(self, type_param: str) -> bool:
         """True if the enclosing generic function constrains `type_param` to
         floating-point types only (e.g. `T: Float` or `T: float32 | float64`),
@@ -1743,6 +1753,12 @@ class TypeSystemMixin(StatementsMixin):
                         )
                     ) or object_type == self._current_generic_class_name:
                         pass  # Will be resolved after import merge / class body completes
+                    elif self._is_free_function_type_param(object_type):
+                        # A method call on a value of a generic function's type
+                        # parameter resolves through the parameter's interface
+                        # bounds (or is FS-TYPE-0017): checked after import
+                        # merging, in interface_bounds.py.
+                        pass
                     else:
                         self.invalid_type_error(
                             f"Methods not supported for type {object_type}",

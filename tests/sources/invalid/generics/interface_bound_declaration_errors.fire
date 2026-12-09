@@ -1,0 +1,42 @@
+// A bound must be an interface (FS-TYPE-0013): a name that is not one, or a class
+// declared after the function. A wrong number of type arguments is an invalid type.
+// Built-in types, `Union<...>` and constraint aliases stay type constraints.
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Shape<V>
+{
+    fn area(&this) -> V;
+}
+
+constraint Num = Union<int32, int64>;
+
+fn unknownBound<T: Nonsense>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @20
+    return a;
+}
+
+fn classBound<T: Later>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @18
+    return a;
+}
+
+fn tooManyArgs<T: Shape<int32, int32>>(a: T) -> T {  //~ ERROR FS-SEM-0010 @19
+    return a;
+}
+
+fn missingArgs<T: Shape>(a: T) -> T {  //~ ERROR FS-SEM-0010 @19
+    return a;
+}
+
+class Later
+{
+    public fn Later(&mut this) { }
+}
+
+// Still valid: type constraints keep working.
+fn kept<T: Num>(a: T) -> T {
+    return a;
+}
+
+x: int32 = kept(1);

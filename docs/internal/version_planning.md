@@ -149,7 +149,10 @@ reserved type name, interfaces exportable like classes.
    `a.equals(b)` is `a == b`; `a.hash()` returns `int64`. Floats are `Equatable` but not
    `Hashable` in this slice.
 6. **Bounds:** interface bounds are written `T: A + B`. Existing `Union<...>` type constraints keep
-   working and cannot be mixed with interfaces in one bound.
+   working and cannot be mixed with interfaces in one bound. Confirmed 2026-12-09: inline
+   `<T: A>` means *required* (the function or class cannot be used without it) and `where` means
+   *conditional* (the method or conformance exists only when it holds), so each construct has one
+   spelling; `where` is never allowed on free functions.
 7. **`Set.items()` / `HashMap.keys()`** need to copy elements and work for every element type.
    That requires a memory-model task, before T-IF-06, that removes the owned/copyable split and
    wires up copying (`.clone()`).
@@ -246,19 +249,51 @@ makes it conditional); an exported class naming a private interface of an import
 reported at the entry's import (that interface is not merged); inherited base methods may satisfy a
 prototype without `override`.
 
-#### T-IF-04: Interface bounds on generics (M) — `todo`
+#### T-IF-04: Interface bounds on generics (M) — `done (uncommitted)`
 
-Depends on: T-IF-01b, T-IF-03. The riskiest task; split it if it grows.
-`<T: A + B>` on functions **and classes** (check what class type parameters accept today). A type
-argument must implement every bound (`type.gen.6`); a bound must be an interface or an existing
-constraint (`type.gen.7`). Inside the generic, a method call on a `T` resolves through the bounds
-and is an error otherwise (`type.gen.11`). Lowering monomorphizes to a direct call.
+Depends on: T-IF-01b, T-IF-03. Split 2026-12-09: this task is **free functions only**; generic
+classes are T-IF-04b.
+`fn f<T: A + B>` (inline form only; `where` stays method-only, T-IF-08). A bound may be a generic
+interface with type arguments (`T: Shape<float64>`). A type argument must implement every bound
+(`type.gen.6`); a bound must be an interface or an existing constraint (`type.gen.7`). Inside the
+function, a method call on a `T` resolves through the bounds and is an error otherwise
+(`type.gen.11`); operators (`==`, arithmetic) on a `T` are unchanged until T-IF-05. Lowering
+monomorphizes to a direct call.
 **Done:** `fn same<T: Equatable>(&a: T, &b: T) -> bool` works with a test interface and a user
-class; compile-fail tests for an unsatisfied bound and an unprovided method.
+class; compile-fail tests for an unsatisfied bound and an unprovided method, same-file and
+imported.
+**Notes for later tasks:** all checks live in `firescript/interface_bounds.py` (`BoundsMixin`, run
+from `SemanticAnalyzer`, merged AST). The parser (`_parse_generic_type_param_list`) records interface
+bounds on the function node as `interface_bounds` (type parameter -> `[(text, token)]`); a bound
+name that is a built-in type, `Union`, a constraint alias or a class known at parse time stays a
+type constraint (`type_constraints`), so `T: string` is still a constraint (spec `type.gen.7` says
+FS-TYPE-0013; kept per the slice decision) and only an unknown or later-declared class name is
+FS-TYPE-0013. Mixing the two forms is a parse-time FS-TYPE-0013. A method call on a `T` is resolved
+in the semantic pass: it sets `node.bound_proto` (the prototype node, used by `ast_to_fir.py` for
+argument modes) and `node.return_type`; lowering needed no change (`lower_method_call` already
+substitutes `T`). Imported-module errors are located in the provider's file (`_conf_report`), so
+they are tested in `tests/python/semantic/test_interface_bounds_imported.py`. For T-IF-04b: class
+type parameters parse in `_parse_class_definition`, not `_parse_generic_type_param_list`; the
+parser still reports "Methods not supported for type T" for a method call on a class `T`
+(`type_system.py`, METHOD_CALL, guarded for free functions by `_is_free_function_type_param`);
+`_bounds_fn_stack` holds only free functions, so a class needs its own context for
+`_check_bound_method_call`; `_check_bounded_call` / `_type_implements` already take a class or a
+generic-class instantiation as the type argument, but `_call_type_arguments` infers only bare `T` /
+`T[]` parameters (not `ArrayList<T>`); `C<X>` uses need the same check at every instantiation
+(`type_system.py` `_ensure_generic_instance` and the semantic merge).
+
+#### T-IF-04b: Interface bounds on generic classes (M) — `todo`
+
+Depends on: T-IF-04. Added 2026-12-09. `class C<T: A + B>`: check what class type parameters
+accept today; type arguments at every use of `C<X>` must satisfy the bounds; inside the class a
+method call on `T` resolves through the bounds; methods monomorphize to direct calls. Past generic
+bugs live in `utils/type_utils.py`, `parser/base.py` and `flir/lowering.py`.
+**Done:** a bounded generic class works with a user type; compile-fail tests for an unsatisfied
+bound and an unprovided method, same-file and imported.
 
 #### T-IF-05: `Equatable` and `==` (M) — `todo`
 
-Depends on: T-IF-04.
+Depends on: T-IF-04b.
 Built-in `Equatable` (`lib.eq.1`), with primitives and `string` conforming. `==`/`!=` on an
 `Equatable` class calls `equals` (`!=` is its negation). `==` on a type parameter needs the bound;
 add bounds to standard library generics that compare. That tightening is a Breaking Change in the

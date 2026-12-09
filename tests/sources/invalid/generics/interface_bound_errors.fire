@@ -1,0 +1,110 @@
+// Interface bounds on free generic functions: a type argument must implement every
+// bound (FS-TYPE-0012), and a method call on a value of type T must be provided by a
+// bound (FS-TYPE-0017).
+import @firescript/std.io.println;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Greeter from Named
+{
+    fn greet(&this, greeting: string) -> string;
+}
+
+interface Shape<V>
+{
+    fn area(&this) -> V;
+}
+
+class Cat implements Named
+{
+    public fn Cat(&mut this) { }
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+class Dog implements Greeter
+{
+    public fn Dog(&mut this) { }
+    public override fn name(&this) -> string { return "dog"; }
+    public override fn greet(&this, greeting: string) -> string { return greeting; }
+}
+
+class Rock
+{
+    public fn Rock(&mut this) { }
+}
+
+class Disc implements Shape<int32>
+{
+    public fn Disc(&mut this) { }
+    public override fn area(&this) -> int32 { return 1; }
+}
+
+fn label<T: Named>(&a: T) -> string
+{
+    return a.name();
+}
+
+fn both<T: Named + Greeter>(&a: T) -> string
+{
+    return a.name();
+}
+
+fn areaOf<T: Shape<float64>>(&a: T) -> float64
+{
+    return a.area();
+}
+
+fn relayGreeter<U: Named>(&u: U) -> string
+{
+    return both(u);  //~ ERROR FS-TYPE-0012 @12
+}
+
+// A type argument that does not implement a bound, explicit and inferred.
+r: Rock = Rock();
+c: Cat = Cat();
+d: Dog = Dog();
+disc: Disc = Disc();
+println(label<Rock>(r));  //~ ERROR FS-TYPE-0012 @9
+println(label(r));  //~ ERROR FS-TYPE-0012 @9
+println(both(c));  //~ ERROR FS-TYPE-0012 @9
+println(areaOf(disc));  //~ ERROR FS-TYPE-0012 @9
+println(label(7));  //~ ERROR FS-TYPE-0012 @9
+
+// Fine: Dog implements Greeter, which comes from Named.
+println(label(d));
+println(both(d));
+
+// A method on T that no bound provides.
+fn missing<T: Named>(&a: T) -> string
+{
+    return a.greet("hi");  //~ ERROR FS-TYPE-0017 @14
+}
+
+fn unbounded<T>(&a: T) -> string
+{
+    return a.name();  //~ ERROR FS-TYPE-0017 @14
+}
+
+fn wrongArg<T: Greeter>(&a: T) -> string
+{
+    return a.greet(5);  //~ ERROR FS-SEM-0010 @20
+}
+
+fn wrongCount<T: Greeter>(&a: T) -> string
+{
+    return a.greet("a", "b");  //~ ERROR FS-SEM-0010 @14
+}
+
+fn wrongResult<T: Named>(&a: T) -> int32
+{
+    return a.name();  //~ ERROR FS-SEM-0010 @14
+}
+
+fn wrongDecl<T: Named>(&a: T) -> string
+{
+    n: int32 = a.name();  //~ ERROR FS-SEM-0010 @5
+    return "x";
+}

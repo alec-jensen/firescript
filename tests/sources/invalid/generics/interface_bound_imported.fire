@@ -1,0 +1,32 @@
+// A type argument of an imported bounded generic function must implement every bound
+// (FS-TYPE-0012), explicit or inferred, through the imported interface's `from` chain
+// and with the imported generic interface's type arguments.
+import @firescript/std.io.println;
+import interface_bound_provider.{Named, Greeter, Shape, label, greeting, areaOf, pair};
+
+class Cat implements Named
+{
+    public fn Cat(&mut this) { }
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+class Disc implements Shape<int32>
+{
+    public fn Disc(&mut this) { }
+    public override fn area(&this) -> int32 { return 1; }
+}
+
+class Rock
+{
+    public fn Rock(&mut this) { }
+}
+
+c: Cat = Cat();
+d: Disc = Disc();
+r: Rock = Rock();
+println(label<Rock>(r));  //~ ERROR FS-TYPE-0012 @9
+println(label(r));  //~ ERROR FS-TYPE-0012 @9
+println(greeting(c));  //~ ERROR FS-TYPE-0012 @9
+println(areaOf(d));  //~ ERROR FS-TYPE-0012 @9
+println(pair(c));  //~ ERROR FS-TYPE-0012 @9
+println(label(c));

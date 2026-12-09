@@ -1,0 +1,37 @@
+//@ helper
+// Provider for interface_bound_imported.fire: an exported interface with a `from`
+// parent, a generic interface, and bounded generic functions.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export interface Greeter from Named
+{
+    fn greet(&this, greeting: string) -> string;
+}
+
+export interface Shape<V>
+{
+    fn area(&this) -> V;
+}
+
+export fn label<T: Named>(&a: T) -> string
+{
+    return a.name();
+}
+
+export fn greeting<T: Greeter>(&a: T) -> string
+{
+    return a.name() + a.greet("hi");
+}
+
+export fn areaOf<T: Shape<float64>>(&a: T) -> float64
+{
+    return a.area();
+}
+
+export fn pair<T: Named + Shape<float64>>(&a: T) -> string
+{
+    return a.name();
+}

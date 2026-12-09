@@ -13,6 +13,7 @@ from parser import ASTNode
 from nullability import NullabilityChecker
 from member_visibility import VisibilityMixin
 from interface_conformance import ConformanceMixin
+from interface_bounds import BoundsMixin
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
@@ -61,7 +62,7 @@ class BorrowInfo:
         self.scope_depth = scope_depth
 
 
-class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
+class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin):
     """
     Performs semantic analysis for ownership and borrowing.
     
@@ -131,6 +132,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
         # (a plain `&` parameter is a read-only view).
         self._mutable_borrow_stack: List[Set[str]] = []
 
+        # Free generic functions being analyzed (None for a class method); see interface_bounds.py.
+        self._bounds_fn_stack: List[Optional[ASTNode]] = []
+
         self._init_visibility()
 
     def report_error(self, err: CompileTimeError, node: Optional[ASTNode] = None) -> None:
@@ -168,6 +172,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
         # First pass: collect function signatures
         self._collect_function_signatures(self.ast)
         self._check_interface_conformance()
+        self._check_generic_bound_declarations()
         if self.check_references:
             self._check_class_hierarchy()
             self._resolve_deferred_generic_calls(self.ast)
@@ -1287,6 +1292,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
                         mutable_borrowed.add(child.name)
 
         self._mutable_borrow_stack.append(mutable_borrowed)
+        self._bounds_fn_stack.append(
+            node if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION) else None
+        )
         self.callable_stack.append((getattr(node, "return_type", None), borrowed_params, receiver_is_mutable))
         self._enter_scope()
         for child in node.children:
@@ -1311,6 +1319,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
         self._exit_scope()
         self.callable_stack.pop()
         self._mutable_borrow_stack.pop()
+        self._bounds_fn_stack.pop()
         self._check_missing_return(node)
 
     def _analyze_node(self, node: ASTNode) -> None:
@@ -1354,6 +1363,13 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
             
             if self.check_references:
                 self._check_deferred_initializer(node)
+            if node.children:
+                self._check_bound_result(
+                    f"{node.var_type}[]" if node.is_array else (node.var_type or ""),
+                    node.children[0],
+                    f"Type mismatch for variable '{node.name}'",
+                    node,
+                )
 
             # Register the new binding
             self._register_binding(node.name, node.var_type, node.is_array, node)
@@ -1421,6 +1437,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
                 pass
             else:
                 self._check_function_call(node)
+                bounded_fdef = self.function_defs.get(node.name)
+                if bounded_fdef is not None and getattr(bounded_fdef, "interface_bounds", None):
+                    self._check_bounded_call(node, bounded_fdef)
                 # Get function signature if available
                 func_sig = self.function_signatures.get(node.name)
 
@@ -1465,7 +1484,11 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
                     else:
                         receiver_type = expr_type
 
-            if receiver_type is not None and not receiver_is_array:
+            bound_param = None if receiver_is_array else self._bounded_receiver_param(receiver_type)
+            bound_sig = None
+            if bound_param is not None:
+                bound_sig = self._check_bound_method_call(node, receiver, bound_param)
+            elif receiver_type is not None and not receiver_is_array:
                 self._check_method_call(node, receiver_type)
                 self._check_mutating_call_on_borrow(node, receiver, receiver_type)
 
@@ -1480,6 +1503,8 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
                     method_sig = self._builtin_method_sig("array", node.name)
                 elif receiver_type == "string":
                     method_sig = self._builtin_method_sig("string", node.name)
+                elif bound_param is not None:
+                    method_sig = bound_sig
                 else:
                     method_sig = self.method_signatures.get((receiver_type, node.name))
 
@@ -1591,6 +1616,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin):
                 self._analyze_node(child)
             if self.callable_stack and node.children:
                 ret_expr = node.children[0]
+                self._check_bound_result(
+                    self.callable_stack[-1][0] or "", ret_expr, "Cannot return from this function", ret_expr
+                )
                 _, borrowed_params, _ = self.callable_stack[-1]
                 if self._is_direct_borrow_view(ret_expr, borrowed_params) and self._expr_is_owned_value(ret_expr):
                     self.report_error(

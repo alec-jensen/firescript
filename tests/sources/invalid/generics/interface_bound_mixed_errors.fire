@@ -1,0 +1,25 @@
+// An interface bound list cannot be mixed with a type constraint (`Union<...>`, a
+// built-in type or a constraint alias) in one bound (FS-TYPE-0013, parse error).
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+constraint Num = Union<int32, int64>;
+
+fn mixedAfter<T: Named + Union<int32, int64>>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @26
+    return a;
+}
+
+fn mixedBefore<T: Union<int32, int64> + Named>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @39
+    return a;
+}
+
+fn mixedBuiltin<T: Named + int32>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @28
+    return a;
+}
+
+fn mixedAlias<T: Named + Num>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @26
+    return a;
+}
+

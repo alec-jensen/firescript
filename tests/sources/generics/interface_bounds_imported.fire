@@ -1,0 +1,46 @@
+// Bounded generic functions imported from another module, called with explicit and
+// inferred type arguments, on an imported class and on a class of this file that
+// implements the imported interfaces.
+import @firescript/std.io.println;
+import interface_bounds_provider.{Named, Shape, Scalable, Disc, label, areaOf, describe};
+
+class Square implements Shape<float64>, Scalable
+{
+    side: float64;
+
+    public fn Square(&mut this, side: float64)
+    {
+        this.side = side;
+    }
+
+    public override fn name(&this) -> string
+    {
+        return "square";
+    }
+
+    public override fn area(&this) -> float64
+    {
+        return this.side * this.side;
+    }
+
+    public override fn scaled(&this, factor: float64) -> float64
+    {
+        return this.side * factor;
+    }
+}
+
+d: Disc = Disc(2.0);
+s: Square = Square(3.0);
+println(label<Disc>(d));
+println(label(s));
+println(areaOf<Disc>(d) as string);
+println(areaOf(s) as string);
+println(describe(s));
+
+/* EXPECT
+<disc>
+<square>
+12.000000
+9.000000
+square 6.000000
+*/

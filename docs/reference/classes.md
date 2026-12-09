@@ -408,8 +408,9 @@ The following features are planned for future versions of firescript:
 Interface **declarations** and **conformance checking** work: a class that `implements` an interface
 must declare every prototype (see below). An interface cannot be used as a type yet, and a class's
 `where` clause is parsed but checked as if conformance were unconditional. Interface bounds on
-generics and `Equatable`/`Hashable` are [PLANNED] (see the Interfaces slice in
-`docs/internal/version_planning.md`).
+generic **functions** (`fn f<T: Named + Printable>`) are [IMPLEMENTED] (see
+[Generics](type_system.md#generics)); bounds on generic classes and `Equatable`/`Hashable` are
+[PLANNED] (see the Interfaces slice in `docs/internal/version_planning.md`).
 
 ```firescript
 interface Drawable {
@@ -518,7 +519,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Copyable classes (`copyable class`)
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
-- [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; use as a type, bounds on generics and `Equatable`/`Hashable` are [PLANNED])
+- [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; bounds on generic functions are [IMPLEMENTED]; use as a type, bounds on generic classes and `Equatable`/`Hashable` are [PLANNED])
 - [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
 - [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes

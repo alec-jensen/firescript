@@ -3401,6 +3401,10 @@ class ASTToFIRConverter:
 
         modes = ["own"] * len(args)
         method_def = self._find_method_def(object_type_str, method_name)
+        if method_def is None:
+            # A call on a value of a bounded type parameter: the prototype the
+            # semantic analyzer resolved through the bounds (interface_bounds.py).
+            method_def = getattr(node, "bound_proto", None)
         hasval_extra: list[Value] = []
         if method_def is not None:
             params = [

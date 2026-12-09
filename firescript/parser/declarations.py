@@ -5,7 +5,7 @@ from typing import Optional
 from enums import NodeTypes, CompilerDirective
 from .ast_node import ASTNode
 from .type_system import TypeSystemMixin
-from errors import InterfaceMethodBodyError, InterfaceMemberError, MultipleVisibilityError
+from errors import InterfaceMethodBodyError, InterfaceMemberError, InvalidBoundError, MultipleVisibilityError
 
 
 class DeclarationsMixin(TypeSystemMixin):
@@ -40,16 +40,24 @@ class DeclarationsMixin(TypeSystemMixin):
         setattr(node, "source_file", self.filename)
         return node
 
-    def _parse_generic_type_param_list(self) -> Optional[tuple[list[str], dict[str, str]]]:
-        """Parse an optional '<' T [':' Constraint] (',' ...)* '>' type-parameter list.
+    def _parse_generic_type_param_list(self) -> Optional[tuple[list[str], dict[str, str], dict[str, list]]]:
+        """Parse an optional '<' T [':' Bound] (',' ...)* '>' type-parameter list.
+
+        A bound is either a type constraint (a built-in type, `Union<...>` or a
+        constraint alias; recorded in the constraints map) or `A + B ...`, a list of
+        interfaces, each optionally with type arguments (recorded as
+        (interface text, token) pairs in the interface-bounds map). Whether a name in
+        the second form really is an interface is only known once imports are merged,
+        so that is checked by the semantic analyzer (interface_bounds.py).
 
         Assumes current_token is whatever follows the declaration name. Returns
-        ([], {}) if no '<' is present (no type parameters), or None on a parse error.
+        ([], {}, {}) if no '<' is present (no type parameters), or None on a parse error.
         """
         type_params: list[str] = []
         type_constraints: dict[str, str] = {}
+        interface_bounds: dict[str, list] = {}
         if not (self.current_token and self.current_token.type == "LESS_THAN"):
-            return type_params, type_constraints
+            return type_params, type_constraints, interface_bounds
         self.advance()  # consume <
         while True:
             if not (self.current_token and self.current_token.type == "IDENTIFIER"):
@@ -64,10 +72,25 @@ class DeclarationsMixin(TypeSystemMixin):
             # Parse optional constraint: T: int32 or T: Union<int32, float64> or T: NumericPrimitive (alias)
             if self.current_token and self.current_token.type == "COLON":
                 self.advance()  # consume :
-                constraint_parts = self._parse_constraint_expr()
-                if constraint_parts is None:
-                    return None
-                type_constraints[tparam_tok.value] = " | ".join(constraint_parts)
+                if self._starts_interface_bound():
+                    saved_params = self._current_type_params
+                    self._current_type_params = type_params.copy()
+                    bounds = self._parse_interface_bounds()
+                    self._current_type_params = saved_params
+                    if bounds is None:
+                        return None
+                    interface_bounds[tparam_tok.value] = bounds
+                else:
+                    constraint_parts = self._parse_constraint_expr()
+                    if constraint_parts is None:
+                        return None
+                    type_constraints[tparam_tok.value] = " | ".join(constraint_parts)
+                    if self.current_token and self.current_token.type == "ADD":
+                        self._report_mixed_bound(self.current_token)
+                        while self.current_token and self.current_token.type == "ADD":
+                            self.advance()
+                            if self._parse_interface_bound_item() is None:
+                                return None
 
             if self.current_token and self.current_token.type == "COMMA":
                 self.advance()  # consume ,
@@ -78,7 +101,82 @@ class DeclarationsMixin(TypeSystemMixin):
             self.expected_token_error("'>' to close type parameters", self.current_token)
             return None
         self.advance()  # consume >
-        return type_params, type_constraints
+        return type_params, type_constraints, interface_bounds
+
+    def _starts_interface_bound(self) -> bool:
+        """Whether the bound after ':' names an interface (or something that may be one
+        once imports are merged) rather than a built-in type, `Union<...>`, a constraint
+        alias or a class (those stay type constraints)."""
+        tok = self.current_token
+        if not (tok and tok.type == "IDENTIFIER"):
+            return False
+        if tok.value in ("Union", "Intersection"):
+            return False
+        return not self._is_known_constraint_name(tok.value)
+
+    def _report_mixed_bound(self, tok) -> None:
+        self.report_error(
+            InvalidBoundError(
+                detail="A type parameter bound is either a list of interfaces (A + B) or a type constraint "
+                       "(Union<...>, a built-in type or a constraint alias), not both",
+                source_file=self.filename,
+            ),
+            token=tok,
+        )
+
+    def _parse_interface_bound_item(self):
+        """Parse one `Name` or `Name<TypeArgs>` interface bound; returns (text, token)."""
+        tok = self.current_token
+        if not (tok and tok.type == "IDENTIFIER"):
+            if tok and (self._is_type_token(tok) or tok.type in ("PIPE", "AMPERSAND")):
+                self._report_mixed_bound(tok)
+                self.advance()
+                return ("", tok)
+            self.expected_token_error("interface name", tok)
+            return None
+        if tok.value in ("Union", "Intersection") or self._is_known_constraint_name(tok.value):
+            self._report_mixed_bound(tok)
+            # Consume the constraint without cascading.
+            if self.peek(1) and self.peek(1).type == "LESS_THAN":
+                self._parse_constraint_expr()
+            else:
+                self.advance()
+            return ("", tok)
+        self.advance()
+        text = tok.value
+        if self.current_token and self.current_token.type == "LESS_THAN":
+            self.advance()
+            args: list[str] = []
+            while True:
+                arg = self._parse_type_expression()
+                if arg is None:
+                    return None
+                args.append(arg.base + ("[]" if arg.is_array else ""))
+                if self.current_token and self.current_token.type == "COMMA":
+                    self.advance()
+                    continue
+                break
+            if not (self.current_token and self.current_token.type == "GREATER_THAN"):
+                self.expected_token_error("'>' to close interface type arguments", self.current_token)
+                return None
+            self.advance()
+            text += "<" + ", ".join(args) + ">"
+        return (text, tok)
+
+    def _parse_interface_bounds(self) -> Optional[list]:
+        """Parse `A [+ B ...]`, each an interface with optional type arguments."""
+        bounds: list = []
+        while True:
+            item = self._parse_interface_bound_item()
+            if item is None:
+                return None
+            if item[0]:
+                bounds.append(item)
+            if self.current_token and self.current_token.type == "ADD":
+                self.advance()
+                continue
+            break
+        return bounds
 
     def _parse_param_list(
         self,
@@ -708,7 +806,7 @@ class DeclarationsMixin(TypeSystemMixin):
         type_param_result = self._parse_generic_type_param_list()
         if type_param_result is None:
             return None
-        type_params, type_constraints = type_param_result
+        type_params, type_constraints, interface_bounds = type_param_result
 
         if not self.consume("OPEN_PAREN"):
             self.expected_token_error("'(' after function name", self.current_token)
@@ -786,6 +884,7 @@ class DeclarationsMixin(TypeSystemMixin):
         # Attach generic metadata
         func_node.type_params = type_params
         func_node.type_constraints = type_constraints
+        func_node.interface_bounds = interface_bounds
         if is_generator:
             func_node.yield_type = ret_parsed.base[len("generator<"):-1]
 

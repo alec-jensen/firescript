@@ -1,0 +1,85 @@
+// Interface bounds on a free generic function (`T: A + B`): a type argument must
+// implement every bound, and a method call on a `T` resolves through the bounds
+// (including an interface's `from` chain, a generic interface's type arguments, `Self`
+// and a borrowed argument) to a direct call on the concrete class.
+import @firescript/std.io.println;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Greeter from Named
+{
+    fn greet(&this, greeting: string) -> string;
+}
+
+interface Container<V>
+{
+    fn first(&this) -> V;
+}
+
+interface Pairable
+{
+    fn same(&this, &other: Self) -> bool;
+}
+
+class Dog implements Greeter, Pairable
+{
+    public fn Dog(&mut this) { }
+    public override fn name(&this) -> string { return "dog"; }
+    public override fn greet(&this, greeting: string) -> string { return greeting + " " + "dog"; }
+    public override fn same(&this, &other: Dog) -> bool { return true; }
+}
+
+class Bag implements Container<float64>
+{
+    public fn Bag(&mut this) { }
+    public override fn first(&this) -> float64 { return 2.5; }
+}
+
+fn greetWith<T: Greeter>(&a: T) -> string
+{
+    return a.name() + ": " + a.greet("hello");
+}
+
+fn relay<U: Named>(&u: U) -> string
+{
+    return show(u) + "!";
+}
+
+fn show<T: Named>(&a: T) -> string
+{
+    return a.name();
+}
+
+fn both<T: Greeter + Pairable>(&a: T, &b: T) -> string
+{
+    x: bool = a.same(b);
+    if (x) { return a.greet("hi") + a.name(); }
+    return "no";
+}
+
+fn firstOf<T: Container<float64>>(&c: T) -> float64
+{
+    return c.first();
+}
+
+d: Dog = Dog();
+e: Dog = Dog();
+println(show<Dog>(d));
+println(show(d));
+println(greetWith(d));
+println(relay<Dog>(d));
+println(both(d, e));
+b: Bag = Bag();
+println(firstOf<Bag>(b) as string);
+
+/* EXPECT
+dog
+dog
+dog: hello dog
+dog!
+hi dogdog
+2.500000
+*/

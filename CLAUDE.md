@@ -162,7 +162,9 @@ The table below reflects the **current implementation status** of major language
 | Global (module-level) variables, readable/writable from functions | [IMPLEMENTED] |
 | Generic functions | [IMPLEMENTED] |
 | Generic constraints (`Union<A, B>`; `Intersection<A, B>`) | `Union` [IMPLEMENTED]; `Intersection` [PLANNED] |
-| Interfaces (`interface`, `implements`, `where`, `public`/`override`) | declarations parse [IN DEVELOPMENT]; conformance checks, bounds, `Equatable`/`Hashable` [PLANNED] |
+| Interface bounds on generic functions (`fn f<T: A + B>`) | [IMPLEMENTED] |
+| Interface bounds on generic classes (`class C<T: A + B>`) | [PLANNED] |
+| Interfaces (`interface`, `implements`, `where`, `public`/`override`) | declarations, conformance checks and bounds on generic functions [IMPLEMENTED]; bounds on generic classes, `Equatable`/`Hashable` [PLANNED] |
 | Fixed-size arrays | [IMPLEMENTED] |
 | Negative array indexing | [IMPLEMENTED] |
 | Runtime array bounds checks (out-of-range index traps, exit 101) | [IMPLEMENTED] |
@@ -170,7 +172,7 @@ The table below reflects the **current implementation status** of major language
 | Classes (fields, methods, constructors, inheritance) | [IMPLEMENTED] |
 | Generic classes (`class Pair<T, U>`) | [IMPLEMENTED] |
 | Interfaces (`interface`, `implements`, `from`, `override`, `Self`): declarations and conformance checking | [IMPLEMENTED] |
-| Interfaces used as types, interface bounds on generics, `Equatable`/`Hashable` | [PLANNED] |
+| Interfaces used as types, interface bounds on generic classes, `Equatable`/`Hashable` | [PLANNED] |
 | Class static methods | [IMPLEMENTED] |
 | Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
 | `&this` / `&mut this` borrow receivers (required on instance methods and constructors) | [IMPLEMENTED] |

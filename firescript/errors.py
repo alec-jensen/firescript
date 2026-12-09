@@ -320,6 +320,24 @@ class SelfInterfaceTypeError(CompileTimeError):
     message_template = "{detail}"
 
 
+class UnsatisfiedBoundError(CompileTimeError):
+    code = "FS-TYPE-0012"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class InvalidBoundError(CompileTimeError):
+    code = "FS-TYPE-0013"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
+class TypeParameterMemberError(CompileTimeError):
+    code = "FS-TYPE-0017"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class IRVerificationError(Exception):
     """Internal compiler error: generated IR violates a validity rule.
 

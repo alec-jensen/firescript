@@ -563,7 +563,7 @@ The following standard library types are planned but not yet implemented:
 
 ## Generics
 
-> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface-based constraints are [PLANNED] and are marked as such below.
+> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) are [IMPLEMENTED]; interface bounds on generic **classes** and the built-in `Equatable`/`Hashable`/`Comparable` interfaces are [PLANNED] and are marked as such below.
 
 Generics allow you to write flexible, reusable code that works with multiple types while maintaining type safety. Instead of writing separate functions for each type, you write one generic function that works with any compatible type.
 
@@ -592,18 +592,35 @@ largerFloat: float32 = max<float32>(3.14f32, 2.71f32);
 
 Type constraints restrict which types can be used with a generic function. This ensures the function only accepts types that support the required operations.
 
-**Interface Constraints [PLANNED]:**
+**Interface Bounds on Generic Functions [IMPLEMENTED]:**
 
-Interface-based constraints are planned alongside the interface system itself:
+A type parameter can be bounded by one or more interfaces, joined with `+`. Each bound is an interface, optionally with type arguments (`T: Shape<float64>`). Inside the function, a method call on a value of type `T` resolves through the bounds (and through the interfaces they name in `from`); `Self` in a prototype means `T`. Each instantiation compiles to a direct call to the concrete class's method.
 
 ```firescript
-// Future syntax
-// T must satisfy the Comparable interface
-fn max<T: Comparable>(a: T, b: T) -> T {
-    if (a > b) { return a; }
-    return b;
+interface Named {
+    fn name(&this) -> string;
+}
+
+interface Pairable {
+    fn same(&this, &other: Self) -> bool;
+}
+
+fn show<T: Named>(&a: T) -> string {
+    return a.name();
+}
+
+fn compare<T: Named + Pairable>(&a: T, &b: T) -> bool {
+    return a.same(b);
 }
 ```
+
+Rules:
+
+- A type argument, written (`show<Dog>(d)`) or inferred (`show(d)`), must implement every bound of its parameter, directly, through an interface's `from` chain, or through a base class. Otherwise it is the compile error `FS-TYPE-0012`. This is also checked for a function imported from another module.
+- A bound must be an interface, optionally with type arguments (`FS-TYPE-0013` otherwise, for example an unknown name, a class declared after the function, or an interface that its module does not export). A built-in type, `Union<...>` or a constraint alias keeps its meaning as a type constraint, and cannot be mixed with interfaces in one bound (`T: Named + Union<int32, int64>` is `FS-TYPE-0013`).
+- Calling a method on a value of type `T` that no bound provides is `FS-TYPE-0017`. This includes an unbounded `T`: `fn f<T>(&a: T) -> string { return a.name(); }` is an error.
+- Operators (`==`, `+`, `>` ...) on a value of type `T` are not yet tied to bounds; they work as before until `Equatable`/`Comparable` arrive.
+- The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods ([PLANNED]). Interface bounds on generic classes (`class C<T: A + B>`) are [PLANNED].
 
 **Type Union Constraints [IMPLEMENTED]:**
 
@@ -648,7 +665,7 @@ fn clamp<T: Intersection<Comparable, Union<int32, float64>>>(value: T, min: T, m
 
 - **Type unions** (`T: Union<int32, float64>`): When you want to explicitly list allowed types, simple and explicit — available today
 - **Constraint aliases** (`T: Numeric`): Named, reusable type unions — available today (see [Custom Type Constraints](#custom-type-constraints))
-- **Interface constraints** (`T: Comparable`) [PLANNED]: When you need types with specific capabilities, works with any type that implements the interface
+- **Interface bounds** (`T: Named + Pairable`) [IMPLEMENTED] for generic functions: When you need types with specific capabilities, works with any class that implements the interfaces. The built-in `Comparable`/`Equatable` interfaces themselves are [PLANNED]
 
 #### Type Union Constraints
 
