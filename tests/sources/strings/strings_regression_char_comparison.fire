@@ -1,0 +1,57 @@
+// Regression: comparing two chars was rejected ("Cannot compare types char
+// and char with '=='"), although `==`, `!=` and ordering are all defined for
+// char. Chars order by code, so the ordering operators must not treat the
+// underlying byte as signed.
+import @firescript/std.io.println;
+
+let_a: char = 'a';
+let_b: char = 'b';
+println(let_a == let_a);
+println(let_a == let_b);
+println(let_a != let_b);
+println(let_a < let_b);
+println(let_a <= let_a);
+println(let_a > let_b);
+println(let_b >= let_a);
+
+fn countOf(&text: string, letter: char) -> int32 {
+    count: int32 = 0;
+    for (ch: char in text) {
+        if (ch == letter) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+word: string = "banana";
+println(countOf(word, 'a'));
+println(countOf(word, 'z'));
+
+lowercase: int32 = 0;
+for (ch: char in "Hello, World") {
+    if (ch >= 'a' && ch <= 'z') {
+        lowercase += 1;
+    }
+}
+println(lowercase);
+
+// The first byte of a non-ASCII character is above 127: it sorts after 'z'.
+for (ch: char in "é") {
+    println(ch > 'z');
+    break;
+}
+
+/* EXPECT
+true
+false
+true
+true
+true
+false
+true
+3
+0
+8
+true
+*/

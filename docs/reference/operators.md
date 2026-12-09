@@ -132,6 +132,8 @@ gte: bool = a >= b;  // false
 
 Strings support `==` and `!=` for equality by value. Ordering comparisons (`<`, `>`, etc.) on strings are not supported.
 
+`char` supports all six operators; chars are ordered by their code.
+
 ## Logical Operators
 
 Logical operators work on `bool` values and produce a `bool` result. `&&` and `||` use short-circuit evaluation — the right operand is only evaluated if the left operand does not determine the result.

@@ -1398,6 +1398,7 @@ class TypeSystemMixin(StatementsMixin):
                 return None
 
             # Allow comparison between same-type numerics, string==string, bool==bool,
+            # char==char,
             # with null, or between two values of the same type parameter (assumed
             # comparable via constraints; deferred to monomorphization, same as the
             # BINARY_EXPRESSION/RELATIONAL_EXPRESSION type-parameter allowances above).
@@ -1406,7 +1407,7 @@ class TypeSystemMixin(StatementsMixin):
             is_type_param = left_type in self._current_type_params
             if (
                 (left_type == right_type and (left_type in integer_types or left_type in float_types))
-                or (left_type == right_type and left_type in {"string", "bool"})
+                or (left_type == right_type and left_type in {"string", "bool", "char"})
                 or (left_type == "null" or right_type == "null")
                 or (left_type == right_type and is_type_param)
             ):
@@ -1436,7 +1437,7 @@ class TypeSystemMixin(StatementsMixin):
             is_numeric = left_type in integer_types or left_type in float_types
             is_type_param = left_type in self._current_type_params
             
-            if left_type == right_type and (is_numeric or is_type_param):
+            if left_type == right_type and (is_numeric or is_type_param or left_type == "char"):
                 node_type_str = "bool"
             else:
                 self.invalid_type_error(

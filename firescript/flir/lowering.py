@@ -1132,6 +1132,12 @@ class FIRToFLIRLowering:
             return
 
         if op in _CMP_OPS:
+            if op not in ("==", "!=") and (operand_type_str or lhs_type_str) == "char":
+                # A char is stored in a signed byte but is ordered by code,
+                # so compare unsigned (bytes above 127 sort after ASCII).
+                lhs = self._cvt_to(lhs, operand_type, U8, ctx)
+                rhs = self._cvt_to(rhs, operand_type, U8, ctx)
+                operand_type = U8
             self.set_val(inst, ctx.emit(BinOp(_CMP_OPS[op], operand_type, lhs, rhs, BOOL)), ctx)
             return
 
