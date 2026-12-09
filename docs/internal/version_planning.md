@@ -249,7 +249,7 @@ makes it conditional); an exported class naming a private interface of an import
 reported at the entry's import (that interface is not merged); inherited base methods may satisfy a
 prototype without `override`.
 
-#### T-IF-04: Interface bounds on generics (M) — `done (uncommitted)`
+#### T-IF-04: Interface bounds on generics (M) — `done (2db5ba6)`
 
 Depends on: T-IF-01b, T-IF-03. Split 2026-12-09: this task is **free functions only**; generic
 classes are T-IF-04b.
