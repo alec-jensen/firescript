@@ -373,6 +373,94 @@ def find_unimported_references(
     return [(name, node, module) for name, (node, module) in sorted(found.items(), key=lambda kv: kv[1][0].index)]
 
 
+_BUILTIN_TYPE_NAMES = frozenset(
+    {
+        "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64",
+        "float32", "float64", "float128", "bool", "char", "string", "void",
+        "generator", "null",
+        "SyscallResult",  # the runtime's own result type, for `enable_syscalls`
+    }
+)
+_STD_EXPORTED_CLASS = re.compile(
+    r"^export(?:\s+@\w+\([^)]*\))*\s+(?:copyable\s+)?class\s+(\w+)", re.MULTILINE
+)
+
+
+def std_module_exporting_class(name: str) -> Optional[str]:
+    """Dotted path of the standard library module that exports class `name`."""
+    std_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "std")
+    for directory, subdirs, files in os.walk(std_root):
+        subdirs[:] = sorted(d for d in subdirs if d != "internal")
+        for file_name in sorted(files):
+            if not file_name.endswith(".fire"):
+                continue
+            path = os.path.join(directory, file_name)
+            with open(path, "r", encoding="utf-8") as f:
+                if name not in _STD_EXPORTED_CLASS.findall(f.read()):
+                    continue
+            parts = os.path.relpath(path, std_root)[: -len(".fire")].split(os.sep)
+            if parts[-1] == "init":
+                parts = parts[:-1]
+            return ".".join(["firescript", "std", *parts])
+    return None
+
+
+def find_unknown_types(root: ASTNode, entry: Module, ordered: List[Module]) -> List[Tuple[str, ASTNode]]:
+    """Type names the entry file uses that nothing defines, after the merge.
+
+    With imports present the parser accepts any type name, expecting an import
+    to supply it; this catches one that no import did (e.g. `ArrayList` with
+    nothing imported from std.collections). At most one per name.
+    """
+    known = set(_BUILTIN_TYPE_NAMES)
+    for tree in (root, entry.ast):
+        for child in tree.children or []:
+            if child.node_type in (NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION):
+                known.add(child.name)
+    modules = {m.dotted: m for m in ordered}
+    for imp in entry.imports:
+        if imp.kind == "symbols":
+            # A name the entry imports (even a bad one) is reported elsewhere.
+            for sym in imp.symbols:
+                known.add(sym.get("name"))
+                known.add(sym.get("alias") or sym.get("name"))
+        elif imp.module_path in modules:
+            known.update(modules[imp.module_path].exports)
+
+    type_params: set[str] = set()
+    found: Dict[str, ASTNode] = {}
+
+    def note_type(type_str: Optional[str], node: ASTNode) -> None:
+        for name in _TYPE_NAME.findall(type_str or ""):
+            if name[0].isdigit() or name in known or name in type_params:
+                continue
+            found.setdefault(name, node)
+
+    def walk(node: ASTNode) -> None:
+        type_params.update(getattr(node, "type_params", None) or [])
+        nt = node.node_type
+        if nt == NodeTypes.CONSTRUCTOR_CALL or (nt == NodeTypes.FUNCTION_CALL and "<" in node.name):
+            # A plain call to an unknown name is already "not defined".
+            note_type(node.name, node)
+        elif nt in (NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER, NodeTypes.CLASS_FIELD):
+            note_type(node.var_type, node)
+        elif nt in (
+            NodeTypes.FUNCTION_DEFINITION,
+            NodeTypes.GENERATOR_DEFINITION,
+            NodeTypes.CLASS_METHOD_DEFINITION,
+        ):
+            note_type(node.return_type, node)
+        # Base classes are not checked here: the semantic analyzer does that.
+        for child in node.children or []:
+            if child is not None:
+                walk(child)
+
+    for child in root.children or []:
+        if getattr(child, "source_file", None) == entry.path:
+            walk(child)
+    return sorted(found.items(), key=lambda kv: kv[1].index)
+
+
 def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
     """
     Build a merged AST suitable for single-file codegen by concatenating exported

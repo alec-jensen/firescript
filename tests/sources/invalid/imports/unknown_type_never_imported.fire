@@ -1,0 +1,14 @@
+// A type whose module the file never imports from: with other imports present
+// the parser accepted any type name, so nothing reported it -- no editor
+// diagnostic, and compiling ended in an internal compiler error. It is now
+// FS-IMP-0006 with the import to add for a standard library class, and
+// "Unknown type" for a name nothing defines.
+import @firescript/std.io.println;
+
+fn consume(list: ArrayList<int32>) -> void { }  //~ ERROR FS-IMP-0006 @18
+
+fn main() -> void {
+    seen: Set<char> = Set<char>();  //~ ERROR FS-IMP-0006 @11
+    table: HashMap<int32, int32> = HashMap<int32, int32>();  //~ ERROR FS-IMP-0006 @12
+    thing: Widget = Widget();  //~ ERROR FS-SEM-0010 @12
+}

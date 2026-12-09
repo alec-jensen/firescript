@@ -17,12 +17,15 @@ from errors import (
     ImportSymbolNotExportedError,
     ImportSymbolConflictError,
     SymbolNotImportedError,
+    InvalidTypeError,
 )
 from imports import (
     ModuleResolver,
     Module,
     build_merged_ast,
     find_unimported_references,
+    find_unknown_types,
+    std_module_exporting_class,
     import_statement_for,
     apply_symbol_aliases,
     CyclicImportException,
@@ -236,6 +239,23 @@ def resolve_imports_and_deferred_identifiers(
                 suggestion=import_statement_for(module, name),
                 source_file=entry_mod.path,
             ),
+            token=Token("IDENTIFIER", name, _locate_name(parser_instance.file, name, node.index)),
+        )
+    for name, node in find_unknown_types(merged_ast, entry_mod, topo):
+        if any(f"'{name}'" in str(e.message) for e in parser_instance.errors):
+            continue  # already reported
+        module = std_module_exporting_class(name)
+        if module is not None:
+            error = SymbolNotImportedError(
+                symbol=name,
+                module=module,
+                suggestion=import_statement_for(module, name),
+                source_file=entry_mod.path,
+            )
+        else:
+            error = InvalidTypeError(detail=f"Unknown type '{name}'", source_file=entry_mod.path)
+        parser_instance.report_error(
+            error,
             token=Token("IDENTIFIER", name, _locate_name(parser_instance.file, name, node.index)),
         )
     setattr(merged_ast, "_resolver", resolver)
