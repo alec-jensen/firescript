@@ -333,14 +333,101 @@ fallback); `!=` is the negation of `equals` and is not separately overridable; `
 on a class that is not `Equatable` and on an unbounded `T`.
 **Notes for later tasks:** `Equatable` is declared in firescript syntax in `firescript/builtin_interfaces.py` (`BUILTIN_INTERFACE_SOURCE`, parsed once) and added to `SemanticAnalyzer.interface_defs` in `analyze`, so conformance, bounds, `from` and `implements` treat it like a user interface; `Hashable` (T-IF-06) is added the same way (name sets in that module drive the parser's reserved-name check and the "cannot be used as a type" error). Built-in conformance is a compiler table in `BoundsMixin._type_implements` (`EQUATABLE_PRIMITIVES`, enums via `_enum_is_equatable`: payload types must be Equatable). The `==`/`!=` check is `_check_equality_operands` (`interface_bounds.py`, called for `EQUALITY_EXPRESSION` in the semantic pass; FS-SEM-0014 for a non-Equatable class or enum, FS-TYPE-0017 for an unbounded `T`); the parser accepts same-type user-class/enum operands (`_is_user_value_type`, `type_system.py`) and leaves Equatable to the semantic pass. Lowering: `lower_binary` and `lower_method_call` (`flir/lowering.py`) use `_lower_eq_value`: a class calls `C.equals` (monomorphized), an enum calls a generated `<enum>__equals` (tag, then the active variant's fields), built-in types compare directly; `a.equals(b)` on a built-in type or enum is reached only through a bounded `T`. `Self` inside a class body now names the class (`_defining_class_name`, `parser/base.py`). `_validate_borrow` now accepts any user class, which fixes borrowing a copyable class (single-letter class names had been silently exempt as if type parameters). Enums had no `==` before this task (the planning text said they did): concrete enum `==`/`!=` now works through the same path. The array builtin methods `index`/`count` (`std/internal/builtin_arrays.fire`) are bounded `T: Equatable` (their call sites are generated, so the bound is not checked there: an array of a non-Equatable class would fail in lowering with a `LoweringError`, not a diagnostic). `ArrayList` compares nothing with `==`, so it is unbounded. For T-IF-06: `HashMap<K: Equatable, V>` / `Set<T: Equatable>` still hash through the fixed `_HASHABLE_TYPES` list, so `Set<UserEquatableClass>` passes the bound and then fails in lowering (`_lower_hash`) with a `LoweringError` until `Hashable` replaces it. For T-IF-05b: a temporary operand of `==` on an owned class (`mk(1) == mk(1)`) is not dropped (a leak, not a crash). The reserved name `Equatable` forced `interface_where_clauses.fire` to drop its own `interface Equatable` (it now uses the built-in).
 
-#### T-IF-05b: Remove the owned/copyable split (size to be set) — `todo`
+#### T-IF-05b: Value semantics (language_model_redesign.md §1), split into the tasks below
 
-Depends on: T-IF-05. Added 2026-12-09 (slice decision 7). Not yet specified: scope it, and split it
-if it is larger than M, before starting. Wire up `.clone()` so any type can be duplicated.
+Added 2026-12-09 (slice decision 7); scoped and confirmed by the owner the same day. The full §1
+lands before T-IF-06, including end-of-scope drops and inline class layout. Order: 1, 2, 3, 4a, 4b,
+5, 6, 7a, 7b, 7c; the full suite passes after each. Decisions: explicit duplication is `x.copy()`
+(the name `.clone()` and `CloneInst` go); a user `copy` hook replaces the derived field-wise copy;
+the built-in `drop(x)` becomes std-only `__drop` behind a directive; `a = b` and by-value arguments
+copy (Breaking Change; use-after-move tests are rewritten with `move`); a method that copies a
+move-only `T` fails at instantiation with a diagnostic at the user's site (`File` becomes `unique`
+with a closing `drop` hook); `CopyablePair`/`CopyableOption`/`CopyableResult` are deleted outright
+(Breaking Change); under inline layout recursive classes are an error until `Box` exists and a
+nullable class gets a flag field (audit std and tests first). Temporaries dropped at the end of the
+full statement (today `mk(1) == mk(1)` leaks) is a separate later task, not blocking. Write copy
+and drop as address-based helpers (`copy_into(dst, src)`, `drop_in_place(addr)`) so the layout
+tasks reuse them. Doc drift found by the scoping: drops sit after the last use today (not end of
+scope); `CopyableTuple` does not exist; `Option`/`Result` are `T?`-based classes, not generic
+enums; copyable classes are already inline (only owned classes and enums are heap); a copyable class
+with a string field is copied bitwise today (shared string); hooks need a visibility exemption in
+`member_visibility.py`; `Point(1, 2)` relies on the implicit all-fields constructor.
+
+##### T-IF-05b-1: Derived predicates and hook declarations (M) — `todo`
+
+Depends on: T-IF-05. New internal module computing *trivially copyable*, *needs destructor* and
+*copyable / move-only* per concrete instantiation from fields, arrays, generators, the `unique` flag
+and hooks. Parse `unique class`. Validate the `copy(&this) -> Self` and `drop(&mut this)`
+signatures, no visibility on hooks, a drop hook needs `unique` or a copy hook, `unique` cannot
+combine with a copy hook. Diagnostics only, no codegen.
+**Done:** unit tests of the predicates; compile-fail tests (same file and imported) for each rule.
+
+##### T-IF-05b-2: Copy and drop codegen on the current layout (M) — `todo`
+
+Depends on: T-IF-05b-1. Lower a renamed `CopyInst` to a generated per-type `__copy_<T>`
+(`str_dup`, element-wise for arrays and `@owns_elements` buffers, field-wise or the hook for
+classes, per variant for enums). Call the user `drop` hook before field drops. `fs_rt_dup<T>` and
+explicit `x.copy()` work for every copyable `T`. Fix the bitwise copy of copyable classes with
+string fields.
+**Done:** deep-copy test (mutating the copy leaves the original unchanged) for a string, an array,
+a nested class, `ArrayList`, a hook class and an enum; a drop-hook run test.
+
+##### T-IF-05b-3: The `move x` keyword (S) — `todo`
+
+Depends on: T-IF-05b-2. Lexer, parser, operand rules (a whole local or by-value parameter),
+`MoveInst`, preprocessor and verifier. Legal but redundant while assignment still moves; rename the
+built-in `drop(x)` to std-only `__drop`.
+**Done:** `move` run tests; compile-fail tests for moving a field or a global and for use after `move`.
+
+##### T-IF-05b-4a: Implicit copy for locals and arguments (M, riskiest) — `todo`
+
+Depends on: T-IF-05b-3. `a = b` and by-value arguments emit a copy for copyable types; move-only
+types are "cannot be copied; use move"; `return x` stays an implicit move. Rewrite the existing
+use-after-move compile-fail tests to use `move`. Changelog Breaking Change.
+**Done:** the full suite passes; the `Box<Color>(g1)` internal FIRV-O2 case runs as a regression test.
+
+##### T-IF-05b-4b: Copy instead of alias for field, element and payload reads (M, risky) — `todo`
+
+Depends on: T-IF-05b-4a. Remove the `_is_aliased_read` exemption; make reads from collections safe.
+**Done:** regression test for the T-IF-08 double free; an `ArrayList` element read leaves the list
+intact.
+
+##### T-IF-05b-5: Remove `copyable` (M) — `todo`
+
+Depends on: T-IF-05b-4b. Delete the keyword, `CopyablePair`/`CopyableOption`/`CopyableResult` and the
+"borrowing is only allowed for Owned types" rule (also for primitives and arrays). Interim layout
+rule: a class instantiation is inline exactly when it is trivially copyable, derived per
+instantiation. Migrate about 25 tests and the docs (`memory_management.md`, `classes.md`,
+`std/types.md`), the CLAUDE.md feature table and the changelog.
+**Done:** `grep copyable` finds only changelog and history text; the suite passes.
+
+##### T-IF-05b-6: Drop at end of scope (M) — `todo`
+
+Depends on: T-IF-05b-5. Remove last-use drop placement (`_reorganize_drops`); drop in reverse
+declaration order on every exit.
+**Done:** a guard-style test shows the drop order.
+
+##### T-IF-05b-7a: Inline class layout: locals, parameters, returns (M, riskiest) — `todo`
+
+Depends on: T-IF-05b-6. Start with an audit of std and tests for recursive classes and class-typed
+`T?`/`null` (see decisions above). Class locals and parameters live in slots; by-value parameters
+and returns go through a hidden pointer.
+**Done:** the suite passes; a heap-allocation-count test shows no per-object allocation for locals.
+
+##### T-IF-05b-7b: Inline class layout: fields (M) — `todo`
+
+Depends on: T-IF-05b-7a. Class fields are embedded in their parent; copy and drop in place.
+**Done:** the suite passes; nested-class allocation-count test.
+
+##### T-IF-05b-7c: Inline class layout: arrays, buffers, generators (M) — `todo`
+
+Depends on: T-IF-05b-7b. Arrays and `ArrayList` buffers of inline elements (`fs_rt_array_new`
+element size) and generator frames. Enums stay heap-allocated (out of scope).
+**Done:** the suite passes; allocation-count test for a list of objects.
 
 #### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
 
-Depends on: T-IF-05b.
+Depends on: T-IF-05b-7c.
 Built-in `Hashable from Equatable` with `fn hash(&this) -> int64` (`lib.eq.2`: a function of the
 value alone, so no addresses or per-run seeds). Replace the fixed type list in
 `flir/lowering.py` (`_lower_hash`, `_HASHABLE_TYPES`) with the bound `K: Hashable` /
