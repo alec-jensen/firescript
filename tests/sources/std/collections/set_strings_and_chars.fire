@@ -1,0 +1,46 @@
+// Set<string> and Set<char>: equal strings built separately count as one
+// element, has()/remove() borrow their argument, and items() returns
+// independent copies that survive changes to the set.
+import @firescript/std.collections.Set;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+words: Set<string> = Set<string>();
+probe: string = "apple";
+println(words.has(probe));
+words.add("apple");
+println(words.add("app" + "le"));
+println(words.add("pear"));
+println(words.has(probe));
+println(probe);
+println(words.size());
+
+copies: ArrayList<string> = words.items();
+println(words.remove(probe));
+println(words.size());
+println(copies.size());
+println(copies.get(0).length() + copies.get(1).length());
+
+letters: Set<char> = Set<char>();
+for (ch: char in "mississippi") {
+    letters.add(ch);
+}
+println(letters.size());
+println(letters.has('s'));
+println(letters.has('z'));
+
+/* EXPECT
+false
+false
+true
+true
+apple
+2
+true
+1
+2
+9
+4
+true
+false
+*/

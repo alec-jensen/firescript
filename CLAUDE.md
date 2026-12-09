@@ -203,6 +203,7 @@ The table below reflects the **current implementation status** of major language
 | firescript-implemented runtime (`std/internal/*.fire`) | [IMPLEMENTED] |
 | Linux / macOS native targets | [PLANNED] |
 | Dynamic arrays (stdlib, `std.collections.ArrayList<T>`) | [IMPLEMENTED] |
+| `std.collections.Set<T>` (hash set of unique elements) | [IMPLEMENTED] |
 | Built-in `input()` function | Removed in 0.5.0 |
 | `enum` declarations, tag-only and named-data-payload variants (`Circle(float64 radius)`) | [IMPLEMENTED] |
 | Generic enums (`enum Option<T>`) | [PLANNED] |

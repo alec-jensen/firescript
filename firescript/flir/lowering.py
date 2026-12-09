@@ -2385,7 +2385,7 @@ class FIRToFLIRLowering:
         (see docs/reference/std/collections.md)."""
         if concrete_k not in self._HASHABLE_TYPES:
             raise LoweringError(
-                f"HashMap key type '{concrete_k}' is not hashable "
+                f"HashMap key / Set element type '{concrete_k}' is not hashable "
                 "(supported: integer types, bool, char, string)"
             )
         if concrete_k == "string":

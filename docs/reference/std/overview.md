@@ -11,7 +11,7 @@ firescript includes a standard library under the `@firescript/std` namespace, pr
 - [Command-Line Arguments](cli_args.md): Argument parsing for CLI programs
 - [Process](process.md): Ending the program early with `exit`
 - [Types](types.md): Generic container types (`Pair`, `Option`, `Result`)
-- [Collections](collections.md): Dynamically-growable arrays and hash tables (`ArrayList<T>`, `HashMap<K,V>`)
+- [Collections](collections.md): Dynamically-growable arrays, hash tables and sets (`ArrayList<T>`, `HashMap<K,V>`, `Set<T>`)
 - [Text](text.md): String accumulation and splitting (`StringBuilder`, `split`)
 - Ranges: `range`, `rangeFrom`, and `rangeStep` generators for counting loops (`@firescript/std.ranges`)
 - FCL Lexer: Lexer for parsing firescript config language (FCL) data (`@firescript/std.fcl`)

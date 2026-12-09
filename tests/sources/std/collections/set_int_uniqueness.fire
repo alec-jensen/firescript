@@ -1,0 +1,68 @@
+// Set<int32>: add() reports whether the value was new, duplicates are never
+// stored, and remove()/has() track membership. 100 values added twice force
+// several capacity doublings; removing and re-adding reuses tombstoned slots.
+import @firescript/std.collections.Set;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+s: Set<int32> = Set<int32>();
+println(s.size());
+println(s.add(5));
+println(s.add(5));
+println(s.size());
+println(s.has(5));
+println(s.has(6));
+println(s.remove(5));
+println(s.remove(5));
+println(s.size());
+
+added: int32 = 0;
+for (pass: int32 = 0; pass < 2; pass++) {
+    for (i: int32 = 0; i < 100; i++) {
+        if (s.add(i)) {
+            added++;
+        }
+    }
+}
+println(added);
+println(s.size());
+
+even: int32 = 0;
+while (even < 100) {
+    s.remove(even);
+    even += 2;
+}
+println(s.size());
+println(s.add(0));
+println(s.has(0));
+println(s.has(2));
+println(s.has(3));
+
+all: ArrayList<int32> = s.items();
+total: int32 = 0;
+for (i: int32 = 0; i < all.size(); i++) {
+    total += all.get(i);
+}
+println(all.size());
+println(total);
+
+/* EXPECT
+0
+true
+false
+1
+true
+false
+true
+false
+0
+100
+100
+50
+true
+true
+false
+true
+51
+2500
+*/

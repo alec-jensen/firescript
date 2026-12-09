@@ -302,3 +302,130 @@ class HashMap<K, V> {
         return this._values[idx];
     }
 }
+
+// Set<T>: a hash set -- every element appears at most once. Same open
+// addressing (linear probing, tombstones, capacity doubling at 70% load) and
+// the same hashable element types as HashMap's keys.
+export @owns_elements("_items", "_cap", "_states")
+class Set<T> {
+    _items: T[];
+    _states: uint8[];
+    _cap: int32;
+    _count: int32;
+
+    fn Set(&mut this) {
+        this._cap = 8;
+        this._count = 0;
+        this._items = fs_rt_array_new<T>(8);
+        this._states = fs_rt_array_new<uint8>(8);
+    }
+
+    fn size(&this) -> int32 {
+        return this._count;
+    }
+
+    // (slot index, found). When not found, the index is where `value` should
+    // be inserted: the first tombstone probed, else the empty slot.
+    fn _probe(&this, &value: T) -> CopyablePair<int32, bool> {
+        h: uint64 = fs_rt_hash<T>(value);
+        idx: int32 = (h % (this._cap as uint64)) as int32;
+        first_tombstone: int32 = -1;
+        steps: int32 = 0;
+        while (steps < this._cap) {
+            st: uint8 = this._states[idx];
+            if (st == 0u8) {
+                if (first_tombstone != -1) {
+                    return CopyablePair<int32, bool>(first_tombstone, false);
+                }
+                return CopyablePair<int32, bool>(idx, false);
+            }
+            if (st == 1u8 && this._items[idx] == value) {
+                return CopyablePair<int32, bool>(idx, true);
+            }
+            if (st == 2u8 && first_tombstone == -1) {
+                first_tombstone = idx;
+            }
+            idx = (idx + 1) % this._cap;
+            steps = steps + 1;
+        }
+        return CopyablePair<int32, bool>(first_tombstone, false);
+    }
+
+    fn _grow(&mut this) -> void {
+        old_cap: int32 = this._cap;
+        new_cap: int32 = old_cap * 2;
+        new_items: T[] = fs_rt_array_new<T>(new_cap);
+        new_states: uint8[] = fs_rt_array_new<uint8>(new_cap);
+
+        i: int32 = 0;
+        while (i < old_cap) {
+            if (this._states[i] == 1u8) {
+                item: T = this._items[i];
+                h: uint64 = fs_rt_hash<T>(item);
+                idx: int32 = (h % (new_cap as uint64)) as int32;
+                while (new_states[idx] == 1u8) {
+                    idx = (idx + 1) % new_cap;
+                }
+                new_items[idx] = item;
+                new_states[idx] = 1u8;
+            }
+            i = i + 1;
+        }
+
+        drop(this._items);
+        drop(this._states);
+        this._items = new_items;
+        this._states = new_states;
+        this._cap = new_cap;
+    }
+
+    // Adds `value` unless an equal one is already present. Returns whether it
+    // was added.
+    fn add(&mut this, value: T) -> bool {
+        if (this._count * 10 >= this._cap * 7) {
+            this._grow();
+        }
+        found: CopyablePair<int32, bool> = this._probe(value);
+        if (found.second) {
+            drop(value);
+            return false;
+        }
+        idx: int32 = found.first;
+        this._items[idx] = value;
+        this._states[idx] = 1u8;
+        this._count = this._count + 1;
+        return true;
+    }
+
+    fn has(&this, &value: T) -> bool {
+        found: CopyablePair<int32, bool> = this._probe(value);
+        return found.second;
+    }
+
+    // Removes the element equal to `value`. Returns whether there was one.
+    fn remove(&mut this, &value: T) -> bool {
+        found: CopyablePair<int32, bool> = this._probe(value);
+        if (!found.second) {
+            return false;
+        }
+        idx: int32 = found.first;
+        drop(this._items[idx]);
+        this._states[idx] = 2u8;
+        this._count = this._count - 1;
+        return true;
+    }
+
+    // A new ArrayList holding a copy of every element, in internal slot order
+    // (not insertion order).
+    fn items(&this) -> ArrayList<T> {
+        result: ArrayList<T> = ArrayList<T>();
+        i: int32 = 0;
+        while (i < this._cap) {
+            if (this._states[i] == 1u8) {
+                result.add(fs_rt_dup<T>(this._items[i]));
+            }
+            i = i + 1;
+        }
+        return result;
+    }
+}

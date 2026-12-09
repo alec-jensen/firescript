@@ -229,3 +229,44 @@ compiler-level fix.
   `K` at compile time. These are not user-facing API.
 - `Stack<T>`, `Queue<T>`, and `Deque<T>` are planned follow-ups (see
   `docs/internal/version_planning.md`'s 0.6.0 "Griffin" milestone) -- not yet implemented.
+
+## `Set<T>`
+
+[IMPLEMENTED]
+
+```firescript
+class Set<T> {
+    fn Set(&mut this);
+
+    fn size(&this) -> int32;
+
+    fn add(&mut this, value: T) -> bool;
+    fn has(&this, &value: T) -> bool;
+    fn remove(&mut this, &value: T) -> bool;
+
+    fn items(&this) -> ArrayList<T>;
+}
+```
+
+A hash set: every element appears at most once.
+
+- `add(value)` stores `value` unless an equal one is already there, and returns whether it was added.
+  The set takes ownership of the value.
+- `has(value)` and `remove(value)` only borrow their argument. `remove` returns whether there was an
+  element to remove.
+- `items()` returns a new `ArrayList<T>` with a copy of every element, in internal order (not
+  insertion order). Use it to loop over a set.
+- `T` is restricted to the same types as `HashMap` keys: integer types, `bool`, `char`, `string`.
+
+```firescript
+import @firescript/std.collections.Set;
+import @firescript/std.io.println;
+
+seen: Set<char> = Set<char>();
+for (ch: char in "mississippi")
+{
+    seen.add(ch);
+}
+println(seen.size());     // 4
+println(seen.has('s'));   // true
+```

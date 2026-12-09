@@ -5,6 +5,7 @@ firescript follows [Semantic Versioning](https://semver.org/). This makes it eas
 ## Currently in Development
 
 ### New Language Features
+- Added `Set<T>` to `@firescript/std.collections`: a hash set that holds each element at most once, with `add` (returns whether it was new), `has`, `remove`, `size` and `items()` (an `ArrayList` copy for looping). Elements may be integer types, `bool`, `char` or `string`. See `docs/reference/std/collections.md`.
 - Strings can be indexed: `s[i]` is the `char` at position `i`, with negative indices counting from the end. An out-of-range index traps with `IndexOutOfBounds`, and assigning to an element is a compile error. See `docs/reference/type_system.md`.
 - Added `@firescript/std.process` with `exit(status: int32)`, which ends the program immediately with the given exit status from any depth of calls. Like a runtime trap it does not unwind: no destructors run and nothing is dropped. Output already printed is kept. See `docs/reference/std/process.md`.
 - Added `keys()` and `values()` to `HashMap<K,V>`, each returning a new `ArrayList` (in the table's internal slot order, not insertion order; `values()[i]` matches `keys()[i]`). `keys()` copies every key, so it is safe for any `K` including `string`; `values()` has the same Copyable-only caveat as `get()`. `HashMap`'s internal `keys`/`values` storage fields were renamed `_keys`/`_values` to free the names. See `docs/reference/std/collections.md`.
