@@ -170,7 +170,7 @@ class ModuleResolver:
     def collect_exports(self, mod: Module) -> Dict[str, ASTNode]:
         exports: Dict[str, ASTNode] = {}
         for c in mod.ast.children:
-            if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.VARIABLE_DECLARATION) and bool(getattr(c, "is_exported", False)):
+            if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION) and bool(getattr(c, "is_exported", False)):
                 exports[c.name] = c
         return exports
 
@@ -270,6 +270,7 @@ _REFERENCE_DEFINITIONS = (
     NodeTypes.FUNCTION_DEFINITION,
     NodeTypes.GENERATOR_DEFINITION,
     NodeTypes.CLASS_DEFINITION,
+    NodeTypes.INTERFACE_DEFINITION,
     NodeTypes.VARIABLE_DECLARATION,
 )
 _TYPE_NAME = re.compile(r"[A-Za-z_]\w*")
@@ -359,6 +360,14 @@ def find_unimported_references(
             note_type(node.return_type, node)
         elif nt == NodeTypes.CLASS_DEFINITION:
             note_type(getattr(node, "base_class", None), node)
+            for ref in getattr(node, "implements", None) or []:
+                note_type(ref, node)
+            for refs in (getattr(node, "where_bounds", None) or {}).values():
+                for ref in refs:
+                    note_type(ref, node)
+        elif nt == NodeTypes.INTERFACE_DEFINITION:
+            for ref in getattr(node, "from_interfaces", None) or []:
+                note_type(ref, node)
         for child in node.children or []:
             if child is not None:
                 walk(child)
@@ -413,10 +422,13 @@ def find_unknown_types(root: ASTNode, entry: Module, ordered: List[Module]) -> L
     nothing imported from std.collections). At most one per name.
     """
     known = set(_BUILTIN_TYPE_NAMES)
+    interfaces: set[str] = set()
     for tree in (root, entry.ast):
         for child in tree.children or []:
             if child.node_type in (NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION):
                 known.add(child.name)
+            elif child.node_type == NodeTypes.INTERFACE_DEFINITION:
+                interfaces.add(child.name)
     modules = {m.dotted: m for m in ordered}
     for imp in entry.imports:
         if imp.kind == "symbols":
@@ -426,6 +438,8 @@ def find_unknown_types(root: ASTNode, entry: Module, ordered: List[Module]) -> L
                 known.add(sym.get("alias") or sym.get("name"))
         elif imp.module_path in modules:
             known.update(modules[imp.module_path].exports)
+    # An interface has no type of its own yet, however it was brought in.
+    known -= interfaces
 
     type_params: set[str] = set()
     found: Dict[str, ASTNode] = {}
@@ -512,6 +526,9 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
         setattr(node, "source_file", source_file)
         for child in getattr(node, "children", []) or []:
             annotate_source_file(child, source_file)
+        # Interface prototypes live beside `children`, not in it.
+        for proto in getattr(node, "prototypes", []) or []:
+            annotate_source_file(proto, source_file)
 
     def append_export(node: ASTNode, source_file: str):
         name = getattr(node, "name", None)
@@ -566,7 +583,7 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
                 root.children.append(child)
         top_level_by_name: Dict[str, ASTNode] = {}
         for child in mod.ast.children:
-            if child.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
+            if child.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
                 child_name = getattr(child, "name", None)
                 if child_name:
                     top_level_by_name[child_name] = child
@@ -604,7 +621,7 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
             emitted_for_module.add(symbol_name)
 
         for export_name, node in mod.exports.items():
-            if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
+            if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
                 append_symbol_with_deps(export_name)
 
     # Read entry module source for error reporting
@@ -617,7 +634,7 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
         # Annotate entry nodes with source file
         annotate_source_file(c, entry.path)
         # Prevent duplicate symbol definitions when an import pulled in a symbol with same name
-        if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
+        if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
             if getattr(c, "name", None) in seen:
                 conflicts.append({
                     "symbol": c.name,

@@ -119,8 +119,14 @@ default method bodies (the specification forbids them).
 
 ### Slice decisions
 
-Proposed 2026-12-08. **The owner confirms or edits these before T-IF-02 starts**; record the
-outcome here.
+Proposed 2026-12-08; **confirmed by the owner 2026-12-09** with these edits: decision 3 adds
+`public` with enforcement (private by default), decision 7 has no restriction and waits on a
+memory-model change that removes the owned/copyable split, and decision 2 stays `&other: Self`
+(the specification is updated to match, not the reverse). Syntax confirmed for T-IF-02: `interface
+Name<T> from A, B { fn m(&this, other: &Self) -> T; }` with the final decision-2 spelling
+`&other: Self`, `class C implements I, J where T: Bound`, `public override fn`, method-level
+`where` before the body, `interface`/`implements`/`override`/`where` reserved keywords, `Self` a
+reserved type name, interfaces exportable like classes.
 
 1. **Conditional conformance** (the specification states it for library types but has no syntax):
    a `where` clause after the `implements` list, applying to every interface in that list.
@@ -134,8 +140,9 @@ outcome here.
    specification, unverified.
 2. **Parameter syntax:** use today's `&other: Self`, not the specification's `other: &Self`. The
    0.8.0 reference-type work moves every parameter at once.
-3. **No `public` yet:** member visibility is 0.8.0. `override` **is** required on a method that
-   implements an interface prototype (`decl.over.1`).
+3. **`public` with enforcement, pulled forward from 0.8.0:** class members are private unless
+   marked `public`; interface methods are implicitly public. `override` is required on a method
+   that implements an interface prototype (`decl.over.1`). Needs its own task before T-IF-02.
 4. **`Equatable` and `Hashable` are built into the compiler** and need no import, matching the core
    contract (`lib.scope.2`).
 5. **Primitives and `string`** implement both through a compiler table (`@bind` is 0.9.0):
@@ -143,9 +150,9 @@ outcome here.
    `Hashable` in this slice.
 6. **Bounds:** interface bounds are written `T: A + B`. Existing `Union<...>` type constraints keep
    working and cannot be mixed with interfaces in one bound.
-7. **`Set.items()` / `HashMap.keys()`** need to copy elements. They work for primitives, `string`
-   and copyable classes; on other element types calling them is a compile error until 0.8.0 adds
-   copying.
+7. **`Set.items()` / `HashMap.keys()`** need to copy elements and work for every element type.
+   That requires a memory-model task, before T-IF-06, that removes the owned/copyable split and
+   wires up copying (`.clone()`).
 8. **Conditional methods:** a method may carry its own `where` clause, so a container still holds
    any type and only the methods that compare need the bound:
    ```firescript
@@ -197,10 +204,11 @@ type arguments is reported at all.
 **Done:** the first case runs; the others are compile errors; tests in `tests/sources/generics/`
 and `tests/sources/invalid/generics/`.
 
-#### T-IF-02: Parse interface declarations and `implements` (M) — `todo`
+#### T-IF-02: Parse interface declarations and `implements` (M) — `done (uncommitted)`
 
-Depends on: slice decisions confirmed.
-Keywords `interface`, `implements`, `override`, and the type name `Self`. AST nodes for an
+Depends on: slice decisions confirmed (done 2026-12-09).
+Keywords `interface`, `implements`, `override`, `where`, `public`, and the type name `Self`; `public`
+is parsed on class members but not enforced until T-IF-02b. AST nodes for an
 interface (type parameters, `from` list, method prototypes) and for `implements`/`where` on a
 class. Legality that needs no type checking: no method body (`decl.iface.5`), no fields, statics or
 constructors (`decl.iface.6`). Export and import of interfaces (`imports.py` merges only classes,
@@ -208,9 +216,17 @@ functions and variables today). Add the new keywords to the VS Code grammar and 
 **Done:** valid declarations compile (nothing uses them yet); each legality rule has a
 compile-fail test; an exported interface imports.
 
+#### T-IF-02b: Enforce `public` member visibility (M) — `todo`
+
+Depends on: T-IF-02. Added 2026-12-09 (slice decision 3).
+Class members are private unless marked `public`; using a private member from outside its class is
+a compile error. Add `public` to every existing class member, test and stdlib file that is used
+externally. Interface methods are implicitly public.
+**Done:** same-file and imported violations are compile-fail tests; the full suite passes.
+
 #### T-IF-03: Check conformance (M) — `todo`
 
-Depends on: T-IF-02.
+Depends on: T-IF-02b.
 A class that `implements I` declares every prototype of `I` and of `I`'s `from` interfaces, with
 matching receiver, parameters and return type (`Self` meaning the class), each marked `override`.
 `override` on anything else is an error. `implements` and `from` must name interfaces
@@ -239,9 +255,14 @@ changelog. Make `&other: Self` work on copyable classes.
 **Done:** `==` on user classes, including copyable ones; compile-fail for `==`
 on a class that is not `Equatable` and on an unbounded `T`.
 
+#### T-IF-05b: Remove the owned/copyable split (size to be set) — `todo`
+
+Depends on: T-IF-05. Added 2026-12-09 (slice decision 7). Not yet specified: scope it, and split it
+if it is larger than M, before starting. Wire up `.clone()` so any type can be duplicated.
+
 #### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
 
-Depends on: T-IF-05.
+Depends on: T-IF-05b.
 Built-in `Hashable from Equatable` with `fn hash(&this) -> int64` (`lib.eq.2`: a function of the
 value alone, so no addresses or per-run seeds). Replace the fixed type list in
 `flir/lowering.py` (`_lower_hash`, `_HASHABLE_TYPES`) with the bound `K: Hashable` /

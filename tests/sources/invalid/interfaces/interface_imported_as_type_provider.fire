@@ -1,0 +1,5 @@
+//@ helper
+export interface Shape
+{
+    fn area(&this) -> float64;
+}

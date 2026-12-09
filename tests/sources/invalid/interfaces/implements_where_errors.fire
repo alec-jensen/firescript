@@ -1,0 +1,16 @@
+// A `where` bound must name a type parameter of the class that declares it
+// (class-level and method-level alike).
+class Plain implements Marker where T: Marker {  //~ ERROR FS-SEM-0010 @37
+}
+
+class Box<T> implements Marker where U: Marker {  //~ ERROR FS-SEM-0010 @38
+    item: T;
+
+    fn Box(&mut this, item: T) {
+        this.item = item;
+    }
+
+    public fn has(&this, &value: T) -> bool where V: Marker {  //~ ERROR FS-SEM-0010 @51
+        return true;
+    }
+}

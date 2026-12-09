@@ -1,0 +1,6 @@
+// The same rule for an interface that comes from another module: naming it
+// as a type is a diagnostic, not an internal compiler error.
+import interface_imported_as_type_provider.Shape;
+
+fn takes(s: Shape) -> void {  //~ ERROR FS-SEM-0010 @13
+}

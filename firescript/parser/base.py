@@ -176,6 +176,8 @@ class ParserBase:
         # User-defined class registry and type names
         self.user_classes: dict[str, dict[str, str]] = {}
         self.user_types: set[str] = set()
+        # Names of interfaces declared in this file (no type of their own yet).
+        self.user_interfaces: set[str] = set()
         # User-defined enum registry: enum name -> {variant name -> [(field_name, field_type), ...]}
         # (declaration order preserved; empty list means a tag-only variant)
         self.user_enums: dict[str, dict[str, list[tuple[str, str]]]] = {}
@@ -348,7 +350,17 @@ class ParserBase:
                 and self.current_token.type == "IDENTIFIER"
                 and bool(self.current_token.value.strip())
             )
-            if not (self.current_token and (self._is_type_token(self.current_token) or deferred_ok)):
+            if (
+                self.current_token
+                and self.current_token.type == "IDENTIFIER"
+                and self.current_token.value in self.user_interfaces
+            ):
+                # Reported once; parsing carries on as if it were a type so the
+                # rest of the declaration does not cascade.
+                self.invalid_type_error(
+                    f"Interface '{self.current_token.value}' cannot be used as a type yet", self.current_token
+                )
+            elif not (self.current_token and (self._is_type_token(self.current_token) or deferred_ok)):
                 self.expected_token_error("type", self.current_token)
                 return None
             type_tok = self.current_token

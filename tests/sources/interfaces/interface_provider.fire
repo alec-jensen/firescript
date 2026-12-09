@@ -1,0 +1,38 @@
+//@ helper
+// Provider module for interface_export_import.fire: an exported interface
+// (with a `from` list and type parameters), a private interface, and an
+// exported class implementing one of them.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export interface Shape<T> from Named
+{
+    fn area(&this) -> T;
+    fn merge(&this, &other: Self) -> Self;
+}
+
+interface Hidden
+{
+    fn secret(&this) -> int32;
+}
+
+export class Square implements Shape<float64>, Hidden
+{
+    side: float64;
+
+    fn Square(&mut this, side: float64)
+    {
+        this.side = side;
+    }
+
+    public override fn area(&this) -> float64
+    {
+        return this.side * this.side;
+    }
+}
+
+/* EXPECT
+
+*/

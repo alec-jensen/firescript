@@ -1,0 +1,4 @@
+// An interface declaration with no name.
+interface
+{  //~ ERROR FS-PARSE-0010 @1
+}

@@ -1,0 +1,62 @@
+// Conditional conformance and conditional methods parse: a `where` clause
+// after the `implements` list (`T: A + B` joins bounds, clauses are
+// comma-separated), and a method-level `where` before the body. Nothing
+// checks the bounds yet; the declarations must simply be accepted.
+import @firescript/std.io.println;
+
+interface Equatable
+{
+    fn equals(&this, &other: Self) -> bool;
+}
+
+interface Hashable from Equatable
+{
+    fn hash(&this) -> int64;
+}
+
+class Holder<T, U> implements Hashable where T: Hashable, U: Equatable + Hashable
+{
+    first: T;
+    second: U;
+
+    fn Holder(&mut this, first: T, second: U)
+    {
+        this.first = first;
+        this.second = second;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return 7i64;
+    }
+}
+
+class Bag<T>
+{
+    item: T;
+
+    fn Bag(&mut this, item: T)
+    {
+        this.item = item;
+    }
+
+    public fn same(&this, &value: T) -> bool where T: Equatable
+    {
+        return true;
+    }
+
+    public fn count(&this) -> int32
+    {
+        return 1;
+    }
+}
+
+fn main() -> void
+{
+    b: Bag<int32> = Bag<int32>(3);
+    println(b.count());
+}
+
+/* EXPECT
+1
+*/

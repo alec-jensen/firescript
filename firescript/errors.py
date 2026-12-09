@@ -254,6 +254,18 @@ class ConstantDivisionByZeroError(CompileTimeError):
     message_template = "{detail}"
 
 
+class InterfaceMethodBodyError(CompileTimeError):
+    code = "FS-DECL-0034"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
+class InterfaceMemberError(CompileTimeError):
+    code = "FS-DECL-0035"
+    category = ErrorCategory.PARSER
+    message_template = "{detail}"
+
+
 class IRVerificationError(Exception):
     """Internal compiler error: generated IR violates a validity rule.
 

@@ -5,6 +5,7 @@ from typing import Optional
 from enums import NodeTypes, CompilerDirective
 from .ast_node import ASTNode
 from .type_system import TypeSystemMixin
+from errors import InterfaceMethodBodyError, InterfaceMemberError
 
 
 class DeclarationsMixin(TypeSystemMixin):
@@ -57,6 +58,7 @@ class DeclarationsMixin(TypeSystemMixin):
             tparam_tok = self.consume("IDENTIFIER")
             if tparam_tok is None:
                 return None
+            self._check_reserved_type_name(tparam_tok)
             type_params.append(tparam_tok.value)
 
             # Parse optional constraint: T: int32 or T: Union<int32, float64> or T: NumericPrimitive (alias)
@@ -373,6 +375,322 @@ class DeclarationsMixin(TypeSystemMixin):
                         dec["token"],
                     )
 
+    def _check_reserved_type_name(self, tok) -> None:
+        """`Self` is a reserved type name: it cannot name a class, interface or type parameter."""
+        if tok is not None and tok.value == "Self":
+            self.invalid_expression_error("'Self' is a reserved type name", tok)
+
+    def _parse_interface_ref(self, what: str):
+        """Parse `Name` or `Name<TypeArgs>` naming an interface (in an `implements` or
+        `from` list, or a `where` bound). Returns (name token, canonical text) or None
+        on a parse error. Whether the name is an interface is not checked here."""
+        tok = self.consume("IDENTIFIER")
+        if tok is None:
+            self.expected_token_error(what, self.current_token)
+            return None
+        text = tok.value
+        if self.current_token and self.current_token.type == "LESS_THAN":
+            self.advance()  # consume <
+            args: list[str] = []
+            while True:
+                parsed = self._parse_type_expression()
+                if parsed is None:
+                    return None
+                args.append(parsed.base + ("[]" if parsed.is_array else ""))
+                if self.current_token and self.current_token.type == "COMMA":
+                    self.advance()
+                    continue
+                break
+            if not (self.current_token and self.current_token.type == "GREATER_THAN"):
+                self.expected_token_error("'>' to close interface type arguments", self.current_token)
+                return None
+            self.advance()  # consume >
+            text += "<" + ", ".join(args) + ">"
+        return tok, text
+
+    def _parse_interface_ref_list(self, what: str):
+        """Parse a comma-separated list of interface references. Returns
+        (names, tokens) or None on a parse error."""
+        names: list[str] = []
+        tokens: list = []
+        while True:
+            ref = self._parse_interface_ref(what)
+            if ref is None:
+                return None
+            tokens.append(ref[0])
+            names.append(ref[1])
+            if self.current_token and self.current_token.type == "COMMA":
+                self.advance()
+                continue
+            break
+        return names, tokens
+
+    def _parse_where_clause(self, allowed_params: list[str], owner: str):
+        """Parse `where T: A + B, U: C` (current token is `where`). Returns
+        (bounds: {type param -> [interface, ...]}, tokens: {type param -> [token, ...]})
+        or None on a parse error. Each bounded name must be a type parameter
+        of the enclosing declaration."""
+        self.advance()  # consume 'where'
+        bounds: dict[str, list[str]] = {}
+        bound_tokens: dict[str, list] = {}
+        while True:
+            name_tok = self.consume("IDENTIFIER")
+            if name_tok is None:
+                self.expected_token_error("type parameter name in 'where' clause", self.current_token)
+                return None
+            if name_tok.value not in allowed_params:
+                self.invalid_type_error(
+                    f"'{name_tok.value}' in a 'where' clause is not a type parameter of {owner}", name_tok
+                )
+            if not self.consume("COLON"):
+                self.expected_token_error("':' after type parameter in 'where' clause", self.current_token)
+                return None
+            names = bounds.setdefault(name_tok.value, [])
+            toks = bound_tokens.setdefault(name_tok.value, [])
+            while True:
+                ref = self._parse_interface_ref("interface name as a bound")
+                if ref is None:
+                    return None
+                toks.append(ref[0])
+                names.append(ref[1])
+                if self.current_token and self.current_token.type == "ADD":
+                    self.advance()
+                    continue
+                break
+            if self.current_token and self.current_token.type == "COMMA":
+                self.advance()
+                continue
+            break
+        return bounds, bound_tokens
+
+    def _skip_balanced_braces(self) -> None:
+        """Skip a `{ ... }` block (current token is `{`), error recovery only."""
+        depth = 0
+        while self.current_token:
+            if self.current_token.type == "OPEN_BRACE":
+                depth += 1
+            elif self.current_token.type == "CLOSE_BRACE":
+                depth -= 1
+                if depth == 0:
+                    self.advance()
+                    return
+            self.advance()
+
+    def _parse_interface_definition(self):
+        """Parse: 'interface' Name ['<' T, ... '>'] ['from' I, J] '{' prototypes '}'
+
+        A prototype is `fn name(&this, ...) -> Type;`. The prototypes are kept on the
+        node's `prototypes` attribute (INTERFACE_METHOD nodes), not in `children`, so
+        passes that walk children never see `Self`-typed signatures."""
+        iface_tok = self.consume("INTERFACE")
+        if iface_tok is None:
+            return None
+        name_tok = self.consume("IDENTIFIER")
+        if name_tok is None:
+            self.expected_token_error("interface name after 'interface'", self.current_token)
+            return None
+        self._check_reserved_type_name(name_tok)
+        if (
+            name_tok.value in self.user_interfaces
+            or name_tok.value in self.user_types
+            or name_tok.value in self.generic_class_templates
+        ):
+            self.invalid_type_error(f"'{name_tok.value}' is already defined", name_tok)
+
+        type_params: list[str] = []
+        if self.current_token and self.current_token.type == "LESS_THAN":
+            self.advance()  # consume <
+            while True:
+                tparam_tok = self.consume("IDENTIFIER")
+                if tparam_tok is None:
+                    self.expected_token_error("type parameter name", self.current_token)
+                    return None
+                self._check_reserved_type_name(tparam_tok)
+                type_params.append(tparam_tok.value)
+                if self.current_token and self.current_token.type == "COMMA":
+                    self.advance()
+                    continue
+                break
+            if not (self.current_token and self.current_token.type == "GREATER_THAN"):
+                self.expected_token_error("'>' to close generic type parameters", self.current_token)
+                return None
+            self.advance()  # consume >
+
+        from_names: list[str] = []
+        from_tokens: list = []
+        if self.current_token and self.current_token.type == "FROM":
+            self.advance()  # consume 'from'
+            parsed_from = self._parse_interface_ref_list("interface name after 'from'")
+            if parsed_from is None:
+                return None
+            from_names, from_tokens = parsed_from
+            for ref_name, ref_tok in zip(from_names, from_tokens):
+                if ref_name == name_tok.value:
+                    self.invalid_expression_error("An interface cannot name itself in its 'from' clause", ref_tok)
+
+        while self.current_token and self.current_token.type in ("SINGLE_LINE_COMMENT", "MULTI_LINE_COMMENT_START"):
+            self._skip_comment()
+        if not self.consume("OPEN_BRACE"):
+            self.expected_token_error("'{' to start interface body", self.current_token)
+            return None
+
+        # `Self` and the interface's own type parameters are types inside the body.
+        prev_type_params = self._current_type_params
+        self._current_type_params = [*type_params, "Self"]
+        prototypes: list[ASTNode] = []
+        seen_methods: set[str] = set()
+        try:
+            while self.current_token and self.current_token.type != "CLOSE_BRACE":
+                if self.current_token.type in ("SINGLE_LINE_COMMENT", "MULTI_LINE_COMMENT_START"):
+                    self._skip_comment()
+                    continue
+                if self.current_token.type == "SEMICOLON":
+                    self.advance()
+                    continue
+
+                public_tok = None
+                override_tok = None
+                static_tok = None
+                while self.current_token and self.current_token.type in ("PUBLIC", "OVERRIDE", "STATIC"):
+                    if self.current_token.type == "PUBLIC":
+                        public_tok = self.current_token
+                    elif self.current_token.type == "OVERRIDE":
+                        override_tok = self.current_token
+                    else:
+                        static_tok = self.current_token
+                    self.advance()
+
+                if not (self.current_token and self.current_token.type == "FN"):
+                    # Anything but a prototype: a field (`name: Type;`) is the
+                    # one member kind this reports specially.
+                    member_tok = self.current_token
+                    if member_tok is not None and member_tok.type in ("IDENTIFIER", "AS", "OWNED") \
+                            and self.peek(1) and self.peek(1).type == "COLON":
+                        self.report_error(
+                            InterfaceMemberError(
+                                detail=f"An interface cannot declare fields ('{member_tok.value}')",
+                                source_file=self.filename,
+                            ),
+                            token=member_tok,
+                        )
+                    else:
+                        self.expected_token_error("method prototype ('fn') in interface body", member_tok)
+                    while self.current_token and self.current_token.type not in ("SEMICOLON", "CLOSE_BRACE"):
+                        self.advance()
+                    if self.current_token and self.current_token.type == "SEMICOLON":
+                        self.advance()
+                    continue
+
+                self.advance()  # consume 'fn'
+                method_tok = self.consume("IDENTIFIER")
+                if method_tok is None:
+                    self.expected_token_error("method name after 'fn'", self.current_token)
+                    return None
+                if public_tok is not None:
+                    self.invalid_expression_error(
+                        "Interface methods are implicitly public; remove 'public'", public_tok
+                    )
+                if override_tok is not None:
+                    self.invalid_expression_error("'override' is not valid on an interface method", override_tok)
+                if static_tok is not None:
+                    self.report_error(
+                        InterfaceMemberError(
+                            detail=f"An interface cannot declare static methods ('{method_tok.value}')",
+                            source_file=self.filename,
+                        ),
+                        token=static_tok,
+                    )
+                is_constructor = method_tok.value == name_tok.value
+                if is_constructor:
+                    self.report_error(
+                        InterfaceMemberError(
+                            detail=f"An interface cannot declare a constructor ('{method_tok.value}')",
+                            source_file=self.filename,
+                        ),
+                        token=method_tok,
+                    )
+                if method_tok.value in seen_methods:
+                    self.invalid_expression_error(
+                        f"Method '{method_tok.value}' is already declared in interface '{name_tok.value}'",
+                        method_tok,
+                    )
+                seen_methods.add(method_tok.value)
+
+                if not self.consume("OPEN_PAREN"):
+                    self.expected_token_error("'(' after method name", self.current_token)
+                    return None
+                params = self._parse_param_list(
+                    allow_receiver=True,
+                    receiver_class_name="Self",
+                    allow_array=False,
+                    local_is_static=static_tok is not None,
+                )
+                if params is None:
+                    return None
+                if not self.consume("CLOSE_PAREN"):
+                    self.expected_token_error("')' after method parameters", self.current_token)
+                    return None
+                if static_tok is None and not (params and getattr(params[0], "is_receiver", False)):
+                    self.invalid_expression_error(
+                        f"Interface method '{method_tok.value}' must declare a receiver: `&this` or `&mut this`",
+                        method_tok,
+                    )
+                ret_type: Optional[str] = None
+                if self.consume("ARROW"):
+                    ret_parsed = self._parse_type_expression()
+                    if ret_parsed is None:
+                        return None
+                    ret_type = ret_parsed.base + ("[]" if ret_parsed.is_array else "")
+                    if ret_parsed.is_nullable and not ret_parsed.is_array:
+                        ret_type += "?"
+                else:
+                    self.expected_token_error("'->' return type after ')'", self.current_token)
+                    return None
+
+                if self.current_token and self.current_token.type == "OPEN_BRACE":
+                    if not is_constructor:
+                        self.report_error(
+                            InterfaceMethodBodyError(
+                                detail=f"Interface method '{method_tok.value}' cannot have a body",
+                                source_file=self.filename,
+                            ),
+                            token=self.current_token,
+                        )
+                    self._skip_balanced_braces()
+                elif not self.consume("SEMICOLON"):
+                    self.expected_token_error("';' after method prototype", self.current_token)
+                    while self.current_token and self.current_token.type not in ("SEMICOLON", "CLOSE_BRACE"):
+                        self.advance()
+                    if self.current_token and self.current_token.type == "SEMICOLON":
+                        self.advance()
+
+                proto = ASTNode(
+                    NodeTypes.INTERFACE_METHOD,
+                    method_tok,
+                    method_tok.value,
+                    list(params),
+                    method_tok.index,
+                    None,
+                    False,
+                    False,
+                    ret_type,
+                )
+                prototypes.append(proto)
+        finally:
+            self._current_type_params = prev_type_params
+
+        if not self.consume("CLOSE_BRACE"):
+            self.expected_token_error("'}' to close interface body", self.current_token)
+            return None
+
+        self.user_interfaces.add(name_tok.value)
+        iface_node = ASTNode(NodeTypes.INTERFACE_DEFINITION, name_tok, name_tok.value, [], name_tok.index)
+        setattr(iface_node, "type_params", type_params)
+        setattr(iface_node, "from_interfaces", from_names)
+        setattr(iface_node, "from_tokens", from_tokens)
+        setattr(iface_node, "prototypes", prototypes)
+        return iface_node
+
     def _parse_function_definition(self):
         """Parse: 'fn' name ['<' TypeParamList '>'] '(' ParamList ')' '->' TypeExpr '{' body '}'"""
         fn_tok = self.consume("FN")
@@ -551,6 +869,16 @@ class DeclarationsMixin(TypeSystemMixin):
                         self._pending_export = False
                     cls.parent = self.ast
                     self.ast.children.append(cls)
+                continue
+            # Interface definition
+            if self.current_token.type == "INTERFACE":
+                iface = self._parse_interface_definition()
+                if iface:
+                    if getattr(self, "_pending_export", False):
+                        setattr(iface, "is_exported", True)
+                    iface.parent = self.ast
+                    self.ast.children.append(iface)
+                self._pending_export = False
                 continue
             # Enum definition
             if self.current_token.type == "ENUM":
@@ -1035,6 +1363,9 @@ class DeclarationsMixin(TypeSystemMixin):
         if name_tok is None:
             self.expected_token_error("class name after 'class'", self.current_token)
             return None
+        self._check_reserved_type_name(name_tok)
+        if name_tok.value in self.user_interfaces:
+            self.invalid_type_error(f"'{name_tok.value}' is already defined", name_tok)
 
         # Make the class's own name resolvable as a type immediately, so
         # self-referential uses inside the body (e.g. a static factory method
@@ -1055,6 +1386,7 @@ class DeclarationsMixin(TypeSystemMixin):
                 tparam_tok = self.consume("IDENTIFIER")
                 if tparam_tok is None:
                     return None
+                self._check_reserved_type_name(tparam_tok)
                 # Skip optional 'nullable' constraint annotation on type parameters: T?
                 if self.current_token and self.current_token.type == "QUESTION":
                     self.advance()
@@ -1082,6 +1414,23 @@ class DeclarationsMixin(TypeSystemMixin):
             if base_class == name_tok.value:
                 self.invalid_expression_error("A class cannot inherit from itself", base_tok)
 
+        implements_names: list[str] = []
+        implements_tokens: list = []
+        if self.current_token and self.current_token.type == "IMPLEMENTS":
+            self.advance()  # consume 'implements'
+            parsed_impl = self._parse_interface_ref_list("interface name after 'implements'")
+            if parsed_impl is None:
+                return None
+            implements_names, implements_tokens = parsed_impl
+
+        where_bounds: dict[str, list[str]] = {}
+        where_tokens: dict[str, list] = {}
+        if self.current_token and self.current_token.type == "WHERE":
+            parsed_where = self._parse_where_clause(class_type_params, f"class '{name_tok.value}'")
+            if parsed_where is None:
+                return None
+            where_bounds, where_tokens = parsed_where
+
         if not self.consume("OPEN_BRACE"):
             self.expected_token_error("'{' to start class body", self.current_token)
             return None
@@ -1100,8 +1449,22 @@ class DeclarationsMixin(TypeSystemMixin):
                 self.advance()
                 continue
             local_is_static = False
-            if self.current_token and self.current_token.type == "STATIC":
-                local_is_static = True
+            local_is_public = False
+            local_override_tok = None
+            while self.current_token and self.current_token.type in ("STATIC", "PUBLIC", "OVERRIDE"):
+                mod_tok = self.current_token
+                if mod_tok.type == "STATIC":
+                    if local_is_static:
+                        self.invalid_expression_error("Duplicate modifier 'static'", mod_tok)
+                    local_is_static = True
+                elif mod_tok.type == "PUBLIC":
+                    if local_is_public:
+                        self.invalid_expression_error("Duplicate modifier 'public'", mod_tok)
+                    local_is_public = True
+                else:
+                    if local_override_tok is not None:
+                        self.invalid_expression_error("Duplicate modifier 'override'", mod_tok)
+                    local_override_tok = mod_tok
                 self.advance()
 
             # Method or constructor: 'fn' name(...) ['->' TypeExpr] { ... }
@@ -1156,6 +1519,16 @@ class DeclarationsMixin(TypeSystemMixin):
                 elif not is_constructor:
                     self.expected_token_error("'->' return type after ')'", self.current_token)
                     return None
+
+                method_where: dict[str, list[str]] = {}
+                method_where_tokens: dict[str, list] = {}
+                if self.current_token and self.current_token.type == "WHERE":
+                    parsed_mwhere = self._parse_where_clause(
+                        class_type_params, f"class '{name_tok.value}'"
+                    )
+                    if parsed_mwhere is None:
+                        return None
+                    method_where, method_where_tokens = parsed_mwhere
 
                 if not (self.current_token and self.current_token.type == "OPEN_BRACE"):
                     self.expected_token_error("'{' to start method body", self.current_token)
@@ -1235,6 +1608,10 @@ class DeclarationsMixin(TypeSystemMixin):
                 setattr(method_node, "class_name", name_tok.value)
                 setattr(method_node, "is_constructor", is_constructor)
                 setattr(method_node, "is_static", local_is_static)
+                setattr(method_node, "is_public", local_is_public)
+                setattr(method_node, "is_override", local_override_tok is not None)
+                setattr(method_node, "where_bounds", method_where)
+                setattr(method_node, "where_tokens", method_where_tokens)
                 methods.append(method_node)
                 continue
 
@@ -1247,7 +1624,10 @@ class DeclarationsMixin(TypeSystemMixin):
                     self.advance()
                 continue
 
-            # Field declaration: name ':' TypeExpr ';'
+            if local_override_tok is not None:
+                self.invalid_expression_error("'override' can only be applied to a method", local_override_tok)
+
+            # Field declaration: [public] name ':' TypeExpr ';'
             field_name_tok = self.consume_name()
             if field_name_tok is None:
                 self.expected_token_error("field name or 'fn' in class body", self.current_token)
@@ -1288,6 +1668,7 @@ class DeclarationsMixin(TypeSystemMixin):
                 var_type=field_parsed.base, is_nullable=field_parsed.is_nullable,
                 is_array=field_parsed.is_array, array_size=field_parsed.array_size,
             )
+            setattr(field_node, "is_public", local_is_public)
             fields.append(field_node)
             field_types[field_name_tok.value] = field_parsed.base + ("[]" if field_parsed.is_array else "")
         # consume closing brace if present
@@ -1377,6 +1758,10 @@ class DeclarationsMixin(TypeSystemMixin):
         setattr(cls_node, "base_class", base_class)
         setattr(cls_node, "is_copyable", is_copyable)
         setattr(cls_node, "type_params", class_type_params)
+        setattr(cls_node, "implements", implements_names)
+        setattr(cls_node, "implements_tokens", implements_tokens)
+        setattr(cls_node, "where_bounds", where_bounds)
+        setattr(cls_node, "where_tokens", where_tokens)
 
         # Restore previous type parameter context
         self._current_type_params = prev_class_type_params

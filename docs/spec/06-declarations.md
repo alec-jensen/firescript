@@ -579,7 +579,7 @@ naming interfaces, and a body of method prototypes: `fn name(&this, parameters) 
 
 ```firescript valid
 interface Comparable {
-    fn compare(&this, other: &Self) -> int32;
+    fn compare(&this, &other: Self) -> int32;
 }
 ```
 

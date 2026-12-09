@@ -359,13 +359,22 @@ Copyable class values copy bitwise; moves do not invalidate the source.
 
 The following features are planned for future versions of firescript:
 
-### Interfaces
+### Interfaces [IN DEVELOPMENT]
+
+Interface **declarations** are parsed and accepted, but nothing uses them yet: a class's `implements`
+list and `where` clause are not checked, an interface cannot be used as a type, and `public` /
+`override` are parsed but not enforced. Conformance checking, interface bounds on generics and
+`Equatable`/`Hashable` are [PLANNED] (see the Interfaces slice in `docs/internal/version_planning.md`).
 
 ```firescript
-// Future syntax
 interface Drawable {
-    fn draw(&this) -> void;
+    fn draw(&this) -> void;      // prototypes end in ';'; interface methods are implicitly public
     fn isVisible(&this) -> bool;
+}
+
+interface Movable<T> from Drawable {
+    fn move(&mut this, dx: T, dy: T) -> void;
+    fn merge(&this, &other: Self) -> Self;   // `Self` is the implementing type
 }
 
 class Circle implements Drawable {
@@ -375,48 +384,23 @@ class Circle implements Drawable {
         this.radius = radius;
     }
 
-    // Must implement all interface methods
-    fn draw(&this) -> void {
-        print("Drawing circle with radius " + (this.radius as string));
-    }
-
-    fn isVisible(&this) -> bool {
-        return true;
-    }
+    public override fn draw(&this) -> void { }
+    public override fn isVisible(&this) -> bool { return true; }
 }
 
-// Multiple interfaces
-interface Movable {
-    fn move(&this, dx: int32, dy: int32) -> void;
+// Conditional conformance: the interface applies only when the bounds hold
+class Pair<T, U> implements Hashable where T: Hashable, U: Hashable {
+    // ...
 }
 
-class Square implements Drawable, Movable {
-    x: float32;
-    y: float32;
-    size: float32;
-
-    fn Square(&this, x: float32, y: float32, size: float32) {
-        this.x = x;
-        this.y = y;
-        this.size = size;
-    }
-
-    // Implement Drawable
-    fn draw(&this) -> void {
-        print("Drawing square at (" + (this.x as string) + ", " + (this.y as string) + ")");
-    }
-
-    fn isVisible(&this) -> bool {
-        return true;
-    }
-
-    // Implement Movable
-    fn move(&this, dx: int32, dy: int32) -> void {
-        this.x = this.x + cast<float32>(dx);
-        this.y = this.y + cast<float32>(dy);
-    }
-}
+// A method may carry its own bound
+// fn contains(&this, &value: T) -> bool where T: Equatable { ... }
 ```
+
+An interface body holds only method prototypes: a method body is `FS-DECL-0034`, and a field, a
+`static` method or a constructor is `FS-DECL-0035`. `export interface` works like exporting a class.
+`interface`, `implements`, `override`, `where` and `public` are reserved words, and `Self` is a reserved
+type name.
 
 ### Abstract Classes and Methods
 
@@ -467,7 +451,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Copyable classes (`copyable class`)
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
-- [PLANNED] Interfaces
+- [IN DEVELOPMENT] Interfaces (declarations parse; conformance checking and use are [PLANNED])
 - [PLANNED] Access modifiers
 - [PLANNED] Abstract classes
 - [PLANNED] Custom `drop(this)` destructors

@@ -1,0 +1,23 @@
+// Class member modifiers: each may appear once, and `override` only applies
+// to a method.
+class Modifiers {
+    public public a: int32;  //~ ERROR FS-PARSE-0012 @12
+    override b: int32;  //~ ERROR FS-PARSE-0012 @5
+
+    fn Modifiers(&mut this) {
+        this.a = 1;
+        this.b = 2;
+    }
+
+    public public fn one(&this) -> int32 {  //~ ERROR FS-PARSE-0012 @12
+        return 1;
+    }
+
+    static static fn two() -> int32 {  //~ ERROR FS-PARSE-0012 @12
+        return 2;
+    }
+
+    override override fn three(&this) -> int32 {  //~ ERROR FS-PARSE-0012 @14
+        return 3;
+    }
+}

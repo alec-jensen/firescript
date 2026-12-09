@@ -1,0 +1,38 @@
+// An exported interface imports like a class: by name, and the importing
+// file may name it in its own `implements` list or `from` list. Also covers a
+// class imported alongside it that implements the interface.
+import @firescript/std.io.println;
+import interface_provider.{Named, Shape, Square};
+
+interface Describable from Named
+{
+    fn describe(&this) -> string;
+}
+
+class Tri implements Shape<float64>, Describable
+{
+    base: float64;
+
+    fn Tri(&mut this, base: float64)
+    {
+        this.base = base;
+    }
+
+    public override fn area(&this) -> float64
+    {
+        return this.base;
+    }
+}
+
+fn main() -> void
+{
+    s: Square = Square(3.0);
+    println(s.area());
+    t: Tri = Tri(2.0);
+    println(t.area());
+}
+
+/* EXPECT
+9.000000
+2.000000
+*/

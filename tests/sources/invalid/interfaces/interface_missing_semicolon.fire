@@ -1,0 +1,6 @@
+// A prototype must end in `;`.
+interface Open
+{
+    fn noSemicolon(&this) -> int32
+    fn next(&this) -> int32;  //~ ERROR FS-PARSE-0010 @5
+}

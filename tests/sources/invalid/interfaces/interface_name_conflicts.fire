@@ -1,0 +1,15 @@
+// An interface may not share a name with another interface or a class.
+class Thing {
+}
+
+interface Thing {  //~ ERROR FS-SEM-0010 @11
+}
+
+interface Twice {
+}
+
+interface Twice {  //~ ERROR FS-SEM-0010 @11
+}
+
+class Twice {  //~ ERROR FS-SEM-0010 @7
+}

@@ -1,0 +1,80 @@
+// Interface declarations parse and compile: optional type parameters, a
+// `from` list, prototypes ending in `;` (including `Self`), and a class
+// `implements` list with `public override` methods. Nothing uses the
+// interfaces yet, so this only checks the declarations are accepted and the
+// program still runs.
+import @firescript/std.io.println;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Printable
+{
+    fn print(&this) -> void;
+}
+
+interface Shape<T> from Named, Printable
+{
+    fn area(&this) -> float64;
+    fn merge(&this, &other: Self) -> Self;
+    fn scale(&mut this, factor: T) -> T;
+}
+
+interface Empty
+{
+}
+
+class Circle implements Shape<float64>, Named
+{
+    radius: float64;
+
+    fn Circle(&mut this, radius: float64)
+    {
+        this.radius = radius;
+    }
+
+    public override fn area(&this) -> float64
+    {
+        return this.radius * this.radius * 3.0;
+    }
+
+    public fn describe(&this) -> string
+    {
+        return "circle";
+    }
+
+    static fn unit() -> Circle
+    {
+        return Circle(1.0);
+    }
+}
+
+class Plain
+{
+    value: int32;
+
+    public value2: int32;
+
+    fn Plain(&mut this, value: int32)
+    {
+        this.value = value;
+        this.value2 = value;
+    }
+}
+
+fn main() -> void
+{
+    c: Circle = Circle(2.0);
+    println(c.area());
+    println(c.describe());
+    p: Plain = Plain(5);
+    println(p.value2);
+}
+
+/* EXPECT
+12.000000
+circle
+5
+*/

@@ -162,6 +162,7 @@ The table below reflects the **current implementation status** of major language
 | Global (module-level) variables, readable/writable from functions | [IMPLEMENTED] |
 | Generic functions | [IMPLEMENTED] |
 | Generic constraints (`Union<A, B>`; `Intersection<A, B>`) | `Union` [IMPLEMENTED]; `Intersection` [PLANNED] |
+| Interfaces (`interface`, `implements`, `where`, `public`/`override`) | declarations parse [IN DEVELOPMENT]; conformance checks, bounds, `Equatable`/`Hashable` [PLANNED] |
 | Fixed-size arrays | [IMPLEMENTED] |
 | Negative array indexing | [IMPLEMENTED] |
 | Runtime array bounds checks (out-of-range index traps, exit 101) | [IMPLEMENTED] |

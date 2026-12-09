@@ -95,7 +95,7 @@ println(shape.toString());   // Shape.Circle(radius=2.0)
 #### Static semantics
 
 r[lib.eq.1]
-`Equatable` declares `fn equals(&this, other: &Self) -> bool`. It provides `==`, and `a != b` is `!a.equals(b)`.
+`Equatable` declares `fn equals(&this, &other: Self) -> bool`. It provides `==`, and `a != b` is `!a.equals(b)`.
 Equality is symmetric and transitive, and reflexive except for a floating-point NaN.
 
 r[lib.eq.2]
@@ -103,7 +103,7 @@ r[lib.eq.2]
 hash is a function of the [[value]] alone: it does not differ between runs or between programs.
 
 r[lib.eq.3]
-`Comparable from Equatable` declares `fn compare(&this, other: &Self) -> int32`, which is negative,
+`Comparable from Equatable` declares `fn compare(&this, &other: Self) -> int32`, which is negative,
 zero, or positive as `this` is less than, equal to, or greater than `other`. It provides `<`, `<=`, `>`, and
 `>=`, and its order is total. The floating-point types order by the IEEE 754 total order, so that inside
 generic code a NaN sorts after every other number, while `<` on a concrete floating-point type follows
@@ -114,7 +114,7 @@ generic code a NaN sorts after every other number, while `<` on a concrete float
 #### Static semantics
 
 r[lib.num.1]
-`Number` declares `add`, `sub`, `mul`, `div`, and `rem`, each `fn name(&this, other: &Self) -> Self`, and the
+`Number` declares `add`, `sub`, `mul`, `div`, and `rem`, each `fn name(&this, &other: Self) -> Self`, and the
 conversions of section 11.7. `Signed from Number` declares `neg(&this) -> Self` and `abs(&this) -> Self`.
 `Integer from Number` declares `pow`, `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shl`, and `shr`, and the
 integer operations of section 11.7. `Float from Signed` declares the floating-point operations of
@@ -357,7 +357,7 @@ and `saturatingPow`, which return the nearest representable [[value]]; and `chec
 `Result<Self, DivisionError>`.
 
 r[lib.int.2]
-Each integer type has `floorDiv(&this, other: &Self) -> Self` and `floorMod(&this, other: &Self) -> Self`,
+Each integer type has `floorDiv(&this, &other: Self) -> Self` and `floorMod(&this, &other: Self) -> Self`,
 which round the quotient toward negative infinity, and `abs`, `min`, `max`, and `clamp`.
 
 r[lib.int.3]
@@ -369,7 +369,7 @@ throw as `/` and `%` do ([[err.op.5]]).
 #### Static semantics
 
 r[lib.float.1]
-Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&this, b: &Self, c: &Self) ->
+Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&this, &b: Self, &c: Self) ->
 Self`, which computes `this * b + c` with one rounding; `floor`, `ceil`, `round` (ties away from zero),
 and `trunc`; `isNaN`, `isInfinite`, and `isFinite`; and `abs`, `min`, `max`, and `clamp`. The remaining
 mathematical functions are outside the core.

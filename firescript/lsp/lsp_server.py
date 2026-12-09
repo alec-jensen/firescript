@@ -112,7 +112,8 @@ _ast_version_cache: dict[str, int] = {}
 _KEYWORDS = [
     "if", "else", "elif", "while", "for", "in", "break", "continue", "return",
     "import", "export", "from", "new", "class", "constraint", "fn",
-    "const", "ternary", "copyable",
+    "const", "ternary", "copyable", "interface", "implements", "override",
+    "where", "public",
 ]
 _TYPE_KEYWORDS = [
     "int8", "int16", "int32", "int64",

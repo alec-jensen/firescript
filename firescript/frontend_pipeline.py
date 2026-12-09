@@ -36,6 +36,7 @@ _DEFINITION_TYPES = (
     NodeTypes.FUNCTION_DEFINITION,
     NodeTypes.GENERATOR_DEFINITION,
     NodeTypes.CLASS_DEFINITION,
+    NodeTypes.INTERFACE_DEFINITION,
     NodeTypes.VARIABLE_DECLARATION,
 )
 
@@ -245,7 +246,14 @@ def resolve_imports_and_deferred_identifiers(
         if any(f"'{name}'" in str(e.message) for e in parser_instance.errors):
             continue  # already reported
         module = std_module_exporting_class(name)
-        if module is not None:
+        if any(
+            c.node_type == NodeTypes.INTERFACE_DEFINITION and c.name == name
+            for c in (merged_ast.children or [])
+        ):
+            error = InvalidTypeError(
+                detail=f"Interface '{name}' cannot be used as a type yet", source_file=entry_mod.path
+            )
+        elif module is not None:
             error = SymbolNotImportedError(
                 symbol=name,
                 module=module,

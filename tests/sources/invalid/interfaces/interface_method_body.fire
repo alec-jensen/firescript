@@ -1,0 +1,8 @@
+// decl.iface.5: a method of an interface must not have a body (FS-DECL-0034).
+// The body is skipped, so nothing inside it cascades.
+interface Printable
+{
+    fn describe(&this) -> string { return "x"; }  //~ ERROR FS-DECL-0034 @34
+    fn other(&mut this) -> int32 { return undefinedName; }  //~ ERROR FS-DECL-0034 @34
+    fn fine(&this) -> bool;
+}

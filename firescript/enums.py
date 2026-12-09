@@ -41,6 +41,8 @@ class NodeTypes(Enum):
     SUPER_CALL = "SuperCall"
     GENERATOR_DEFINITION = "GeneratorDefinition"
     YIELD_STATEMENT = "YieldStatement"
+    INTERFACE_DEFINITION = "InterfaceDefinition"
+    INTERFACE_METHOD = "InterfaceMethod"
     ENUM_DEFINITION = "EnumDefinition"
     ENUM_VARIANT = "EnumVariant"
     ENUM_VARIANT_CONSTRUCT = "EnumVariantConstruct"

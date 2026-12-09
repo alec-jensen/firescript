@@ -113,7 +113,7 @@
         },
         {
           "name": "storage.modifier.fire",
-          "match": "\\b(static|const|copyable|export)\\b"
+          "match": "\\b(static|const|copyable|export|public|override)\\b"
         },
         {
           "name": "keyword.control.import.fire",
@@ -121,7 +121,7 @@
         },
         {
           "name": "keyword.declaration.fire",
-          "match": "\\b(class|constraint|directive|fn)\\b"
+          "match": "\\b(class|interface|constraint|directive|fn|implements|where)\\b"
         },
         {
           "name": "keyword.operator.new.fire",
@@ -147,6 +147,11 @@
         {
           "name": "variable.language.this.fire",
           "match": "\\bthis\\b"
+        },
+        {
+          "comment": "Self: the implementing type inside an interface",
+          "name": "storage.type.self.fire",
+          "match": "\\bSelf\\b"
         }
       ]
     },

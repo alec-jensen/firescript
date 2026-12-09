@@ -342,6 +342,9 @@ class ASTToFIRConverter:
             node_type = child.node_type
             if node_type in (NodeTypes.DIRECTIVE, NodeTypes.IMPORT_STATEMENT):
                 continue
+            if node_type == NodeTypes.INTERFACE_DEFINITION:
+                # Nothing uses an interface yet; it has no code of its own.
+                continue
             if node_type == NodeTypes.ENUM_DEFINITION:
                 self._convert_enum(child)
                 continue
