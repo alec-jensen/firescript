@@ -669,7 +669,10 @@ class TypeSystemMixin(StatementsMixin):
             # Ensure the array expression node exists
             if array_expr_node:
                 array_type = self._checked_type(array_expr_node, symbol_table)
-                if array_type and array_type.endswith("[]"):
+                if array_type == "string":
+                    base_type = "char"
+                    is_array = False
+                elif array_type and array_type.endswith("[]"):
                     base_type = array_type[:-2]
                     is_array = False
                 else:
@@ -1096,7 +1099,17 @@ class TypeSystemMixin(StatementsMixin):
             if len(node.children) == 2:
                 lhs, rhs = node.children
                 lhs_type, rhs_type = child_types[0], child_types[1]
-                if lhs.node_type not in (
+                if (
+                    lhs.node_type == NodeTypes.ARRAY_ACCESS
+                    and lhs.children
+                    and (lhs.children[0].return_type or getattr(lhs.children[0], "var_type", None)) == "string"
+                    and not getattr(lhs.children[0], "is_array", False)
+                ):
+                    self.invalid_expression_error(
+                        "Cannot assign to an element of a string; strings are immutable",
+                        node.token,
+                    )
+                elif lhs.node_type not in (
                     NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS, NodeTypes.IDENTIFIER
                 ):
                     self.invalid_expression_error(
@@ -1978,7 +1991,15 @@ class TypeSystemMixin(StatementsMixin):
             if array_type is None or index_type is None:
                 return None
 
-            if not array_type.endswith("[]"):
+            if array_type == "string":
+                if index_type not in self.INTEGER_TYPES:
+                    self.invalid_type_error(
+                        f"String index must be an integer type, got {index_type}",
+                        node.children[1].token,
+                    )
+                else:
+                    node_type_str = "char"
+            elif not array_type.endswith("[]"):
                 self.invalid_type_error(
                     f"Cannot apply index operator [] to non-array type {array_type}",
                     node.children[0].token,

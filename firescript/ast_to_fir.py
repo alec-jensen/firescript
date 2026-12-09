@@ -990,6 +990,8 @@ class ASTToFIRConverter:
 
         if node.node_type == NodeTypes.ARRAY_ACCESS:
             array_type = self._expr_type(node.children[0])
+            if array_type == "string":
+                return "char"
             return array_type[:-2] if array_type.endswith("[]") else array_type
 
         if node.node_type == NodeTypes.CAST_EXPRESSION:
@@ -2000,11 +2002,28 @@ class ASTToFIRConverter:
                 self.builder.store_field(obj, self._hasval_name(lhs.name), has_value)
             return
         if lhs.node_type == NodeTypes.ARRAY_ACCESS:
+            if self._expr_type(lhs.children[0]) == "string":
+                raise FIRConversionError(
+                    "Cannot assign to an element of a string; strings are immutable", lhs
+                )
             array = self._convert_expression(lhs.children[0])
             index = self._convert_expression(lhs.children[1])
             self.builder.store_array(array, index, value)
             return
         raise FIRConversionError(f"Unsupported assignment target {lhs.node_type}", lhs)
+
+    def _convert_string_index(self, node: ASTNode):
+        """`s[i]`: the char at position i. The runtime resolves a negative
+        index and traps when it is out of bounds."""
+        source = self._convert_expression(node.children[0])
+        index = self._convert_expression(node.children[1])
+        index_type = self._strip_nullable_str(self._expr_type(node.children[1]))
+        if index_type != "int64":
+            index = self.builder.cast(index, make_simple("int64"))
+            index.instruction.metadata["source_type"] = index_type
+        element = self.builder.call("str_at", [source, index], ["borrow", "own"], make_simple("char"))
+        element.instruction.metadata["intrinsic"] = True
+        return element
 
     def _convert_compound_assignment(self, node: ASTNode) -> None:
         op_token = getattr(node.token, "type", None)
@@ -2645,6 +2664,8 @@ class ASTToFIRConverter:
             return self.builder.array_literal(elements, array_type)
 
         if node_type == NodeTypes.ARRAY_ACCESS:
+            if self._expr_type(node.children[0]) == "string":
+                return self._convert_string_index(node)
             array = self._convert_expression(node.children[0])
             index = self._convert_expression(node.children[1])
             elem_type = self._fir_type(self._expr_type(node))

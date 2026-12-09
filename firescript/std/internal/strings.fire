@@ -99,6 +99,24 @@ fn fs_rt_str_char_code_at(&s: string, index: int32) -> uint8 {
     return mem_load_u8(src + (index as uint64));
 }
 
+// `s[index]`: a negative index counts from the end; anything outside
+// [-length, length) traps as IndexOutOfBounds.
+fn fs_rt_str_at(&s: string, index: int64) -> uint8 {
+    src: uint64 = str_to_addr(s);
+    len: int64 = rt_str_len_addr(src) as int64;
+    position: int64 = index;
+    if (position < 0i64) {
+        position = position + len;
+    }
+    if (position < 0i64) {
+        fs_rt_trap(3, "", index, len);
+    }
+    if (position >= len) {
+        fs_rt_trap(3, "", index, len);
+    }
+    return mem_load_u8(src + (position as uint64));
+}
+
 fn fs_rt_str_char_code(&s: string) -> uint8 {
     src: uint64 = str_to_addr(s);
     if (src == 0u64) {

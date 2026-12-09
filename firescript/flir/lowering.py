@@ -2148,6 +2148,7 @@ class FIRToFLIRLowering:
         "str_length": ("fs_rt_str_length", I32),
         "str_char_at": ("fs_rt_str_char_at", None),
         "str_char_code_at": ("fs_rt_str_char_code_at", I8),
+        "str_at": ("fs_rt_str_at", I8),
         "str_index_of": ("fs_rt_str_index_of", I32),
         "str_slice": ("fs_rt_str_slice", None),
         "free_shallow": ("fs_rt_free", VOID),

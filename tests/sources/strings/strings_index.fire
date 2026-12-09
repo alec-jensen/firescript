@@ -1,0 +1,50 @@
+// `s[i]` is the char at position i; a negative index counts from the end.
+// Covers a variable, an owned temporary (a call result), integer index types
+// other than int32, and indexing inside a loop and a function.
+import @firescript/std.io.println;
+
+fn make() -> string {
+    return "xyz";
+}
+
+fn first(&text: string) -> char {
+    return text[0];
+}
+
+s: string = "roygbv";
+c: char = s[2];
+println(c);
+println(s[0] == 'r');
+println(s[-1]);
+println(s[-6]);
+narrow: uint8 = 3u8;
+println(s[narrow]);
+wide: int64 = 5i64;
+println(s[wide]);
+println(make()[1]);
+println(first(s));
+println((s[1] as string) + (s[2] as string));
+for (k: int32 = 0; k < 8; k++) {
+    print_at: char = s[k % s.length()];
+    println(print_at);
+}
+
+/* EXPECT
+y
+true
+v
+r
+g
+v
+y
+r
+oy
+r
+o
+y
+g
+b
+v
+r
+o
+*/

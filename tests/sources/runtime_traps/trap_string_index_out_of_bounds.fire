@@ -1,0 +1,14 @@
+//@ exit-code: 101
+//@ stderr-contains: firescript runtime error: IndexOutOfBounds: index 3, length 3
+// Indexing a string at its length traps.
+import @firescript/std.io.println;
+
+s: string = "abc";
+i: int32 = 3;
+println("before");
+println(s[i]);
+println("not reached");
+
+/* EXPECT
+before
+*/

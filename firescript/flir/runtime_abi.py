@@ -65,6 +65,7 @@ RUNTIME_ABI: dict[str, RuntimeSignature] = {
     "fs_rt_str_eq": _sig(STRING, STRING, ret=BOOL),
     "fs_rt_str_char_at": _sig(STRING, I32, ret=STRING, effect=MemoryEffect.RETURNS_FRESH),
     "fs_rt_str_char_code_at": _sig(STRING, I32, ret=U8),
+    "fs_rt_str_at": _sig(STRING, I64, ret=U8),
     "fs_rt_str_char_code": _sig(STRING, ret=U8),
     "fs_rt_str_index_of": _sig(STRING, STRING, ret=I32),
     "fs_rt_str_slice": _sig(STRING, I32, I32, ret=STRING, effect=MemoryEffect.RETURNS_FRESH),

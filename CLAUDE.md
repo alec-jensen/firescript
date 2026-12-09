@@ -150,6 +150,7 @@ The table below reflects the **current implementation status** of major language
 | `string.indexOf()` / `.substring()` / `.startsWith()` / `.endsWith()` / `.trim()` / `.replace()` | [IMPLEMENTED] |
 | String-to-numeric casting (`"42" as int32`) | [IMPLEMENTED] |
 | String iteration in `for-in` | [IMPLEMENTED] |
+| String indexing (`s[i]` is a `char`; negative counts from the end) | [IMPLEMENTED] |
 | Explicit `as` casting (numeric ↔ numeric, built-ins → string) | [IMPLEMENTED] |
 | `if` / `else if` / `else` (braces required on all bodies) | [IMPLEMENTED] |
 | `while` loops | [IMPLEMENTED] |

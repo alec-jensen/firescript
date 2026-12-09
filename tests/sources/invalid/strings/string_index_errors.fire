@@ -1,0 +1,5 @@
+// A string element cannot be assigned (strings are immutable), and the index
+// must be an integer.
+s: string = "hello";
+s[0] = 'j';  //~ ERROR FS-PARSE-0012 @6
+c: char = s["a"];  //~ ERROR FS-SEM-0010 @13

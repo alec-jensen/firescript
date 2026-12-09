@@ -263,6 +263,19 @@ Strings support:
 * Concatenation: `+`
 * Comparison: `==`, `!=`
 
+#### Indexing [IMPLEMENTED]
+
+`s[i]` is the `char` at position `i`, where `i` is any integer type. A negative `i` counts from the
+end (`s[-1]` is the last character). An index outside `[-length, length)` traps with
+`IndexOutOfBounds`. Strings are immutable, so `s[i] = c` is a compile error. A string literal cannot
+be indexed directly; store it in a variable first.
+
+```firescript
+colors: string = "roygbv";
+first: char = colors[0];    // 'r'
+last: char = colors[-1];    // 'v'
+```
+
 #### String methods [IMPLEMENTED]
 
 All methods borrow the string and return a new value; the receiver is never changed.
