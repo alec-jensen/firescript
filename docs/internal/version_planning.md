@@ -216,7 +216,7 @@ functions and variables today). Add the new keywords to the VS Code grammar and 
 **Done:** valid declarations compile (nothing uses them yet); each legality rule has a
 compile-fail test; an exported interface imports.
 
-#### T-IF-02b: Enforce `public` member visibility (M) — `done (uncommitted)`
+#### T-IF-02b: Enforce `public` member visibility (M) — `done (42456e8)`
 
 Depends on: T-IF-02. Added 2026-12-09 (slice decision 3).
 Keywords `public`, `private`, `protected` (`internal` stays later). Fields, methods, statics and
