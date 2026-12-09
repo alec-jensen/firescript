@@ -43,6 +43,7 @@ nav:
   - Home: README.md
   - Reference:
     - Overview: reference/overview.md
+    - Style Guide: reference/style_guide.md
     - Types & Variables: reference/variables.md
     - Operators: reference/operators.md
     - Arrays: reference/arrays.md
