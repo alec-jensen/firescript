@@ -6,6 +6,8 @@ docs_dir: docs
 site_dir: site
 theme:
   name: material
+  logo: assets/firescript-logo.svg
+  favicon: assets/firescript-logo.svg
   font:
     text: Lexend
     code: Fira Code
