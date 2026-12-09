@@ -362,7 +362,7 @@ signatures, no visibility on hooks, a drop hook needs `unique` or a copy hook, `
 combine with a copy hook. Diagnostics only, no codegen.
 **Done:** unit tests of the predicates; compile-fail tests (same file and imported) for each rule.
 
-##### T-IF-05b-2: Copy and drop codegen on the current layout (M) — `done (uncommitted)`
+##### T-IF-05b-2: Copy and drop codegen on the current layout (M) — `done (865ca5e)`
 
 Depends on: T-IF-05b-1. Lower a renamed `CopyInst` to a generated per-type `__copy_<T>`
 (`str_dup`, element-wise for arrays and `@owns_elements` buffers, field-wise or the hook for
