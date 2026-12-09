@@ -204,7 +204,7 @@ type arguments is reported at all.
 **Done:** the first case runs; the others are compile errors; tests in `tests/sources/generics/`
 and `tests/sources/invalid/generics/`.
 
-#### T-IF-02: Parse interface declarations and `implements` (M) — `done (uncommitted)`
+#### T-IF-02: Parse interface declarations and `implements` (M) — `done (2b671b9)`
 
 Depends on: slice decisions confirmed (done 2026-12-09).
 Keywords `interface`, `implements`, `override`, `where`, `public`, and the type name `Self`; `public`
