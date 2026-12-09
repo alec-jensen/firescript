@@ -45,6 +45,10 @@ class TypeDef:
         # unsized array field name -> name of the int32 field holding its
         # element count (from @owns_elements); used for bounds checks.
         self.array_length_fields: dict[str, str] = {}
+        # The class itself declares a `copy(&this) -> Self` / `drop(&mut this)` hook (not
+        # inherited; the hook methods are `<name>.copy` / `<name>.drop`).
+        self.copy_hook = False
+        self.drop_hook = False
 
 
 class GlobalConstant:

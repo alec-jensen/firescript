@@ -12,12 +12,20 @@ FS-VAL-0016, FS-DECL-0005) and marks each valid hook method with `hook_kind`. He
 - a `unique` class (declared, or inherited) must not define a copy hook (FS-VAL-0012);
 - user code must not call a drop hook (FS-VAL-0014; see `check_drop_hook_call`).
 
-Diagnostics only: the hooks are not invoked by generated code yet.
+The hooks are called by generated code (flir/lowering.py): a drop hook before the class's
+field drops, a copy hook in place of the derived field-wise copy. This module also checks the
+built-in `x.copy()` call (FS-VAL-0001).
 """
 from typing import Optional
 
 from enums import NodeTypes
-from errors import DropHookCallError, DropHookNeedsUniqueError, UniqueWithCopyHookError
+from errors import (
+    CopyOfMoveOnlyError,
+    DropHookCallError,
+    DropHookNeedsUniqueError,
+    SemanticError,
+    UniqueWithCopyHookError,
+)
 from ownership_kind import OwnershipKinds
 
 
@@ -83,3 +91,36 @@ class OwnershipHooksMixin:
             ),
             node,
         )
+
+    def _check_builtin_copy(self, node, receiver, receiver_type: Optional[str], receiver_is_array: bool) -> None:
+        """`x.copy()`: mark the node and report a receiver that cannot be copied.
+
+        A move-only type is FS-VAL-0001 ("cannot be copied; use move"). A copyable type
+        whose copy would need an array length the compiler does not know is reported as an
+        ordinary semantic error rather than failing during code generation."""
+        node.is_builtin_copy = True
+        full = None
+        if receiver_type is not None:
+            full = receiver_type + "[]" if receiver_is_array else receiver_type
+        else:
+            full = self._resolve_deferred_expr_type(receiver)
+        if not full:
+            return
+        if not getattr(node, "return_type", None):
+            node.return_type = full
+        kinds = self.ownership_kinds()
+        if kinds.is_move_only(full):
+            self.report_error(
+                CopyOfMoveOnlyError(
+                    detail=f"'{full}' cannot be copied; use move",
+                    source_file=self.source_file,
+                ),
+                node,
+            )
+            return
+        why = kinds.copy_blocker(full)
+        if why:
+            self.report_error(
+                SemanticError(message=f"cannot copy '{full}': {why}", source_file=self.source_file),
+                node,
+            )

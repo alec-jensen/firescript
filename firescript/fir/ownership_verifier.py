@@ -22,7 +22,7 @@ from fir.ir_node import (
     AllocateInst,
     BasicBlock,
     CallInst,
-    CloneInst,
+    CopyInst,
     ConstructVariantInst,
     DeclareLocalInst,
     DropInst,
@@ -307,11 +307,10 @@ class _OwnershipChecker:
             self._consume(operand, state, block, index, inst, drop_or_move=True)
             return
 
-        if isinstance(inst, CloneInst):
-            operand = inst.operands[0]
-            if operand.result_type is not None and not operand.result_type.is_owned():
-                self.emit("FIRV-O6", f"Clone operand has non-owned type '{operand.result_type.render()}'", block, index, inst)
-            self._use(operand, state, block, index, inst)
+        if isinstance(inst, CopyInst):
+            # A copy only reads its source (any copyable type, owned or not).
+            for operand in inst.operands:
+                self._use(operand, state, block, index, inst)
             return
 
         if isinstance(inst, ReturnInst):

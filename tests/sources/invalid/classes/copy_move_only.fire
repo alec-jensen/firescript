@@ -1,0 +1,33 @@
+// `x.copy()` on a move-only type is FS-VAL-0001 ("cannot be copied; use move"): a `unique`
+// class, a class with a move-only field, a class that inherits `unique`, an array of a
+// move-only element, and an enum with a move-only payload.
+unique class Handle
+{
+    public id: int32;
+}
+
+class Holds
+{
+    public h: Handle;
+}
+
+class Derived from Handle
+{
+}
+
+enum Slot
+{
+    Full(h: Handle),
+    Empty
+}
+
+h: Handle = Handle(1);
+k: Handle = h.copy();  //~ ERROR FS-VAL-0001
+w: Holds = Holds(Handle(2));
+w2: Holds = w.copy();  //~ ERROR FS-VAL-0001
+d: Derived = Derived(3);
+d2: Derived = d.copy();  //~ ERROR FS-VAL-0001
+xs: Handle[] = [Handle(4)];
+ys: Handle[] = xs.copy();  //~ ERROR FS-VAL-0001
+s: Slot = Slot.Full(Handle(5));
+s2: Slot = s.copy();  //~ ERROR FS-VAL-0001

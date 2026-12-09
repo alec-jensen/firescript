@@ -39,7 +39,7 @@ FIRModule
 - Arithmetic: `binop`, `unop`, `cast`
 - Memory: `alloc`, `loadfield`, `storefield`, `indexarray`, `storearray`
 - Locals: `local`, `loadvar`, `storevar` (FIR is not SSA; mutable locals are explicit named bindings instead of block parameters)
-- Ownership: `move`, `borrow`, `clone`, `drop`
+- Ownership: `move`, `borrow`, `copy` (an explicit `x.copy()`), `drop`
 - Calls: `call`, `mcall`
 - Generators: `yield`, `gennew.generator<T> @name(args)`, `gennext.bool gen`, `genvalue.T gen` (generator functions render with the `generator` keyword instead of `function`; `for-in` over a generator converts to a gennew/gennext/genvalue loop)
 - Control: `br`, `jmp`, `ret`, `unreachable`

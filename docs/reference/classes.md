@@ -15,7 +15,7 @@ Classes are Owned (Non-Trivially Copyable) types unless specified otherwise. The
 - Borrow syntax (`&Person`) allows read-only access to an instance without moving ownership.
 - Fields that are owned types are dropped in reverse order of their construction when the containing object is dropped.
 - A `drop(this)` method (planned) acts as a destructor. It runs exactly once at the inserted drop point. Compiler-inserted drops for owned values are implemented; user-defined `drop` methods are not yet.
-- Cloning an instance will be explicit (`person.clone()`) if the type supports it (planned; semantics: deep vs copy-on-write TBD per type design).
+- Copying an instance is explicit: `person.copy()` returns an independent deep copy of any copyable class (see "Explicit copy" below).
 - Inheritance does not change ownership: moving a `Student` moves its base `Person` subobject as part of the same operation.
 - Borrowed references cannot escape beyond the lifetime of the owning instance; the compiler enforces non-escaping borrows.
 
@@ -401,15 +401,15 @@ Copyable class values copy bitwise; moves do not invalidate the source.
 
 ## `unique` Classes and the `copy` / `drop` Hooks [IN DEVELOPMENT]
 
-Declaring and checking is [IMPLEMENTED]; using them is [PLANNED]. Today the compiler parses and
-checks the declarations, but it never calls a hook (a `drop` hook does not run when a value is
-dropped, and a `copy` hook is not used by implicit copies), and `unique` does not yet change how
-the existing Owned/Copyable checks treat a class.
+Declaring, checking, a `drop` hook running when a value is dropped, and an explicit `x.copy()` are
+[IMPLEMENTED]. Still [PLANNED]: a `copy` hook (or the derived copy) used by *implicit* copies such as
+`a = b` and by-value arguments (assignment still moves), and `unique` changing how the existing
+Owned/Copyable checks treat a class.
 
 ```firescript
 unique class File {          // move-only; inherited by subclasses
     public handle: int64;
-    fn drop(&mut this) { }   // run by the language when a File is dropped (not yet)
+    fn drop(&mut this) { }   // run by the language when a File is dropped
 }
 
 class Doc {
@@ -418,18 +418,53 @@ class Doc {
 }
 ```
 
-- `fn copy(&this) -> Self` (the return type is the class itself) may also be called explicitly as
-  `x.copy()`. `fn drop(&mut this)` returns nothing, is written without `->`, and is called only by the
+- `fn copy(&this) -> Self` (the return type is the class itself) is what `x.copy()` calls. It
+  replaces the derived field-wise copy entirely, also when the class is a field of another class
+  that is copied. It belongs to the class that declares it (a subclass does not inherit it, and a
+  base class's hook is not used for the base part of a subclass value).
+  `fn drop(&mut this)` returns nothing, is written without `->`, and is called only by the
   language: `x.drop()` is `FS-VAL-0014`. A method named `copy` or `drop` with any other receiver,
   parameters or return type is `FS-VAL-0016` / `FS-VAL-0015`.
+- A `drop` hook runs exactly once per owned value, at the existing drop points, before the class's
+  own fields are dropped (so it can still read them); then the base class part is dropped the same
+  way (derived hook, derived fields, base hook, base fields). A `drop` hook on a `copyable class`
+  never runs (those values are not dropped).
 - A hook takes no visibility modifier (`FS-DECL-0005`) and is not subject to the private-by-default
   rule.
 - A class that defines a `drop` hook must be declared `unique` or define a `copy` hook (`FS-VAL-0011`);
   a `unique` class, declared or inherited from a `unique` base, cannot define a `copy` hook
   (`FS-VAL-0012`). `unique` applies to classes only (`FS-DECL-0003`), and `unique` is a reserved word.
 - The compiler derives three internal facts per type (trivially copyable, needs a destructor,
-  copyable or move-only) in `firescript/ownership_kind.py`; they are not yet used by code generation.
+  copyable or move-only) in `firescript/ownership_kind.py`; the explicit `x.copy()` check uses them.
   See `docs/internal/language_model_redesign.md` section 1.
+
+### Explicit copy: `x.copy()` [IMPLEMENTED]
+
+`x.copy()` is built in for every copyable type (primitives, `string`, arrays, classes, enums and
+generic instances such as `ArrayList<T>`) and returns an independent deep copy: the copy and the
+original share no storage, so changing one never shows through the other.
+
+```firescript
+a: string = "hi";
+b: string = a.copy();
+xs: int32[] = [1, 2, 3];
+ys: int32[] = xs.copy();
+ys[0] = 99;              // xs[0] is still 1
+```
+
+- A class without a `copy` hook is copied field by field, each field (and the base class part)
+  through its own copy; a class with a hook gets the hook's result.
+- An enum copy copies the active variant's payload fields; an array copy copies each element.
+- `x.copy()` on a move-only type (a `unique` class, a class with a move-only field, an array of
+  one, an enum with a move-only payload) is `FS-VAL-0001`: `'T' cannot be copied; use move`.
+- Arrays do not record their length at run time, so the length of the copy must be known: the
+  receiver array's own length, or an `@owns_elements` buffer's length field (`ArrayList`). `x.copy()`
+  on a class with a plain array field is a compile error (`FS-SEM-0001`, "no recorded length").
+  `HashMap` and `Set` cannot be copied for the same reason.
+- `x.copy()` on a value of a type parameter `T` is still `FS-TYPE-0017` (it needs a bound); copying in
+  generic code comes with implicit copies.
+- The method `.clone()` never existed (it was reserved and never implemented); the explicit copy is
+  `.copy()`.
 
 ## Planned Class Features (Not Yet Implemented)
 
@@ -556,5 +591,5 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
 - [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes
-- [IN DEVELOPMENT] `unique` classes and `copy` / `drop` hooks (declarations and rules are [IMPLEMENTED]; the hooks are not called yet, and `unique` is not yet used by the ownership checks)
+- [IN DEVELOPMENT] `unique` classes and `copy` / `drop` hooks (declarations, rules, the `drop` hook and an explicit `x.copy()` are [IMPLEMENTED]; implicit copies using a hook and `unique` in the existing ownership checks are [PLANNED])
 - [PLANNED] Default parameter values

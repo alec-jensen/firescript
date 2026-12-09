@@ -175,15 +175,27 @@ def test_e1_extract_payload_field_unguarded():
     _expect_rule(module, "FIRV-E1")
 
 
-def test_o6_clone_non_owned():
+def test_o6_move_non_owned():
     module = FIRModule("firescript")
     func = FIRFunction("f", return_type=INT32)
     module.add_function(func)
     b = FIRBuilder(func)
     x = b.int_literal("1", INT32)
-    cloned = b.clone(x)  # int32 is copyable, not owned
-    b.ret(cloned)
+    moved = b.move(x)  # int32 is copyable, not owned
+    b.ret(moved)
     _expect_rule(module, "FIRV-O6")
+
+
+def test_copy_of_non_owned_is_legal():
+    # An explicit copy reads any copyable value, owned or not.
+    module = FIRModule("firescript")
+    func = FIRFunction("f", return_type=INT32)
+    module.add_function(func)
+    b = FIRBuilder(func)
+    x = b.int_literal("1", INT32)
+    copied = b.copy(x)
+    b.ret(copied)
+    module.validate()  # raises IRVerificationError on any violation
 
 
 def test_identifier_of_aliased_field_read_not_tracked_as_owned():

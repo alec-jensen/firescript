@@ -215,8 +215,9 @@ variant payload; being the operand of `Drop`; being the operand of `Move`
   `borrow_mut` twice.
 - **O5** `Drop` operands must have owned type. Dropping a copyable value is
   invalid.
-- **O6** `Move`/`Clone` operands must have owned type (copying a copyable
-  value is a plain use, not a `Move`).
+- **O6** `Move` operands must have owned type (moving a copyable
+  value is a plain use). `Copy` (an explicit `x.copy()`) is legal on any
+  copyable value and only reads its operand.
 - **O7** *Parameter contracts:* an `own`-mode parameter must be consumed on
   every path (the callee owns it). A `borrow`/`borrow_mut` parameter must
   **never** be consumed (not dropped, not moved out, not returned as owned,
@@ -459,7 +460,7 @@ back the emitter support it stands in for will reintroduce false positives.
 
 ### 8.2 Open gaps
 
-- **`Move`/`Clone` on copyable values** (FIRV-O6): the converter may still
+- **`Move` on copyable values** (FIRV-O6): the converter may still
   emit these since lowering treats them as pass-through
   (`flir/lowering.py:823–824`). Fix belongs in the converter.
 - **Generator frame ownership.** Frames live in caller stack slots and

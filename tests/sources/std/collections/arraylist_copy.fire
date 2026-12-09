@@ -1,0 +1,57 @@
+// `list.copy()` is an independent deep copy of an ArrayList: its own buffer (with the same spare
+// capacity, so adding to the copy never overruns it) and, for a list of strings, its own strings.
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+l: ArrayList<int32> = ArrayList<int32>();
+l.add(1);
+l.add(2);
+l.add(3);
+l.add(4);
+l.add(5);
+l2: ArrayList<int32> = l.copy();
+l2.set(0, 100);
+l2.add(6);
+l2.add(7);
+l2.add(8);
+l2.add(9);
+println(l.get(0));
+println(l.size());
+println(l2.get(0));
+println(l2.size());
+println(l2.get(8));
+
+ls: ArrayList<string> = ArrayList<string>();
+ls.add("x");
+ls.add("y");
+ls2: ArrayList<string> = ls.copy();
+ls2.set(0, "z");
+ls2.add("w");
+println(ls.get(0));
+println(ls2.get(0));
+println(ls2.get(1));
+println(ls2.get(2));
+println(ls.size());
+println(ls2.size());
+
+empty: ArrayList<int32> = ArrayList<int32>();
+empty2: ArrayList<int32> = empty.copy();
+empty2.add(1);
+println(empty.size());
+println(empty2.size());
+
+/* EXPECT
+1
+5
+100
+9
+9
+x
+z
+y
+w
+2
+3
+0
+1
+*/

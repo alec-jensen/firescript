@@ -55,6 +55,9 @@ println(v.size());   // 2
   `[-size(), size())` (a negative index counts from the end, as for core arrays); anything
   else, including an index inside the spare capacity, traps with
   `firescript runtime error: IndexOutOfBounds: index N, length L` [IMPLEMENTED].
+- `copy()`: The built-in `x.copy()` returns an independent deep copy of the list: its own
+  buffer (with the same spare capacity) and its own copy of every element, so a `string`
+  list's strings are duplicated too [IMPLEMENTED]. `HashMap` and `Set` do not support `copy()` yet.
 
 ### Owned vs. Copyable element types
 

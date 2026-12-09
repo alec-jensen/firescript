@@ -131,14 +131,12 @@ def test_char_literal_dump_rendering():
     t.require("cconst 'A'" in text, text)
 
 
-def test_borrow_and_clone_dump_rendering():
-    # `FIRBuilder.borrow()` / `.clone()` (ir_builder.py) exist and are
-    # fully wired through the FIR verifier and FLIR lowering, but
-    # ast_to_fir.py never actually calls them -- ownership lowering
-    # represents borrows/moves some other way (e.g. call argument modes),
-    # so BorrowInst/CloneInst are only reachable by constructing FIR
-    # directly, same as the already-documented ".clone() not wired up"
-    # gap (see MEMORY.md). Drive them directly here.
+def test_borrow_and_copy_dump_rendering():
+    # `FIRBuilder.borrow()` is wired through the FIR verifier and FLIR
+    # lowering, but ast_to_fir.py never calls it (ownership lowering
+    # represents borrows some other way, e.g. call argument modes), so
+    # BorrowInst is only reachable by constructing FIR directly. `copy()`
+    # is emitted for an explicit `x.copy()`. Drive both directly here.
     int32 = make_simple("int32")
     module = FIRModule("firescript")
     func = FIRFunction("touch", params=[("x", int32)], return_type=int32)
@@ -147,13 +145,13 @@ def test_borrow_and_clone_dump_rendering():
     x = func.param_value("x")
     builder.borrow(x, mutable=False)
     builder.borrow(x, mutable=True)
-    cloned = builder.clone(x)
-    builder.ret(cloned)
+    copied = builder.copy(x)
+    builder.ret(copied)
 
     text = dump_module(module)
     t.require("borrow x" in text, text)
     t.require("borrow x, mut" in text, text)
-    t.require("clone x" in text, text)
+    t.require("copy x" in text, text)
 
 
 def test_global_constant_dump_rendering():

@@ -1,6 +1,6 @@
 # Memory Management
 
-> Status: This is the authoritative specification of firescript's ownership-based memory model. The core model is [IMPLEMENTED]: moves, borrows (`&T`, `&mut this`), use-after-move diagnostics, borrow-escape detection, and deterministic compiler-inserted drops are all enforced by the current compiler. Features still [PLANNED] are marked inline (explicit `.clone()`, user-defined `drop(this)` destructors, closures). If another document conflicts with this page, this page takes precedence.
+> Status: This is the authoritative specification of firescript's ownership-based memory model. The core model is [IMPLEMENTED]: moves, borrows (`&T`, `&mut this`), use-after-move diagnostics, borrow-escape detection, and deterministic compiler-inserted drops are all enforced by the current compiler. Features still [PLANNED] are marked inline (implicit copies, `move`, closures). Explicit copying is `x.copy()` and drop hooks (`fn drop(&mut this)`) are [IMPLEMENTED]. If another document conflicts with this page, this page takes precedence.
 
 ## Overview
 
@@ -16,7 +16,7 @@ This page is layered: first core concepts, then detailed rules. Other documentat
 4. Copyable types are simply copied; “move” is indistinguishable from copy; borrowing does not exist for Copyable types
 5. The compiler performs last-use analysis to place deterministic drop points (Owned types only)
 6. Scope exit drops any remaining owned values
-7. Cloning is explicit (`.clone()` / `clone(x)`) for Owned values ([PLANNED] — not yet implemented)
+7. Duplication is explicit: `x.copy()` makes an independent deep copy of a copyable value, owned or not ([IMPLEMENTED]; see [Classes](./classes.md))
 
 ## Terminology
 
@@ -37,7 +37,7 @@ Core terms (Copyable, Owned, Move, Borrow, Clone, Drop) are defined centrally in
 - Copyable: Fixed-size scalars with no destructor (e.g., `intN`, `floatN`, `bool`, `char`). These values are stored on the stack. Copy is bitwise; there is no drop. Borrowing a Copyable type is disallowed (`&int` is invalid).
 - Owned: Heap-backed or resource-managing values (e.g., user-defined objects, closures, arrays, strings). These values are stored on the heap with pointers on the stack. Ownership is unique; assignment/pass/return *moves* ownership. Destruction runs at drop points.
 
-Cloning Owned values is explicit via `.clone()` or `clone(x)` ([PLANNED] — not yet implemented).
+Duplicating a value is explicit via `x.copy()` [IMPLEMENTED]: it returns an independent deep copy (a string, array, class, enum or generic instance such as `ArrayList<T>`). A class can define its own copy with a `copy` hook, and a `drop` hook runs when a value is dropped; see [Classes](./classes.md). `a = b` still moves an Owned value.
 
 ### 2. Regions and Lifetimes
 
@@ -78,7 +78,7 @@ Notes:
 - A borrowed `&OwnedType` is a non-owning, read-only view.
 - A borrow cannot be stored in any owned field or global location that outlives the borrow expression/call.
 - Mutability of Owned values occurs via methods with a `&mut this` receiver (mutable borrow) or a consuming `this` receiver ([PLANNED]).
-- If a function must retain or store a value, it must take ownership (`owned T`) or clone inside the borrow’s scope.
+- If a function must retain or store a value, it must take ownership (`owned T`) or copy (`x.copy()`) inside the borrow’s scope.
 
 TL;DR: Borrowing passes a read-only pointer.
 
@@ -138,7 +138,7 @@ acct = acct.upgrade(); // rebind because ownership moved and was returned
 
 ### 9. Conversions and Sharing
 
-- To create multiple independent owners of an Owned value: `.clone()`.
+- To create multiple independent owners of an Owned value: `.copy()`.
 - Opt-in reference-counted or shared abstractions may be provided (e.g., `Rc<T>`, `Arc<T>`, arenas). These layer explicit runtime or bulk management semantics on top of the ownership core.
 - Copyable values never require sharing constructs.
 
@@ -188,12 +188,11 @@ y: int8 = x;          // copy (Copyable); x still valid
 print(x);           // OK
 ```
 
-### Example: Clone (Takeaway: explicit duplication for Owned) [PLANNED]
+### Example: Copy (Takeaway: explicit duplication for Owned) [IMPLEMENTED]
 
 ```firescript
-// Future syntax — .clone() is not yet implemented
 s1: string = "fire";
-s2: string = s1.clone(); // independent
+s2: string = s1.copy(); // independent
 print(s1);
 print(s2);
 ```
@@ -274,7 +273,7 @@ acct = acct.activate(); // rebind with returned owned value
 |------|----------|-------------|
 | Borrow (`&T`) | Not allowed (error) | Allowed (read-only, non-owning) |
 | Move | Degenerate (copy) | Transfers ownership; source invalid |
-| Clone | Not needed | Explicit, creates new owner |
+| Copy (`x.copy()`) | Not needed | Explicit, creates new owner |
 | Drop | Not applicable | Invokes destructor deterministically |
 
 Borrowing is intentionally restricted to Owned types to:

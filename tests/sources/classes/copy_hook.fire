@@ -1,0 +1,79 @@
+// A class's `copy` hook is what `x.copy()` calls, and it replaces the derived field-wise copy
+// entirely: also when the class is a field of another class that is being copied.
+import @firescript/std.io.println;
+
+class Doc
+{
+    public title: string;
+    public copies: int32;
+
+    fn copy(&this) -> Doc
+    {
+        println("Doc.copy hook");
+        return Doc(this.title + "-copy", this.copies + 1);
+    }
+}
+
+class Holder
+{
+    public doc: Doc;
+    public n: int32;
+}
+
+class Plain
+{
+    public doc: Doc;
+}
+
+class Box<T>
+{
+    public item: T;
+    public count: int32;
+
+    fn copy(&this) -> Box<T>
+    {
+        println("Box.copy hook");
+        return Box<T>(this.item, this.count + 100);
+    }
+}
+
+d: Doc = Doc("a", 0);
+d2: Doc = d.copy();
+println(d2.title);
+println(d2.copies);
+println(d.title);
+println(d.copies);
+
+h: Holder = Holder(Doc("h", 10), 1);
+h2: Holder = h.copy();
+println(h2.doc.title);
+println(h2.doc.copies);
+println(h2.n);
+println(h.doc.title);
+
+p: Plain = Plain(Doc("p", 20));
+p2: Plain = p.copy();
+println(p2.doc.title);
+
+bx: Box<int32> = Box<int32>(5, 1);
+bx2: Box<int32> = bx.copy();
+println(bx2.item);
+println(bx2.count);
+
+/* EXPECT
+Doc.copy hook
+a-copy
+1
+a
+0
+Doc.copy hook
+h-copy
+11
+1
+h
+Doc.copy hook
+p-copy
+Box.copy hook
+5
+101
+*/

@@ -1,0 +1,103 @@
+// A class's `drop` hook runs exactly once per owned value, before the class's own fields are
+// dropped (so the hook can still read them), then the base class part is dropped the same way:
+// derived hook, derived fields, base hook, base fields.
+import @firescript/std.io.println;
+
+unique class Part
+{
+    public name: string;
+
+    fn drop(&mut this)
+    {
+        println("drop Part " + this.name);
+    }
+}
+
+unique class Owner
+{
+    public part: Part;
+    public tag: string;
+
+    public fn Owner(&mut this, p: Part, tag: string)
+    {
+        this.part = p;
+        this.tag = tag;
+    }
+
+    fn drop(&mut this)
+    {
+        // The field is still alive here: its own drop hook has not run yet.
+        println("drop Owner " + this.tag + " holding " + this.part.name);
+    }
+}
+
+unique class Base
+{
+    public id: int32;
+
+    fn drop(&mut this)
+    {
+        println("drop Base " + (this.id as string));
+    }
+}
+
+class Derived from Base
+{
+    public extra: Part;
+
+    public fn Derived(&mut this, extra: Part)
+    {
+        this.id = 9;
+        this.extra = extra;
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop Derived " + (this.id as string) + " holding " + this.extra.name);
+    }
+}
+
+fn consume(o: Owner) -> void
+{
+    println("consume " + o.tag);
+}
+
+o: Owner = Owner(Part("one"), "first");
+println("created o");
+consume(o);
+println("after consume");
+
+d: Derived = Derived(Part("two"));
+println("created d");
+println(d.id);
+println("after d");
+
+i: int32 = 0;
+while (i < 2)
+{
+    loopOwner: Owner = Owner(Part("loop"), "loop" + (i as string));
+    println(loopOwner.tag);
+    i = i + 1;
+}
+println("end");
+
+/* EXPECT
+created o
+consume first
+drop Owner first holding one
+drop Part one
+after consume
+created d
+9
+drop Derived 9 holding two
+drop Part two
+drop Base 9
+after d
+loop0
+drop Owner loop0 holding loop
+drop Part loop
+loop1
+drop Owner loop1 holding loop
+drop Part loop
+end
+*/

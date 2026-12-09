@@ -1320,6 +1320,16 @@ class ASTToFIRConverter:
             if dec.get("name") == "owns_elements" and len(dec.get("positional", [])) >= 2:
                 positional = dec["positional"]
                 type_def.array_length_fields[positional[0]] = positional[1]
+        for member in node.children:
+            if (
+                member.node_type == NodeTypes.CLASS_METHOD_DEFINITION
+                and getattr(member, "declaring_class", node.name) == node.name
+            ):
+                hook = getattr(member, "hook_kind", None)
+                if hook == "copy":
+                    type_def.copy_hook = True
+                elif hook == "drop":
+                    type_def.drop_hook = True
         self.module.add_type(type_def)
 
         for member in node.children:
@@ -3388,6 +3398,15 @@ class ASTToFIRConverter:
         object_node = node.children[0]
         object_type_str = self._expr_type(object_node)
         method_name = node.name
+
+        if getattr(node, "is_builtin_copy", False) and method_name == "copy" and len(node.children) == 1:
+            # An explicit `x.copy()`: an independent deep copy (lowered to a generated
+            # per-type helper, or to the class's `copy` hook). The source is only read.
+            receiver = self._convert_expression(object_node)
+            length = None
+            if object_type_str.endswith("[]"):
+                length = self._array_length_value(object_node, receiver)
+            return self.builder.copy(receiver, length)
 
         if object_type_str.endswith("[]"):
             return self._convert_builtin_method(node, object_node, "array", object_type_str[:-2], method_name)

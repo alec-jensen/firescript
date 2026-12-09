@@ -1,0 +1,104 @@
+// `x.copy()` is an independent deep copy: changing the copy never shows through the original.
+// Covers an array, a class with a nested class and a string, a copyable class with a string
+// field, and an enum with a payload (the string and the class case are also reassigned).
+import @firescript/std.io.println;
+
+class Inner
+{
+    public n: int32;
+    public label: string;
+}
+
+class Outer
+{
+    public inner: Inner;
+    public name: string;
+    public id: int32;
+}
+
+copyable class Tag
+{
+    public text: string;
+    public k: int32;
+}
+
+enum Shape
+{
+    Circle(radius: float64),
+    Named(name: string, sides: int32),
+    Empty
+}
+
+fn describe(&s: Shape) -> void
+{
+    match s
+    {
+        Shape.Circle(radius) -> { println("circle"); }
+        Shape.Named(name, sides) -> { println(name + " " + (sides as string)); }
+        Shape.Empty -> { println("empty"); }
+    }
+}
+
+// string
+a: string = "hello";
+b: string = a.copy();
+b = b + "!";
+println(a);
+println(b);
+
+// array
+xs: int32[] = [1, 2, 3];
+ys: int32[] = xs.copy();
+ys[0] = 99;
+println(xs[0]);
+println(ys[0]);
+println(ys.length());
+
+// nested class with a string
+o: Outer = Outer(Inner(1, "in"), "out", 7);
+o2: Outer = o.copy();
+o2.inner.n = 50;
+o2.inner.label = "changed in";
+o2.name = "changed";
+println(o.inner.n);
+println(o.inner.label);
+println(o.name);
+println(o2.inner.n);
+println(o2.inner.label);
+println(o2.name);
+
+// copyable class with a string field
+t: Tag = Tag("tt", 3);
+t2: Tag = t.copy();
+t2.k = 9;
+t2.text = "uu";
+println(t.k);
+println(t.text);
+println(t2.k);
+println(t2.text);
+
+// enum with a payload
+s: Shape = Shape.Named("pent", 5);
+s2: Shape = s.copy();
+describe(s);
+describe(s2);
+
+/* EXPECT
+hello
+hello!
+1
+99
+3
+1
+in
+out
+50
+changed in
+changed
+3
+tt
+9
+uu
+pent 5
+pent 5
+*/

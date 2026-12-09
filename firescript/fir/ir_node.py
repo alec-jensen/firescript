@@ -413,11 +413,17 @@ class BorrowInst(Instruction):
         return f"borrow {resolve(self.operands[0])}"
 
 
-class CloneInst(Instruction):
-    opcode = "clone"
+class CopyInst(Instruction):
+    """An explicit `x.copy()`: an independent deep copy of a copyable value.
 
-    def __init__(self, value: Value):
-        super().__init__(operands=[value], result_type=value.result_type)
+    The source is only read. For an array receiver a second operand carries the
+    element count (arrays do not record their length at run time)."""
+
+    opcode = "copy"
+
+    def __init__(self, value: Value, length: Optional[Value] = None):
+        operands = [value] if length is None else [value, length]
+        super().__init__(operands=operands, result_type=value.result_type)
 
 
 class DropInst(Instruction):

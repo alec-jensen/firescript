@@ -1,7 +1,6 @@
-// `unique` classes and the `copy` / `drop` hooks compile and run. The hooks are only
-// declared and checked so far: the compiler does not call a drop hook when a value is
-// dropped, and does not use a copy hook for implicit copies (that is later work); an
-// explicit `x.copy()` is an ordinary method call.
+// `unique` classes and the `copy` / `drop` hooks compile and run. A drop hook runs when its
+// value is dropped (once, after the value's last use for now), and an explicit `x.copy()`
+// calls the copy hook. The hook is not yet used for implicit copies (that is later work).
 import @firescript/std.io.println;
 
 unique class Handle
@@ -54,8 +53,11 @@ println(e.title);
 println(p.x);
 
 /* EXPECT
+doc dropped
 7
+handle dropped
 3
 abc
+doc dropped
 5
 */

@@ -272,6 +272,12 @@ class HookVisibilityError(CompileTimeError):
     message_template = "{detail}"
 
 
+class CopyOfMoveOnlyError(CompileTimeError):
+    code = "FS-VAL-0001"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class DropHookNeedsUniqueError(CompileTimeError):
     code = "FS-VAL-0011"
     category = ErrorCategory.SEMANTIC

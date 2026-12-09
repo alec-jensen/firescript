@@ -1724,7 +1724,20 @@ class TypeSystemMixin(StatementsMixin):
 
             node.return_type = None  # Reset before check
 
-            if isinstance(object_type, str) and object_type.endswith("[]"):  # It's an array method
+            if (
+                method_name == "copy"
+                and not arg_types
+                and isinstance(object_type, str)
+                and not self._is_free_function_type_param(object_type)
+                and not self._is_class_type_param(object_type)
+            ):
+                # `x.copy()` is built in for every copyable type (a class with a
+                # `copy` hook gets the hook): the result has the receiver's type.
+                # Whether the type can be copied is checked after import merging
+                # (semantic_analyzer.py, FS-VAL-0001).
+                node.return_type = object_type
+                node.is_builtin_copy = True
+            elif isinstance(object_type, str) and object_type.endswith("[]"):  # It's an array method
                 elem_type = object_type[:-2]
                 if method_name in ("append", "insert", "pop", "clear"):
                     self.invalid_type_error(

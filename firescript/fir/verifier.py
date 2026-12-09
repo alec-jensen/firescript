@@ -29,7 +29,7 @@ from fir.ir_node import (
     BranchInst,
     CallInst,
     CastInst,
-    CloneInst,
+    CopyInst,
     ConstructVariantInst,
     DeclareLocalInst,
     DropInst,
@@ -509,7 +509,7 @@ class _FunctionVerifier:
             self._check_yield(inst, operand_types, block, index)
         elif isinstance(inst, (GenNewInst, GenNextInst, GenValueInst)):
             self._check_generator_inst(inst, operand_types, block, index)
-        elif isinstance(inst, (MoveInst, CloneInst, BorrowInst)):
+        elif isinstance(inst, (MoveInst, CopyInst, BorrowInst)):
             pass  # ownership legality is a Tier-2 (FIRV-O) concern.
         elif isinstance(inst, DropInst):
             pass  # FIRV-O5 is Tier-2.

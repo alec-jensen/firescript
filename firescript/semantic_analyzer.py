@@ -1500,6 +1500,15 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                     else:
                         receiver_type = expr_type
 
+            if (
+                node.name == "copy"
+                and len(node.children) == 1
+                and (receiver_is_array or self._bounded_receiver_param(receiver_type) is None)
+            ):
+                # The built-in `x.copy()` (a class `copy` hook is called through the same node).
+                self._check_builtin_copy(node, receiver, receiver_type, receiver_is_array)
+                return
+
             bound_param = None if receiver_is_array else self._bounded_receiver_param(receiver_type)
             bound_sig = None
             if bound_param is not None:

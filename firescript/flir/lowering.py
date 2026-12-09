@@ -182,7 +182,7 @@ from fir.ir_node import (
     CallInst,
     CastInst,
     CharLiteralInst,
-    CloneInst,
+    CopyInst,
     ConstructVariantInst,
     DeclareLocalInst,
     DropInst,
@@ -425,6 +425,8 @@ class FIRToFLIRLowering:
         self.worklist: list[tuple[FIRFunction, dict[str, str], str]] = []
         self.destructors: dict[str, str] = {}  # concrete class key -> destroy fn name
         self.enum_equals: dict[str, str] = {}  # enum equality function name -> itself (generated once)
+        # Generated copy helpers (see "Copy" below), keyed by helper name; each is generated once.
+        self.copy_helpers: dict[str, str] = {}
         self.generators_lowered: set[str] = set()
         # concrete struct name -> (TypeDef, type_map) for destructor generation
         self.struct_sources: dict[str, tuple[TypeDef, dict[str, str]]] = {}
@@ -939,8 +941,11 @@ class FIRToFLIRLowering:
                 return
             self.var_store(inst.name, value, ctx)
             return
-        if isinstance(inst, (MoveInst, BorrowInst, CloneInst)):
+        if isinstance(inst, (MoveInst, BorrowInst)):
             self.set_val(inst, self.val(inst.operands[0], ctx), ctx)
+            return
+        if isinstance(inst, CopyInst):
+            self.lower_copy(inst, ctx)
             return
         if isinstance(inst, DropInst):
             self.lower_drop(inst, ctx)
@@ -1940,11 +1945,48 @@ class FIRToFLIRLowering:
         if source is None:
             return False
         type_def, type_map = source
+        if any(td.drop_hook for td in self._class_chain(type_def)):
+            return True  # a drop hook (own or a base class's) must run when the value is dropped
         for fname, ftype in self.class_fields_full(type_def):
             concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
             if self._type_str_is_owned(concrete):
                 return True
         return False
+
+    def _class_chain(self, type_def: TypeDef) -> list[TypeDef]:
+        """The class and its base classes, most derived first."""
+        chain: list[TypeDef] = []
+        seen: set[str] = set()
+        current: Optional[TypeDef] = type_def
+        while current is not None and current.name not in seen:
+            seen.add(current.name)
+            chain.append(current)
+            current = self.typedefs.get(current.base) if current.base else None
+        return chain
+
+    def _destructor_steps(self, type_def: TypeDef) -> list[tuple]:
+        """What dropping a class value does, in order: for the class and then each base class,
+        its drop hook (if it declares one) and then the fields it declares.
+        ("hook", TypeDef) | ("field", name, FIRType)."""
+        chain = self._class_chain(type_def)
+        if not any(td.drop_hook for td in chain):
+            # No hook anywhere: the order only decides which free comes first.
+            return [("field", fname, ftype) for fname, ftype in self.class_fields_full(type_def)]
+        steps: list[tuple] = []
+        done: set[str] = set()
+        for i, td in enumerate(chain):
+            if td.drop_hook:
+                steps.append(("hook", td))
+            inherited = {n for n, _ in chain[i + 1].fields} if i + 1 < len(chain) else set()
+            for fname, ftype in td.fields:
+                if fname in inherited or fname in done:
+                    continue
+                done.add(fname)
+                steps.append(("field", fname, ftype))
+        for fname, ftype in self.class_fields_full(type_def):
+            if fname not in done:  # fields the chain walk did not attribute to a class
+                steps.append(("field", fname, ftype))
+        return steps
 
     def _type_str_is_owned(self, type_str: str) -> bool:
         if type_str.endswith("[]") or type_str == "string" or type_str.startswith("generator<"):
@@ -2050,7 +2092,15 @@ class FIRToFLIRLowering:
 
         owns_elements_map = self._owns_elements_fields(type_def)
 
-        for (fname, ftype) in self.class_fields_full(type_def):
+        for step in self._destructor_steps(type_def):
+            if step[0] == "hook":
+                hook_td = step[1]
+                hook_args = [type_map.get(p, p) for p in hook_td.generic_params]
+                hook_fn = self.request_function(f"{hook_td.name}.drop", hook_args)
+                self_for_hook = ctx.emit(SlotLoad("self", ptr_to(struct_name)))
+                ctx.emit(Call(hook_fn, [self_for_hook], VOID))
+                continue
+            _, fname, ftype = step
             concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
             if not self._type_str_is_owned(concrete):
                 continue
@@ -2205,6 +2255,353 @@ class FIRToFLIRLowering:
         self.rt_call("fs_rt_free", [self_final], VOID, ctx)
         ctx.emit(Ret())
         return destroy_name
+
+    # -- copy ---------------------------------------------------------------
+    #
+    # An explicit `x.copy()` (CopyInst) and `fs_rt_dup<T>` copy a value deeply: the copy and the
+    # source share no storage. Each concrete type gets generated helpers, written over addresses
+    # (`copy_into(dst, src)` copies one value's memory to other memory) so they do not depend on
+    # where the value lives:
+    #
+    #   __copy_into_<S>(dst, src)   a class or enum struct: every field through its own copy
+    #                               (or, for a class with a `copy` hook, the hook's result)
+    #   __copy_<T>(src) -> T        an owned class or enum (a heap pointer): allocate, copy_into
+    #   __copy_arr_<E>(src, len, cap) -> E[]   an array: element-wise (bitwise when E is)
+    #
+    # A string is `fs_rt_str_dup`; a trivially copyable value is a bitwise copy.
+
+    def _copy_kind(self, concrete: str) -> str:
+        """'scalar' | 'string' | 'array' | 'inline' | 'owned' | 'enum' | 'generator'."""
+        t = concrete.rstrip("?")
+        if t.endswith("[]"):
+            return "array"
+        if t == "string":
+            return "string"
+        if t.startswith("generator<"):
+            return "generator"
+        td = self.typedefs.get(t.split("<")[0])
+        if td is None:
+            return "scalar"
+        if td.kind == "enum":
+            return "enum"
+        return "inline" if td.category == "copyable" else "owned"
+
+    def _bitwise_copy(self, concrete: str) -> bool:
+        """True when a copy of this type is a plain byte copy with nothing to duplicate."""
+        t = concrete.rstrip("?")
+        kind = self._copy_kind(t)
+        if kind == "scalar":
+            return True
+        if kind != "inline":
+            return False
+        if self.typedefs[t.split("<")[0]].copy_hook:
+            return False
+        struct_name = self.struct_for_class_str(t)
+        type_def, type_map = self.struct_sources[struct_name]
+        for _fname, ftype in self.class_fields_full(type_def):
+            if not self._bitwise_copy(self.subst(self.render_concrete(ftype, type_map), type_map)):
+                return False
+        return True
+
+    def _concrete_of_struct(self, struct_name: str) -> str:
+        type_def, type_map = self.struct_sources[struct_name]
+        if not type_def.generic_params:
+            return type_def.name
+        return f"{type_def.name}<{', '.join(type_map.get(p, p) for p in type_def.generic_params)}>"
+
+    def _hook_call_name(self, concrete: str, hook: str) -> str:
+        """Lowered name of the `copy`/`drop` hook method of a concrete class type."""
+        base = concrete.split("<")[0]
+        type_args: list[str] = []
+        if "<" in concrete and concrete.endswith(">"):
+            type_args = self._split_type_args(concrete.split("<", 1)[1][:-1])
+        return self.request_function(f"{base}.{hook}", type_args)
+
+    def _new_helper(self, name: str, params: list[tuple[str, FLIRType]], ret: FLIRType) -> "_FuncCtx":
+        func = FLIRFunction(name, params, ret)
+        self.flir.add_function(func)
+        ctx = _FuncCtx(func, {})
+        ctx.block = func.new_block()
+        for pname, ptype in params:
+            ctx.slot_types[pname] = ptype
+        return ctx
+
+    def _addr_at(self, base: FValue, offset: int, ctx: "_FuncCtx") -> FValue:
+        if offset == 0:
+            return base
+        return ctx.emit(PtrAdd(base, ctx.emit(ConstInt(str(offset), I64)), 1))
+
+    def _str_dup_guarded(self, value: FValue, ctx: "_FuncCtx") -> FValue:
+        """`fs_rt_str_dup(value)`, or null for a null string."""
+        str_t = ptr_to("i8")
+        slot = ctx.temp("cpstr")
+        self.ensure_slot(slot, str_t, ctx)
+        ctx.emit(SlotStore(slot, value))
+        non_null = ctx.emit(BinOp("ne", PTR, value, ctx.emit(ConstNull()), BOOL))
+        dup_block = ctx.func.new_block()
+        join = ctx.func.new_block()
+        ctx.emit(Br(non_null, dup_block.id, join.id))
+        ctx.block = dup_block
+        dup = self.rt_call("fs_rt_str_dup", [value], str_t, ctx)
+        ctx.emit(SlotStore(slot, dup))
+        ctx.emit(Jmp(join.id))
+        ctx.block = join
+        return ctx.emit(SlotLoad(slot, str_t))
+
+    def _emit_copy_at(
+        self, concrete: str, dst: FValue, src: FValue, offset: int, ctx: "_FuncCtx",
+        length: Optional[FValue] = None, capacity: Optional[FValue] = None,
+    ) -> None:
+        """Copy one value of type `concrete` from `src+offset` to `dst+offset`. An array needs
+        its element count (`length`) and the element count to allocate (`capacity`)."""
+        t = concrete.rstrip("?")
+        kind = self._copy_kind(t)
+        if kind == "generator":
+            raise LoweringError(f"cannot copy a value of type {t}: it is move-only")
+        lowered = self.lower_type_str(t, {})
+        if self._bitwise_copy(t):
+            if lowered.kind == "struct":
+                size = ctx.emit(ConstInt(str(lowered.size(self.flir)), U64))
+                self.rt_call(
+                    "fs_rt_mem_copy",
+                    [self._addr_at(dst, offset, ctx), self._addr_at(src, offset, ctx), size],
+                    VOID, ctx,
+                )
+            else:
+                ctx.emit(Store(lowered, dst, offset, ctx.emit(Load(lowered, src, offset))))
+            return
+        if kind == "string":
+            value = ctx.emit(Load(lowered, src, offset))
+            ctx.emit(Store(lowered, dst, offset, self._str_dup_guarded(value, ctx)))
+        elif kind in ("owned", "enum"):
+            value = ctx.emit(Load(lowered, src, offset))
+            copied = ctx.emit(Call(self.ensure_copy_value(t), [value], lowered))
+            ctx.emit(Store(lowered, dst, offset, copied))
+        elif kind == "inline":
+            into = self.ensure_copy_into(self.struct_for_class_str(t))
+            ctx.emit(Call(into, [self._addr_at(dst, offset, ctx), self._addr_at(src, offset, ctx)], VOID))
+        else:  # array
+            if length is None:
+                raise LoweringError(f"cannot copy an array of type {t}: its length is not recorded")
+            value = ctx.emit(Load(lowered, src, offset))
+            cap = capacity if capacity is not None else length
+            copied = ctx.emit(Call(self.ensure_copy_array(t[:-2]), [value, length, cap], PTR))
+            ctx.emit(Store(lowered, dst, offset, copied))
+
+    def ensure_copy_array(self, elem: str) -> str:
+        """`__copy_arr_<E>(src, len, cap) -> ptr`: a new array of `cap` elements whose first
+        `len` elements are copies of `src`'s."""
+        name = f"__copy_arr_{sanitize(elem)}"
+        if name in self.copy_helpers:
+            return name
+        self.copy_helpers[name] = name
+        elem_lowered = self.lower_type_str(elem, {})
+        elem_size = elem_lowered.size(self.flir)
+        ctx = self._new_helper(name, [("src", PTR), ("len", I32), ("cap", I32)], PTR)
+        func = ctx.func
+        len64 = self._cvt_to(ctx.emit(SlotLoad("len", I32)), I32, I64, ctx)
+        cap64 = self._cvt_to(ctx.emit(SlotLoad("cap", I32)), I32, I64, ctx)
+        # The new buffer holds at least `len` elements.
+        buf_count = "__count"
+        self.ensure_slot(buf_count, I64, ctx)
+        ctx.emit(SlotStore(buf_count, cap64))
+        short = ctx.emit(BinOp("lt", I64, cap64, len64, BOOL))
+        fix = func.new_block()
+        sized = func.new_block()
+        ctx.emit(Br(short, fix.id, sized.id))
+        ctx.block = fix
+        ctx.emit(SlotStore(buf_count, len64))
+        ctx.emit(Jmp(sized.id))
+        ctx.block = sized
+        total = ctx.emit(BinOp("mul", I64, ctx.emit(SlotLoad(buf_count, I64)), ctx.emit(ConstInt(str(elem_size), I64)), I64))
+        dst_slot = "__dst"
+        self.ensure_slot(dst_slot, PTR, ctx)
+        ctx.emit(SlotStore(dst_slot, self.rt_call("fs_rt_alloc_zeroed", [total], PTR, ctx)))
+        if self._bitwise_copy(elem):
+            nbytes = self._cvt_to(
+                ctx.emit(BinOp("mul", I64, len64, ctx.emit(ConstInt(str(elem_size), I64)), I64)), I64, U64, ctx
+            )
+            self.rt_call(
+                "fs_rt_mem_copy",
+                [ctx.emit(SlotLoad(dst_slot, PTR)), ctx.emit(SlotLoad("src", PTR)), nbytes],
+                VOID, ctx,
+            )
+        else:
+            i_slot = "__i"
+            self.ensure_slot(i_slot, I32, ctx)
+            ctx.emit(SlotStore(i_slot, ctx.emit(ConstInt("0", I32))))
+            cond = func.new_block()
+            body = func.new_block()
+            done = func.new_block()
+            ctx.emit(Jmp(cond.id))
+            ctx.block = cond
+            more = ctx.emit(BinOp("lt", I32, ctx.emit(SlotLoad(i_slot, I32)), ctx.emit(SlotLoad("len", I32)), BOOL))
+            ctx.emit(Br(more, body.id, done.id))
+            ctx.block = body
+            idx = self._cvt_to(ctx.emit(SlotLoad(i_slot, I32)), I32, I64, ctx)
+            dst_i = ctx.emit(PtrAdd(ctx.emit(SlotLoad(dst_slot, PTR)), idx, elem_size))
+            src_i = ctx.emit(PtrAdd(ctx.emit(SlotLoad("src", PTR)), idx, elem_size))
+            self._emit_copy_at(elem, dst_i, src_i, 0, ctx)
+            nxt = ctx.emit(BinOp("add", I32, ctx.emit(SlotLoad(i_slot, I32)), ctx.emit(ConstInt("1", I32)), I32))
+            ctx.emit(SlotStore(i_slot, nxt))
+            ctx.emit(Jmp(cond.id))
+            ctx.block = done
+        ctx.emit(Ret(ctx.emit(SlotLoad(dst_slot, PTR))))
+        return name
+
+    def ensure_copy_value(self, concrete: str) -> str:
+        """`__copy_<T>(src) -> T` for an owned class or an enum (a heap pointer): null stays
+        null; a class with a `copy` hook returns the hook's result; otherwise allocate a new
+        object and copy the source's memory into it."""
+        t = concrete.rstrip("?")
+        name = f"__copy_{sanitize(t)}"
+        if name in self.copy_helpers:
+            return name
+        self.copy_helpers[name] = name
+        struct_name = self.struct_for_class_str(t)
+        struct = self.flir.struct(struct_name)
+        type_def, _ = self.struct_sources[struct_name]
+        ptr_t = ptr_to(struct_name)
+        ctx = self._new_helper(name, [("src", ptr_t)], ptr_t)
+        func = ctx.func
+        non_null = ctx.emit(BinOp("ne", PTR, ctx.emit(SlotLoad("src", ptr_t)), ctx.emit(ConstNull()), BOOL))
+        work = func.new_block()
+        nul = func.new_block()
+        ctx.emit(Br(non_null, work.id, nul.id))
+        ctx.block = nul
+        ctx.emit(Ret(ctx.emit(ConstNull())))
+        ctx.block = work
+        if type_def.kind != "enum" and type_def.copy_hook:
+            ctx.emit(Ret(ctx.emit(Call(self._hook_call_name(t, "copy"), [ctx.emit(SlotLoad("src", ptr_t))], ptr_t))))
+            return name
+        into = self.ensure_copy_into(struct_name)
+        new = self.rt_call("fs_rt_alloc_zeroed", [ctx.emit(ConstInt(str(struct.size), I64))], ptr_t, ctx)
+        ctx.emit(Call(into, [new, ctx.emit(SlotLoad("src", ptr_t))], VOID))
+        ctx.emit(Ret(new))
+        return name
+
+    def ensure_copy_into(self, struct_name: str) -> str:
+        """`__copy_into_<S>(dst, src)`: copy the memory of one class or enum value to other
+        memory, each field through its own copy; a class with a `copy` hook gets the hook's
+        result instead of the derived field-wise copy."""
+        name = f"__copy_into_{struct_name}"
+        if name in self.copy_helpers:
+            return name
+        self.copy_helpers[name] = name
+        type_def, type_map = self.struct_sources[struct_name]
+        struct = self.flir.struct(struct_name)
+        ctx = self._new_helper(name, [("dst", PTR), ("src", PTR)], VOID)
+        func = ctx.func
+
+        def dst() -> FValue:
+            return ctx.emit(SlotLoad("dst", PTR))
+
+        def src() -> FValue:
+            return ctx.emit(SlotLoad("src", PTR))
+
+        if type_def.kind == "enum":
+            _, tag_ftype, tag_offset = struct.field("tag")
+            ctx.emit(Store(tag_ftype, dst(), tag_offset, ctx.emit(Load(tag_ftype, src(), tag_offset))))
+            for tag_index, variant in enumerate(type_def.variants):
+                if not variant.payload:
+                    continue
+                tag_val = ctx.emit(Load(tag_ftype, src(), tag_offset))
+                is_variant = ctx.emit(BinOp("eq", tag_ftype, tag_val, ctx.emit(ConstInt(str(tag_index), tag_ftype)), BOOL))
+                variant_block = func.new_block()
+                next_block = func.new_block()
+                ctx.emit(Br(is_variant, variant_block.id, next_block.id))
+                ctx.block = variant_block
+                layout = {fname: (ft, off) for fname, ft, off in struct.variant_layouts[variant.name]}
+                for fname, ftype in variant.payload:
+                    _ft, offset = layout[fname]
+                    concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
+                    if concrete.rstrip("?").endswith("[]"):
+                        raise LoweringError(f"cannot copy array payload '{fname}' of enum {type_def.name}: its length is not recorded")
+                    self._emit_copy_at(concrete, dst(), src(), offset, ctx)
+                ctx.emit(Jmp(next_block.id))
+                ctx.block = next_block
+            ctx.emit(Ret())
+            return name
+
+        concrete_self = self._concrete_of_struct(struct_name)
+        if type_def.copy_hook:
+            hook = self._hook_call_name(concrete_self, "copy")
+            if type_def.category == "copyable":
+                # An inline value: the hook takes and returns the struct by value.
+                value = ctx.emit(Load(struct_type(struct_name), src(), 0))
+                ctx.emit(Store(struct_type(struct_name), dst(), 0, ctx.emit(Call(hook, [value], struct_type(struct_name)))))
+            else:
+                # A heap object: take the hook's result's bytes and release its shell.
+                result = ctx.emit(Call(hook, [src()], ptr_to(struct_name)))
+                slot = ctx.temp("hookres")
+                self.ensure_slot(slot, PTR, ctx)
+                ctx.emit(SlotStore(slot, result))
+                size = ctx.emit(ConstInt(str(struct.size), U64))
+                self.rt_call("fs_rt_mem_copy", [dst(), ctx.emit(SlotLoad(slot, PTR)), size], VOID, ctx)
+                self.rt_call("fs_rt_free", [ctx.emit(SlotLoad(slot, PTR))], VOID, ctx)
+            ctx.emit(Ret())
+            return name
+
+        owns = type_def.array_length_fields  # `@owns_elements` array field -> its length field
+        for fname, ftype in self.class_fields_full(type_def):
+            concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
+            _, lowered_ftype, offset = struct.field(fname)
+            length = capacity = None
+            if concrete.rstrip("?").endswith("[]"):
+                if fname not in owns:
+                    raise LoweringError(f"cannot copy array field '{fname}' of class {type_def.name}: its length is not recorded")
+                _, len_ftype, len_offset = struct.field(owns[fname])
+                length = ctx.emit(Load(len_ftype, src(), len_offset))
+                capacity = length
+                # An `@owns_elements` list keeps spare room after its live elements, tracked
+                # by a sibling int32 `_cap` field (std.collections.ArrayList): keep it.
+                cap_field = next((f for f in struct.fields if f[0] == "_cap" and f[1] == I32), None)
+                if cap_field is not None:
+                    capacity = ctx.emit(Load(I32, src(), cap_field[2]))
+            self._emit_copy_at(concrete, dst(), src(), offset, ctx, length, capacity)
+        ctx.emit(Ret())
+        return name
+
+    def _copy_value(self, concrete: str, value: FValue, ctx: "_FuncCtx") -> FValue:
+        """A deep copy of `value` (of the non-array type `concrete`)."""
+        t = concrete.rstrip("?")
+        kind = self._copy_kind(t)
+        if kind == "generator":
+            raise LoweringError(f"cannot copy a value of type {t}: it is move-only")
+        if kind == "array":
+            raise LoweringError(f"cannot copy an array of type {t} here: its length is not recorded")
+        if self._bitwise_copy(t):
+            return value
+        lowered = self.lower_type_str(t, {})
+        if kind == "string":
+            return self._str_dup_guarded(value, ctx)
+        if kind in ("owned", "enum"):
+            return ctx.emit(Call(self.ensure_copy_value(t), [value], lowered))
+        # An inline class: a hook takes and returns it by value; otherwise copy through slots.
+        struct_name = self.struct_for_class_str(t)
+        if self.typedefs[t.split("<")[0]].copy_hook:
+            return ctx.emit(Call(self._hook_call_name(t, "copy"), [value], lowered))
+        src_slot = ctx.temp("cpsrc")
+        dst_slot = ctx.temp("cpdst")
+        self.ensure_slot(src_slot, lowered, ctx)
+        self.ensure_slot(dst_slot, lowered, ctx)
+        ctx.emit(SlotStore(src_slot, value))
+        dst_addr = ctx.emit(SlotAddr(dst_slot, struct_name))
+        self.rt_call("fs_rt_zero_memory", [dst_addr, ctx.emit(ConstInt(str(lowered.size(self.flir)), I64))], VOID, ctx)
+        ctx.emit(Call(self.ensure_copy_into(struct_name), [dst_addr, ctx.emit(SlotAddr(src_slot, struct_name))], VOID))
+        return ctx.emit(SlotLoad(dst_slot, lowered))
+
+    def lower_copy(self, inst: CopyInst, ctx: _FuncCtx) -> None:
+        operand = inst.operands[0]
+        value = self.val(operand, ctx)
+        t = self.subst(self.fir_type_str_of(operand, ctx), ctx.type_map).rstrip("?")
+        if self._copy_kind(t) == "array":
+            length = self.val(inst.operands[1], ctx)
+            copied = ctx.emit(Call(self.ensure_copy_array(t[:-2]), [value, length, length], PTR))
+            ctx.call_lens[id(inst)] = length
+            self.set_val(inst, copied, ctx)
+            return
+        self.set_val(inst, self._copy_value(t, value, ctx), ctx)
 
     def lower_drop(self, inst: DropInst, ctx: _FuncCtx) -> None:
         operand = inst.operands[0]
@@ -2445,12 +2842,9 @@ class FIRToFLIRLowering:
         if name == "fs_rt_dup":
             type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
             concrete = type_args[0] if type_args else "int32"
-            if concrete not in self._HASHABLE_TYPES:
-                raise LoweringError(f"fs_rt_dup<{concrete}>: only hashable types can be duplicated")
-            if concrete == "string":
-                self.set_val(inst, self.rt_call("fs_rt_str_dup", [args[0]], ptr_to("i8"), ctx), ctx)
-            else:
-                self.set_val(inst, args[0], ctx)
+            # An independent copy of a value of any copyable type (hashing, which only
+            # supports `_HASHABLE_TYPES`, is separate: see `_lower_hash`).
+            self.set_val(inst, self._copy_value(concrete, args[0], ctx), ctx)
             return
 
         # User function (possibly generic).

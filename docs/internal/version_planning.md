@@ -155,7 +155,7 @@ reserved type name, interfaces exportable like classes.
    spelling; `where` is never allowed on free functions.
 7. **`Set.items()` / `HashMap.keys()`** need to copy elements and work for every element type.
    That requires a memory-model task, before T-IF-06, that removes the owned/copyable split and
-   wires up copying (`.clone()`).
+   wires up copying (`.copy()`).
 8. **Conditional methods:** a method may carry its own `where` clause, so a container still holds
    any type and only the methods that compare need the bound:
    ```firescript
@@ -362,7 +362,7 @@ signatures, no visibility on hooks, a drop hook needs `unique` or a copy hook, `
 combine with a copy hook. Diagnostics only, no codegen.
 **Done:** unit tests of the predicates; compile-fail tests (same file and imported) for each rule.
 
-##### T-IF-05b-2: Copy and drop codegen on the current layout (M) — `todo`
+##### T-IF-05b-2: Copy and drop codegen on the current layout (M) — `done (uncommitted)`
 
 Depends on: T-IF-05b-1. Lower a renamed `CopyInst` to a generated per-type `__copy_<T>`
 (`str_dup`, element-wise for arrays and `@owns_elements` buffers, field-wise or the hook for
@@ -371,6 +371,32 @@ explicit `x.copy()` work for every copyable `T`. Fix the bitwise copy of copyabl
 string fields.
 **Done:** deep-copy test (mutating the copy leaves the original unchanged) for a string, an array,
 a nested class, `ArrayList`, a hook class and an enum; a drop-hook run test.
+**Notes for later tasks:** `CloneInst` is now `CopyInst(value[, length])` (`FIRBuilder.copy`); the
+only emitter is an explicit `x.copy()` (`_convert_method_call`, node flag `is_builtin_copy` set in
+`parser/type_system.py` and `semantic_analyzer._check_builtin_copy`, `ownership_hooks.py`). FS-VAL-0001
+is "cannot be copied; use move" (also the code T-IF-05b-4a should use for implicit copies; reuse
+`_check_builtin_copy`'s `kinds.is_move_only`). Lowering (`flir/lowering.py`, "Copy" section) generates
+address-based helpers per concrete type: `__copy_into_<S>(dst, src)` (class or enum struct memory, each
+field through its own copy; the hook replaces it), `__copy_<T>(src) -> T` (owned class or enum: null
+guard, allocate, copy_into, or the hook), `__copy_arr_<E>(src, len, cap)`; strings are a null-guarded
+`fs_rt_str_dup`, trivially copyable types a byte copy. `_copy_value(concrete, fvalue, ctx)` is the
+value-level entry (also behind `fs_rt_dup<T>`); T-IF-05b-4a emits `CopyInst` and calls it, and the
+inline-layout tasks reuse `_emit_copy_at` / `ensure_copy_into`. The hooks are the *own* hook only
+(`TypeDef.copy_hook` / `drop_hook`, value.copy.16): a subclass whose base has a hook is copied field by
+field; `x.copy()` on a subclass is typed as the subclass. Drops: `ensure_destructor` walks `_destructor_steps`
+(derived hook, derived fields, base hook, base fields; classes without a hook keep the old
+field order); `class_needs_destructor` is true for a hook. Known limits: arrays carry no length, so
+`.copy()` needs a length by construction (the receiver array, or an `@owns_elements` length field;
+a plain array field, an array of arrays, `HashMap`, `Set` are rejected with FS-SEM-0001); the copy of an
+`@owns_elements` buffer keeps the spare capacity through a sibling int32 `_cap` field (an
+`ArrayList` convention); `x.copy()` on a bare `T` is still FS-TYPE-0017 (4a must check a copy of a
+move-only `T` at instantiation); a hook on `ArrayList`-like generics would bypass the move-only check,
+so none was added. A drop hook on a `copyable class` never runs (inline values are not dropped).
+Found, not fixed: `TypeDef.decorators` is never set, so the `@owns_elements` element-dropping loop in
+`ensure_destructor` never runs (an `ArrayList<string>`'s strings leak; turning it on would double free
+through the aliasing `get()` until T-IF-05b-4b); an implicit constructor of a subclass takes its own fields
+first in the parser but the inherited ones first in FIR (`Sub(Part("p"), 2)` is FIRV-T9); enums cannot
+be exported or imported.
 
 ##### T-IF-05b-3: The `move x` keyword (S) — `todo`
 

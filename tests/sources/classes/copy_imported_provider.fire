@@ -1,0 +1,37 @@
+//@ helper
+// Provider for copy_imported.fire: exported classes with a derived copy, a copy hook and a drop hook.
+import @firescript/std.io.println;
+
+export class Wrapper
+{
+    public n: int32;
+    public s: string;
+}
+
+export class Item
+{
+    public label: string;
+    public w: Wrapper;
+}
+
+export class Guard
+{
+    public id: int32;
+
+    fn copy(&this) -> Guard
+    {
+        println("Guard.copy");
+        return Guard(this.id + 100);
+    }
+
+    fn drop(&mut this)
+    {
+        println("Guard.drop");
+    }
+}
+
+export class Holds
+{
+    public guard: Guard;
+    public note: string;
+}

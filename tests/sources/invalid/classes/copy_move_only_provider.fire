@@ -1,0 +1,11 @@
+//@ helper
+// Provider for copy_move_only_imported.fire: exported move-only classes.
+export unique class Handle
+{
+    public id: int32;
+}
+
+export class Holds
+{
+    public h: Handle;
+}

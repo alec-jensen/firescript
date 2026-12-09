@@ -18,7 +18,7 @@ from fir.ir_node import (
     CallInst,
     CastInst,
     CharLiteralInst,
-    CloneInst,
+    CopyInst,
     ConstructVariantInst,
     DeclareLocalInst,
     DropInst,
@@ -159,8 +159,8 @@ class FIRBuilder:
     def borrow(self, value: Value, mutable: bool = False) -> FIRValue:
         return self.emit(BorrowInst(value, mutable))
 
-    def clone(self, value: Value) -> FIRValue:
-        return self.emit(CloneInst(value))
+    def copy(self, value: Value, length: Optional[Value] = None) -> FIRValue:
+        return self.emit(CopyInst(value, length))
 
     def drop(self, value: Value) -> None:
         self.emit(DropInst(value))

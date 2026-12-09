@@ -1,0 +1,44 @@
+// `x.copy()`, a copy hook and a drop hook work on classes imported from another module.
+import @firescript/std.io.println;
+import copy_imported_provider.{Item, Wrapper, Guard, Holds};
+
+b: Item = Item("name", Wrapper(5, "in"));
+b2: Item = b.copy();
+b2.label = "other";
+b2.w.n = 77;
+b2.w.s = "changed";
+println(b.label);
+println(b.w.n);
+println(b.w.s);
+println(b2.label);
+println(b2.w.n);
+println(b2.w.s);
+
+g: Guard = Guard(1);
+g2: Guard = g.copy();
+println(g2.id);
+
+h: Holds = Holds(Guard(5), "note");
+h2: Holds = h.copy();
+println(h2.guard.id);
+println(h2.note);
+println("done");
+
+/* EXPECT
+name
+5
+in
+other
+77
+changed
+Guard.copy
+Guard.drop
+101
+Guard.drop
+Guard.copy
+Guard.drop
+105
+note
+Guard.drop
+done
+*/

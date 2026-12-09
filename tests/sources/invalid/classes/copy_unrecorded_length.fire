@@ -1,0 +1,18 @@
+// An array does not record its length at run time, so a copy needs a length that is known by
+// construction: the receiver array itself, or an `@owns_elements` buffer's length field. A
+// class with a plain array field, or an enum with an array payload, has none, and `.copy()`
+// on it is a diagnostic instead of a code generation failure.
+class Buf
+{
+    public data: int32[];
+}
+
+class Wraps
+{
+    public buf: Buf;
+}
+
+b: Buf = Buf([1, 2]);
+b2: Buf = b.copy();  //~ ERROR FS-SEM-0001
+w: Wraps = Wraps(Buf([3]));
+w2: Wraps = w.copy();  //~ ERROR FS-SEM-0001
