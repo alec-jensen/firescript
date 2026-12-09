@@ -278,6 +278,12 @@ class CopyOfMoveOnlyError(CompileTimeError):
     message_template = "{detail}"
 
 
+class InvalidMoveOperandError(CompileTimeError):
+    code = "FS-VAL-0004"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class DropHookNeedsUniqueError(CompileTimeError):
     code = "FS-VAL-0011"
     category = ErrorCategory.SEMANTIC

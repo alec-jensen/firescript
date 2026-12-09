@@ -1,0 +1,13 @@
+// With an import in the file `__drop` is still not callable from user code.
+import @firescript/std.io.println;
+
+class Handle
+{
+    public id: int32;
+}
+
+fn release(h: Handle) -> void
+{
+    __drop(h);  //~ ERROR FS-VAL-0014
+    println("released");
+}

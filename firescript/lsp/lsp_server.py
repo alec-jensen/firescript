@@ -113,7 +113,7 @@ _KEYWORDS = [
     "if", "else", "elif", "while", "for", "in", "break", "continue", "return",
     "import", "export", "from", "new", "class", "constraint", "fn",
     "const", "ternary", "copyable", "unique", "interface", "implements", "override",
-    "where", "public", "private", "protected",
+    "where", "public", "private", "protected", "move",
 ]
 _TYPE_KEYWORDS = [
     "int8", "int16", "int32", "int64",

@@ -1686,7 +1686,7 @@ class ASTToFIRConverter:
             if (
                 len(node.children) == 2
                 and node.children[0].node_type == NodeTypes.FUNCTION_CALL
-                and node.children[0].name == "drop"
+                and node.children[0].name == "__drop"
                 and node.children[1].node_type == NodeTypes.VARIABLE_ASSIGNMENT
                 and node.children[0].children
                 and node.children[0].children[0].node_type == NodeTypes.IDENTIFIER
@@ -2661,7 +2661,19 @@ class ASTToFIRConverter:
             base = type_str[:-2] if is_array else type_str
             symbol = self._lookup(node.name)
             size = symbol[2] if symbol else None
-            return self.builder.load_var(self._local_name(node.name), self._fir_type(base, is_array, size))
+            loaded = self.builder.load_var(self._local_name(node.name), self._fir_type(base, is_array, size))
+            if getattr(node, "is_explicit_move", False):
+                # `move x`: the explicit ownership transfer. A value that is not owned (a
+                # primitive, a bare type parameter) has no ownership to transfer, so it is
+                # just read; the semantic analysis has already made x unusable afterwards.
+                moved_type = loaded.result_type
+                if (
+                    moved_type is not None
+                    and moved_type.is_owned()
+                    and moved_type.render() not in self.current_function.generic_params
+                ):
+                    return self.builder.move(loaded)
+            return loaded
 
         if node_type == NodeTypes.ARRAY_LITERAL:
             elements = [self._convert_expression(child) for child in (node.children or [])]
@@ -3072,7 +3084,7 @@ class ASTToFIRConverter:
         name = node.name
         self._check_directive(node)
 
-        if name == "drop":
+        if name == "__drop":
             target = node.children[0]
             value = self._convert_expression(target)
             self.builder.drop(value)

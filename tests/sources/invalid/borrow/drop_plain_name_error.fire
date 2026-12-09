@@ -1,0 +1,9 @@
+// The built-in drop is no longer reachable under its old name `drop`: it is an ordinary
+// undefined function (a user function named `drop` is a normal function).
+class Handle
+{
+    public id: int32;
+}
+
+h: Handle = Handle(1);
+drop(h);  //~ ERROR FS-PARSE-0012

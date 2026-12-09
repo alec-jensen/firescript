@@ -8,6 +8,7 @@ from utils.file_utils import get_line_and_coumn_from_index, get_line
 from enums import NodeTypes, CompilerDirective
 from errors import (
     CompileTimeError,
+    DropHookCallError,
     ParserError,
     UnexpectedTokenError,
     TypeError,
@@ -89,7 +90,7 @@ class ParserBase:
     # the directive requirement at emit time.
     builtin_functions: dict[str, str] = {
         "stdout": "void",          # requires directive enable_lowlevel_stdout
-        "drop": "void",            # requires directive enable_drops
+        "__drop": "void",          # std-only (see parser: user code cannot call it)
         "process_argc": "int32",   # requires directive enable_process_args
         "process_argv_at": "string",  # requires directive enable_process_args
         "str_length": "int32",     # requires directive enable_process_args
@@ -703,6 +704,22 @@ class ParserBase:
             err.source_file = self.filename
         logging.error(err)
         self.errors.append(err)
+
+    def _check_std_only_call(self, token: Token) -> None:
+        """The built-in drop (`__drop`) is called only by the language and the standard library."""
+        if token.value == "__drop" and not self._in_std_library():
+            self.report_error(
+                DropHookCallError(
+                    detail="drop is called only by the language; user code cannot call '__drop'",
+                    source_file=self.filename,
+                ),
+                token=token,
+            )
+
+    def _in_std_library(self) -> bool:
+        """True when the file being parsed is part of the standard library (firescript/std)."""
+        normalized = "/" + (self.filename or "").replace("\\", "/")
+        return "/firescript/std/" in normalized
 
     def error(self, text: str, token: Optional[Token] = None):
         self.report_error(ParserError(message=text, source_file=self.filename), token=token)

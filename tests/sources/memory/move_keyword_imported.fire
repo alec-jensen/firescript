@@ -1,0 +1,21 @@
+// `move` works on values of a class imported from another module.
+import @firescript/std.io.println;
+import move_keyword_imported_provider.{Token, spend, relay};
+
+a: Token = Token(1);
+b: Token = move a;
+println("moved");
+println(spend(move b));
+
+c: Token = relay(Token(2));
+d: Token = relay(move c);
+println("relayed " + (d.id as string));
+
+/* EXPECT
+moved
+spend 1
+drop token 1
+1
+relayed 2
+drop token 2
+*/

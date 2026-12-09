@@ -20,10 +20,10 @@ This glossary contains definitions of terms commonly used in the firescript docu
 
 - **Copyable:** Includes `intN`, `floatN`, `bool`, and `char`. These are fixed-size scalars stored on the stack. Copies are bitwise; no destructor runs.
 - **Owned:** Includes user-defined objects, closures, arrays, and strings. These values are stored on the heap with pointers on the stack. Ownership is unique unless an explicit sharing container (future `Rc`, `Arc`) is used.
-- **Move:** Occurs on assignment, passing to a parameter of owned type, or returning a value. After a move, the source binding cannot be used (use-after-move error).
+- **Move:** Written `move x` (explicit) or, for now, implied by assignment, passing to a parameter of owned type, or returning a value. After a move, the source binding cannot be used (use-after-move error).
 - **Borrow:** Lightweight, read-only access. Cannot be stored in owned fields or escape its originating scope/call. Does not incur runtime overhead.
 - **Copy:** `x.copy()` creates an independent deep copy of a copyable value (implemented). A class may define its own copy with a `copy` hook; the copy always preserves logical independence. (There is no `.clone()`.)
-- **Drop:** Compiler-inserted destructor invocation (`drop(this)`) ensuring timely resource release (files, sockets, buffers) without tracing GC.
+- **Drop:** Compiler-inserted destructor invocation (never written by user code) ensuring timely resource release (files, sockets, buffers) without tracing GC.
 - **Module:** A single `.fire` file or a collection of files that can be imported. Modules encapsulate code and can expose public APIs.
 - **Package:** A distributable unit of code, often hosted in a package registry. Packages can contain multiple modules and dependencies.
 - **Library:** A set of pre-written modules provided with the firescript installation, offering standard functionality (e.g., `std.io`, `std.math`).

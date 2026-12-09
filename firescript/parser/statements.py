@@ -213,6 +213,7 @@ class StatementsMixin(ExpressionsMixin):
             return None
 
         arguments = self._parse_argument_list()
+        self._check_std_only_call(function_name_token)
 
         # Allow built-in functions and user-defined functions.
         # If imports are present, defer undefined-function checks until after import merge.

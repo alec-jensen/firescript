@@ -57,7 +57,7 @@ class ArrayList<T> {
             }
             new_data: T[] = fs_rt_array_new<T>(new_cap);
             fs_rt_array_copy<T>(new_data, this.data, this._len);
-            drop(this.data);
+            __drop(this.data);
             this.data = new_data;
             this._cap = new_cap;
         }
@@ -245,9 +245,9 @@ class HashMap<K: Equatable, V> {
             i = i + 1;
         }
 
-        drop(this._keys);
-        drop(this._values);
-        drop(this.states);
+        __drop(this._keys);
+        __drop(this._values);
+        __drop(this.states);
         this._keys = new_keys;
         this._values = new_values;
         this.states = new_states;
@@ -261,9 +261,9 @@ class HashMap<K: Equatable, V> {
         found: CopyablePair<int32, bool> = this._probe(key);
         idx: int32 = found.first;
         if (found.second) {
-            drop(this._values[idx]);
+            __drop(this._values[idx]);
             this._values[idx] = value;
-            drop(key);
+            __drop(key);
             return;
         }
         this._keys[idx] = key;
@@ -274,7 +274,7 @@ class HashMap<K: Equatable, V> {
 
     public fn has(&this, key: K) -> bool {
         found: CopyablePair<int32, bool> = this._probe(key);
-        drop(key);
+        __drop(key);
         return found.second;
     }
 
@@ -285,7 +285,7 @@ class HashMap<K: Equatable, V> {
     // first.
     public fn get(&mut this, key: K) -> V {
         found: CopyablePair<int32, bool> = this._probe(key);
-        drop(key);
+        __drop(key);
         idx: int32 = found.first;
         return this._values[idx];
     }
@@ -294,11 +294,11 @@ class HashMap<K: Equatable, V> {
         found: CopyablePair<int32, bool> = this._probe(key);
         idx: int32 = found.first;
         if (found.second) {
-            drop(this._keys[idx]);
+            __drop(this._keys[idx]);
             this.states[idx] = 2u8;
             this._count = this._count - 1;
         }
-        drop(key);
+        __drop(key);
         return this._values[idx];
     }
 }
@@ -372,8 +372,8 @@ class Set<T: Equatable> {
             i = i + 1;
         }
 
-        drop(this._items);
-        drop(this._states);
+        __drop(this._items);
+        __drop(this._states);
         this._items = new_items;
         this._states = new_states;
         this._cap = new_cap;
@@ -387,7 +387,7 @@ class Set<T: Equatable> {
         }
         found: CopyablePair<int32, bool> = this._probe(value);
         if (found.second) {
-            drop(value);
+            __drop(value);
             return false;
         }
         idx: int32 = found.first;
@@ -409,7 +409,7 @@ class Set<T: Equatable> {
             return false;
         }
         idx: int32 = found.first;
-        drop(this._items[idx]);
+        __drop(this._items[idx]);
         this._states[idx] = 2u8;
         this._count = this._count - 1;
         return true;

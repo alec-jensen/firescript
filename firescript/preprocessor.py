@@ -131,7 +131,7 @@ def _make_identifier(name: str, var_type: str | None, is_array: bool) -> ASTNode
 
 def _make_drop_call(name: str, var_type: str | None, is_array: bool) -> ASTNode:
     ident = _make_identifier(name, var_type, is_array)
-    call = ASTNode(NodeTypes.FUNCTION_CALL, None, "drop", [ident], 0)
+    call = ASTNode(NodeTypes.FUNCTION_CALL, None, "__drop", [ident], 0)
     return call
 
 
@@ -161,7 +161,7 @@ def _mentions_var(node: Optional[ASTNode], var_name: str) -> bool:
 
 def _is_drop_call(node: ASTNode, var_name: Optional[str] = None) -> bool:
     """Return True if node is a drop() call, optionally for a specific variable."""
-    if node.node_type != NodeTypes.FUNCTION_CALL or node.name != "drop":
+    if node.node_type != NodeTypes.FUNCTION_CALL or node.name != "__drop":
         return False
     if var_name is None:
         return True
@@ -447,6 +447,12 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 return
 
     def process_node(node: ASTNode) -> ASTNode:
+        # `move x`: an explicit transfer, wherever it appears (call argument, initializer,
+        # assignment, return operand). x stops being tracked for scope-exit dropping.
+        if node.node_type == NodeTypes.IDENTIFIER and getattr(node, "is_explicit_move", False):
+            _move_source_identifier(node)
+            return node
+
         # Variable declaration: track owned locals by name
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
             if is_owned(node.var_type, node.is_array) and not (
@@ -811,7 +817,7 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         # "having" x looked like a genuine mixed-consumption case, and the
         # reconciliation logic inserted a second, redundant drop right next
         # to the user's own explicit one (FIRV-O2, double-drop).
-        if node.node_type == NodeTypes.FUNCTION_CALL and node.name == "drop":
+        if node.node_type == NodeTypes.FUNCTION_CALL and node.name == "__drop":
             new_children = [process_node(c) if c is not None else None for c in node.children]
             node.children = new_children
             target = new_children[0] if new_children else None

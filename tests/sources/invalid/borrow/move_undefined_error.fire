@@ -1,0 +1,12 @@
+// `move` of a name that does not exist is the ordinary undefined-variable error.
+class Handle
+{
+    public id: int32;
+}
+
+fn take(h: Handle) -> int32
+{
+    return h.id;
+}
+
+n: int32 = take(move nothing);  //~ ERROR FS-PARSE-0003

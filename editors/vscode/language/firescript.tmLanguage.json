@@ -109,7 +109,7 @@
       "patterns": [
         {
           "name": "keyword.control.fire",
-          "match": "\\b(if|else|elif|while|for|in|break|continue|return|ternary)\\b"
+          "match": "\\b(if|else|elif|while|for|in|break|continue|return|ternary|move)\\b"
         },
         {
           "name": "storage.modifier.fire",

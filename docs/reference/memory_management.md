@@ -89,9 +89,22 @@ TL;DR: Borrowing passes a read-only pointer.
 - Copyable values captured are copied; no borrow form exists. (Copyable capture has no ownership effect.)
 - Escaping closures cannot have borrowed captures.
 
+### 5b. Explicit move: `move x` [IMPLEMENTED]
+
+`move x` hands a value over explicitly: `k: Handle = move h;`, `take(move h)`, `return move h;`,
+`holder.g = move h;`, `Msg.Text(move s)`. The operand is the name of a local variable or a by-value
+parameter (a `const` binding may be moved from); a field, array element, call result, module-level
+variable inside a function, borrowed parameter or any other expression is `FS-VAL-0004`. After
+`move x`, `x` is unusable (the existing use-after-move error, including a move inside a loop body that
+would repeat). The source is not dropped; the new owner drops the value once. `move` of a value that is
+not owned (an integer, a `bool`) is allowed and only reads it. Passing `move x` to a borrowed (`&`)
+parameter is an error. For now assignment `a = b` still moves an owned value, so `move` is redundant
+there; it becomes the way to hand over a copyable value once assignment copies. `move` is a reserved
+word. See [07-values](../spec/07-values.md) (`value.move.*`).
+
 ### 6. Destruction and `Drop`
 
-- Owned types may define `drop(this)` ([PLANNED] — user-defined destructors are not yet supported; compiler-inserted drops are implemented).
+- Owned types may define a `drop(&mut this)` hook; see [classes](classes.md). User code never calls a drop: the language does, and the standard library's internal `__drop` (not callable from user code) is the compiler-inserted form.
 - Drops occur deterministically:
   - At last use (if provable).
   - At scope exit.

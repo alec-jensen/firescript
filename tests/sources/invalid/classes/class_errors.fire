@@ -42,7 +42,7 @@ class Labeled {
 // Calling undefined method
 fn undefined_method() -> void {
     p: Point = Point(1, 2);
-    p.move(5, 10);  // Point has no 'move' method  //~ ERROR FS-SEM-0010 @5
+    p.shift(5, 10);  // Point has no 'shift' method  //~ ERROR FS-SEM-0010 @5
 }
 
 // Wrong argument type for a method

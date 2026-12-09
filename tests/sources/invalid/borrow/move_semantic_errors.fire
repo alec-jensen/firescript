@@ -1,0 +1,46 @@
+// `move` of a module-level variable inside a function, of a borrowed parameter, and use of a
+// name after it was moved, and `move` of a value into a borrowed parameter.
+import @firescript/std.io.println;
+
+class Handle
+{
+    public id: int32;
+}
+
+fn take(h: Handle) -> int32
+{
+    return h.id;
+}
+
+global: Handle = Handle(1);
+
+fn fromGlobal() -> int32
+{
+    return take(move global);  //~ ERROR FS-VAL-0004
+}
+
+fn fromBorrow(&h: Handle) -> int32
+{
+    return take(move h);  //~ ERROR FS-VAL-0004
+}
+
+fn viewOf(&h: Handle) -> int32
+{
+    return h.id;
+}
+
+fn intoBorrow() -> int32
+{
+    h: Handle = Handle(3);
+    return viewOf(move h);  //~ ERROR FS-SEM-0001
+}
+
+fn twice() -> int32
+{
+    h: Handle = Handle(2);
+    k: Handle = move h;
+    println(h.id);  //~ ERROR FS-SEM-0001
+    return take(k);
+}
+
+println(fromGlobal());

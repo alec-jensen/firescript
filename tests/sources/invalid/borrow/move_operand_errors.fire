@@ -1,0 +1,21 @@
+// The operand of `move` must be a local variable or a by-value parameter: not a field, an
+// array element, a call result or a parenthesized expression.
+import @firescript/std.io.println;
+
+class Person
+{
+    public name: string;
+}
+
+fn make() -> string
+{
+    return "made";
+}
+
+p: Person = Person("ann");
+arr: string[] = ["a", "b"];
+
+n1: string = move p.name;  //~ ERROR FS-VAL-0004
+n2: string = move arr[0];  //~ ERROR FS-VAL-0004
+n3: string = move make();  //~ ERROR FS-VAL-0004
+n4: string = move (p.name);  //~ ERROR FS-VAL-0004

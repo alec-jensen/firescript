@@ -216,6 +216,7 @@ The table below reflects the **current implementation status** of major language
 | Generic enums (`enum Option<T>`) | [PLANNED] |
 | `unique class`, `copy` / `drop` hook declarations (parsed and checked; hooks not yet called) | [IN DEVELOPMENT] |
 | `match` expressions, statement and value-producing forms | [IMPLEMENTED] |
+| Explicit `move x` (reserved word; local or by-value parameter operand; `a = b` still moves owned values until implicit copy) | [IMPLEMENTED] |
 | Explicit deep copy `x.copy()` (primitives, `string`, arrays, classes, enums, `ArrayList`; `copy` hook replaces the derived copy; move-only is `FS-VAL-0001`) | [IMPLEMENTED] |
 | `drop` hook run when a value is dropped (before field drops, then the base part) | [IMPLEMENTED] |
 | Implicit copy for `a = b` and by-value arguments, `move x` | [PLANNED] |

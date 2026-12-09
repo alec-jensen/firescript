@@ -1,0 +1,8 @@
+// The built-in drop is called only by the language: user code cannot call it.
+class Handle
+{
+    public id: int32;
+}
+
+h: Handle = Handle(1);
+__drop(h);  //~ ERROR FS-VAL-0014

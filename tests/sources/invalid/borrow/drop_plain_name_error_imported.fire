@@ -1,0 +1,14 @@
+// With an import in the file the undefined-function check is deferred; `drop(x)` is still an
+// ordinary undefined function.
+import @firescript/std.io.println;
+
+class Handle
+{
+    public id: int32;
+}
+
+fn release(h: Handle) -> void
+{
+    drop(h);  //~ ERROR FS-PARSE-0012
+    println("released");
+}

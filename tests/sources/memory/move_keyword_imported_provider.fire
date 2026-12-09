@@ -1,0 +1,25 @@
+//@ helper
+// Provider for move_keyword_imported.fire: an exported class with a drop hook and an exported
+// function that takes ownership of one.
+import @firescript/std.io.println;
+
+export unique class Token
+{
+    public id: int32;
+
+    fn drop(&mut this)
+    {
+        println("drop token " + (this.id as string));
+    }
+}
+
+export fn spend(t: Token) -> int32
+{
+    println("spend " + (t.id as string));
+    return t.id;
+}
+
+export fn relay(t: Token) -> Token
+{
+    return move t;
+}

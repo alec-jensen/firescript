@@ -98,37 +98,37 @@ export fn next_token(&source: string, index: int32) -> FclLexTokenResult {
 
 	if (ch == "{") {
 		tok: FclLexTokenResult = _single("lbrace", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 	if (ch == "}") {
 		tok: FclLexTokenResult = _single("rbrace", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 	if (ch == "[") {
 		tok: FclLexTokenResult = _single("lbracket", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 	if (ch == "]") {
 		tok: FclLexTokenResult = _single("rbracket", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 	if (ch == ":") {
 		tok: FclLexTokenResult = _single("colon", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 	if (ch == ",") {
 		tok: FclLexTokenResult = _single("comma", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 	if (ch == "=") {
 		tok: FclLexTokenResult = _single("assign", ch, i, i + 1);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 
@@ -164,7 +164,7 @@ export fn next_token(&source: string, index: int32) -> FclLexTokenResult {
 			j = j + 1;
 		}
 		tok: FclLexTokenResult = FclLexTokenResult(0, "int32", _slice(source, i, j), i, j, j);
-		drop(ch);
+		__drop(ch);
 		return tok;
 	}
 
@@ -178,7 +178,7 @@ export fn next_token(&source: string, index: int32) -> FclLexTokenResult {
 			j = j + 1;
 		}
 		word: string = _slice(source, i, j);
-		drop(ch);
+		__drop(ch);
 		if (word == "true" || word == "false") {
 			return FclLexTokenResult(0, "bool", word, i, j, j);
 		}

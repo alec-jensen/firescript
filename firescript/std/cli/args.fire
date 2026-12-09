@@ -150,12 +150,12 @@ export fn option_value(name: string, fallback: string) -> string {
         }
         if (_starts_with(arg, short_eq)) {
             result: string = _value_after_equals(arg);
-            drop(arg);
+            __drop(arg);
             return result;
         }
         if (_starts_with(arg, long_eq)) {
             result: string = _value_after_equals(arg);
-            drop(arg);
+            __drop(arg);
             return result;
         }
         i = i + 1;
@@ -198,19 +198,19 @@ export fn option_value_alias(long_name: string, short_name: string, fallback: st
         }
         if (_starts_with(arg, short_eq)) {
             result: string = _value_after_equals(arg);
-            drop(arg);
+            __drop(arg);
             return result;
         }
         if (_starts_with(arg, long_eq)) {
             result: string = _value_after_equals(arg);
-            drop(arg);
+            __drop(arg);
             return result;
         }
         if (_str_len(short_name) == 1) {
             if (_starts_with(arg, short_flag)) {
                 if (_str_len(arg) > 2) {
                     result: string = str_slice(arg, 2, _str_len(arg));
-                    drop(arg);
+                    __drop(arg);
                     return result;
                 }
             }

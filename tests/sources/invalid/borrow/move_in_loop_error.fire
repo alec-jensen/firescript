@@ -1,0 +1,17 @@
+// `move` inside a loop body moves the value on the first iteration and uses it again on the next.
+class Handle
+{
+    public id: int32;
+}
+
+fn loopy() -> void
+{
+    h: Handle = Handle(1);
+    i: int32 = 0;
+    while (i < 3) {
+        k: Handle = move h;  //~ ERROR FS-SEM-0001
+        i++;
+    }
+}
+
+loopy();

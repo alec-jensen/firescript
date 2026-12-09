@@ -398,12 +398,33 @@ through the aliasing `get()` until T-IF-05b-4b); an implicit constructor of a su
 first in the parser but the inherited ones first in FIR (`Sub(Part("p"), 2)` is FIRV-T9); enums cannot
 be exported or imported.
 
-##### T-IF-05b-3: The `move x` keyword (S) — `todo`
+##### T-IF-05b-3: The `move x` keyword (S) — `done (uncommitted)`
 
 Depends on: T-IF-05b-2. Lexer, parser, operand rules (a whole local or by-value parameter),
 `MoveInst`, preprocessor and verifier. Legal but redundant while assignment still moves; rename the
 built-in `drop(x)` to std-only `__drop`.
 **Done:** `move` run tests; compile-fail tests for moving a field or a global and for use after `move`.
+**Notes for later tasks:** `move` is the lexer token `MOVE`; `ExpressionsMixin._parse_move_expression`
+returns the operand's own IDENTIFIER node flagged `is_explicit_move` (so every existing "bare identifier is
+a move" path still applies), and reports FS-VAL-0004 (`InvalidMoveOperandError`) for a field, element, call
+result or parenthesized operand. The semantic analyzer (`_analyze_explicit_move`) marks the binding MOVED
+for every type (so use after `move`, and a `move` of an outer variable inside a loop, are the existing
+FS-SEM-0001 use-after-move errors, not FS-VAL-0003), and reports FS-VAL-0004 for a borrowed parameter or a
+module-level variable used inside a function (module-level script code may move its own top-level
+variables); `move x` into a borrowed parameter is an FS-SEM-0001 error. `ast_to_fir` emits `MoveInst`
+(load, then move) only when the type is owned and not a bare type parameter; otherwise it just loads. The
+preprocessor drops the name from `scope_stack` at the node itself (`process_node`), which also makes an
+explicit move into a callee of unknown signature (an intrinsic) a leak rather than a double drop. Assigning
+to a moved variable is still use-after-move (reassign-after-move is not allowed by the existing analysis,
+unlike the spec). The built-in `drop(x)` is now `__drop` (parser `builtin_functions`, preprocessor, `ast_to_fir`);
+user code calling `__drop` is FS-VAL-0014 (`_check_std_only_call`, a `/firescript/std/` path check on the file
+name), and `drop(x)` is the undefined function. A test that called a nonexistent method `move` was renamed.
+For T-IF-05b-4a: an implicit copy must be skipped for an operand with `is_explicit_move` (`move x` is the only
+way to move a copyable or `string` value once `a = b` copies), and the `MoveInst`/`is_explicit_move` flag is
+the signal that the source is consumed; a move-only value used where a copy would be made becomes FS-VAL-0001.
+The places that currently treat a bare IDENTIFIER as an implicit move and must now distinguish it: the
+semantic analyzer's declaration/assignment/call-argument checks, `preprocessor._move_source_identifier` and
+`_apply_move_semantics`, and the `ast_to_fir` assignment and argument sites that call `_mark_owned_identifier_moved`.
 
 ##### T-IF-05b-4a: Implicit copy for locals and arguments (M, riskiest) — `todo`
 

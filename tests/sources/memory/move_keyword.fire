@@ -1,0 +1,126 @@
+// `move x` hands a value over explicitly: into an initializer, a function argument, a return
+// operand, an assignment and a field. The source is not dropped (the new owner drops the value
+// once, shown by the drop hook), and a moved primitive is just read.
+import @firescript/std.io.println;
+
+unique class Guard
+{
+    public id: int32;
+
+    fn drop(&mut this)
+    {
+        println("drop guard " + (this.id as string));
+    }
+}
+
+class Holder
+{
+    public g: Guard;
+    public note: string;
+}
+
+enum Msg
+{
+    Text(body: string),
+    Empty
+}
+
+fn consume(g: Guard) -> int32
+{
+    println("consume " + (g.id as string));
+    return g.id;
+}
+
+fn pass(g: Guard) -> Guard
+{
+    return move g;
+}
+
+fn describe(m: Msg) -> void
+{
+    match m {
+        Msg.Text(body) -> println("text " + body),
+        Msg.Empty -> println("empty"),
+    }
+}
+
+fn branchy(flag: bool) -> void
+{
+    g: Guard = Guard(40);
+    if (flag) {
+        consume(move g);
+    } else {
+        println("kept");
+    }
+    println("branchy end");
+}
+
+a: Guard = Guard(1);
+b: Guard = move a;
+println("after init");
+n: int32 = consume(move b);
+println(n);
+
+c: Guard = pass(Guard(2));
+println("passed " + (c.id as string));
+
+d: Guard = Guard(3);
+c = move d;
+println("assigned " + (c.id as string));
+
+e: Guard = Guard(4);
+holder: Holder = Holder(move e, "note");
+println("holder " + (holder.g.id as string));
+
+note: string = "replaced";
+holder.note = move note;
+println("field " + holder.note);
+
+s: string = "text";
+t: string = move s;
+println(t);
+
+msg: Msg = Msg.Text(move t);
+m2: Msg = move msg;
+describe(move m2);
+
+i: int32 = 5;
+j: int32 = move i;
+println(j);
+
+fn fromConst() -> void
+{
+    const label: string = "const text";
+    taken: string = move label;
+    println(taken);
+}
+fromConst();
+
+branchy(true);
+branchy(false);
+println("end");
+
+/* EXPECT
+after init
+consume 1
+drop guard 1
+1
+passed 2
+drop guard 2
+assigned 3
+drop guard 3
+holder 4
+field replaced
+drop guard 4
+text
+text text
+5
+const text
+consume 40
+drop guard 40
+branchy end
+kept
+drop guard 40
+branchy end
+end
+*/

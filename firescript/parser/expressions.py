@@ -1,6 +1,7 @@
 from typing import Optional
 
 from enums import NodeTypes
+from errors import InvalidMoveOperandError
 from lexer import Token
 from .ast_node import ASTNode
 from .base import ParserBase
@@ -236,7 +237,44 @@ class ExpressionsMixin(ParserBase):
                 [operand],
                 op_token.index,
             )
+        if self.current_token and self.current_token.type == "MOVE":
+            return self._parse_move_expression()
         return self.parse_primary()
+
+    def _parse_move_expression(self):
+        """Parse `move x`: the prefix keyword and the name of a local binding or by-value
+        parameter. The result is the operand's identifier node flagged `is_explicit_move`;
+        anything else as the operand (a field, element, call result, parenthesized
+        expression, ...) is FS-VAL-0004. Globals and borrowed names are checked by the
+        semantic analyzer, which knows the bindings."""
+        move_tok = self.current_token
+        self.advance()
+        if not (self.current_token and self.current_token.type == "IDENTIFIER"):
+            self.report_error(
+                InvalidMoveOperandError(
+                    detail="The operand of 'move' must be the name of a local variable or a by-value parameter",
+                    source_file=self.filename,
+                ),
+                token=self.current_token or move_tok,
+            )
+            return self.parse_unary()
+        operand_tok = self.current_token
+        operand = self.parse_unary()
+        if operand is None:
+            return None
+        if operand.node_type != NodeTypes.IDENTIFIER or operand.name == "this":
+            self.report_error(
+                InvalidMoveOperandError(
+                    detail="The operand of 'move' must be the name of a local variable or a by-value "
+                    "parameter, not a field, array element, call result, or other expression",
+                    source_file=self.filename,
+                ),
+                token=operand_tok,
+            )
+            return operand
+        operand.is_explicit_move = True
+        operand.move_token = move_tok
+        return operand
 
     def parse_primary(self):
         # Comments are ordinary tokens: step over them so a comment between an
@@ -472,6 +510,7 @@ class ExpressionsMixin(ParserBase):
                     node = ASTNode(
                         NodeTypes.FUNCTION_CALL, token, token.value, arguments, token.index
                     )
+                    self._check_std_only_call(token)
                     if token.value in self.builtin_functions:
                         node.return_type = self.builtin_functions[token.value]
                     elif token.value in getattr(self, "user_functions", {}):

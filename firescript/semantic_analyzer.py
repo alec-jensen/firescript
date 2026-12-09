@@ -16,6 +16,7 @@ from member_visibility import VisibilityMixin
 from interface_conformance import ConformanceMixin
 from interface_bounds import BoundsMixin
 from ownership_hooks import OwnershipHooksMixin
+from errors import InvalidMoveOperandError
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
 from utils.literal_utils import coerce_literal
@@ -717,6 +718,8 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
     def _is_illegal_borrow_move(self, binding: BindingInfo, use_node: ASTNode) -> bool:
         """Return True if this binding cannot be moved because it is borrowed."""
         if binding.is_borrowed and is_owned(binding.var_type, binding.is_array):
+            if getattr(use_node, "is_explicit_move", False):
+                return True  # `move` reports the borrowed operand itself (FS-VAL-0004)
             self.report_error(
                 SemanticError(message=f"Cannot move borrowed value '{binding.name}'; borrowed values cannot transfer ownership"),
                 use_node,
@@ -905,6 +908,14 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 continue
 
             _, _, _, param_is_borrowed = sig[i]
+            if param_is_borrowed and getattr(arg, "is_explicit_move", False):
+                self.report_error(
+                    SemanticError(
+                        message=f"Cannot 'move {arg.name}' into a borrowed parameter; "
+                        f"a borrow does not take ownership (pass it without 'move')"
+                    ),
+                    arg,
+                )
             if not param_is_borrowed:
                 if arg.node_type == NodeTypes.IDENTIFIER:
                     arg_binding = self._lookup_binding(arg.name)
@@ -914,6 +925,38 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 else:
                     self._is_illegal_borrow_view_move(arg, arg)
     
+    def _analyze_explicit_move(self, node: ASTNode) -> None:
+        """`move x`: x must be a local binding or a by-value parameter (FS-VAL-0004), and is
+        unusable afterwards. Works for every type; moving a trivially copyable value is a copy
+        that invalidates the source."""
+        binding = self._lookup_binding(node.name)
+        if binding is None:
+            return  # an unknown name is reported elsewhere
+        if self._in_move_rhs:
+            self._check_use_after_move(node.name, node)
+        reason: Optional[str] = None
+        if binding.is_borrowed:
+            reason = f"'{node.name}' is a borrowed parameter, reached through a reference"
+        elif self.callable_stack and self._binding_is_module_level(node.name):
+            reason = f"'{node.name}' is a module-level variable"
+        if reason is not None:
+            self.report_error(
+                InvalidMoveOperandError(
+                    detail=f"Cannot move from {reason}; 'move' takes a local variable or a by-value parameter",
+                    source_file=self.source_file,
+                ),
+                node,
+            )
+            return
+        self._mark_moved(node.name, node)
+
+    def _binding_is_module_level(self, name: str) -> bool:
+        """True if `name` resolves to a binding in the outermost (module) scope."""
+        for index in range(len(self.scope_stack) - 1, -1, -1):
+            if name in self.scope_stack[index]:
+                return index == 0
+        return False
+
     def _mark_moved(self, name: str, move_node: ASTNode) -> None:
         """Mark a binding as moved (invalidated)."""
         binding = self._lookup_binding(name)
@@ -1438,6 +1481,8 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         elif node.node_type == NodeTypes.IDENTIFIER:
             if not self._in_move_rhs:
                 self._check_use_after_move(node.name, node)
+            if getattr(node, "is_explicit_move", False):
+                self._analyze_explicit_move(node)
             # Track as potential last use (will be refined by control flow analysis)
             binding = self._lookup_binding(node.name)
             if binding:
@@ -1447,7 +1492,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         elif node.node_type == NodeTypes.FUNCTION_CALL:
             # Special case: drop() calls are auto-inserted by preprocessor
             # We'll filter out invalid drops later, so don't check use-after-move here
-            if node.name == "drop":
+            if node.name == "__drop":
                 # Skip analysis of drop() arguments to avoid false positives
                 pass
             else:

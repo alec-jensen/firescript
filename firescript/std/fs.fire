@@ -48,13 +48,13 @@ export class File {
 
     public fn writeAll(&this, data: string) -> FileResult {
         result: FileResult = _write_mode(this.path, data, "w");
-        drop(data);
+        __drop(data);
         return result;
     }
 
     public fn appendAll(&this, data: string) -> FileResult {
         result: FileResult = _write_mode(this.path, data, "a");
-        drop(data);
+        __drop(data);
         return result;
     }
 
@@ -78,7 +78,7 @@ export class File {
         if (result.status >= 0) {
             this.path = new_path;
         } else {
-            drop(new_path);
+            __drop(new_path);
         }
         return FileResult(result.status, "");
     }
@@ -88,7 +88,7 @@ export class File {
         if (result.status >= 0) {
             this.path = dst_path;
         } else {
-            drop(dst_path);
+            __drop(dst_path);
         }
         return FileResult(result.status, "");
     }
