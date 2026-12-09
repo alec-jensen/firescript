@@ -100,6 +100,170 @@ Confirmed by the owner. Design detail is in
   arithmetic functions (camelCase vs snake_case); whether `catch` can rethrow; the `std.fs` split
   between `Result` and exceptions.
 
+## Interfaces slice (pulled forward from 0.9.0, ahead of 0.7.0)
+
+**Goal:** `Set<CopyablePair<int32, int32>> == Set<CopyablePair<int32, int32>>` and
+`list.contains(x)` on an `ArrayList` of any `Equatable` element work, built from
+real interfaces. This is a strict subset of the specification with static dispatch only, not a
+stopgap: nothing here should need to be torn out when the rest of 0.9.0 lands.
+
+**In:** `interface`, `implements`, `Self`, `override`, interface bounds on generics, `Equatable`,
+`Hashable`, conditional conformance, `HashMap`/`Set` on `Hashable`.
+**Out (stays in 0.9.0):** `&Interface` dynamic dispatch and vtables, `Object`, abstract classes,
+`Comparable` and the numeric interfaces, `@bind` primitive bindings, enums implementing interfaces,
+default method bodies (the specification forbids them).
+
+**Specification:** [06 §6.4 interfaces](../spec/06-declarations.md) (`decl.iface.*`, `decl.over.*`,
+`decl.class.1`), [03 generics](../spec/03-types.md) (`type.gen.1`, `.6`, `.7`, `.11`),
+[11 §11.3](../spec/11-core-library.md) (`lib.eq.1`, `lib.eq.2`).
+
+### Slice decisions
+
+Proposed 2026-12-08. **The owner confirms or edits these before T-IF-02 starts**; record the
+outcome here.
+
+1. **Conditional conformance** (the specification states it for library types but has no syntax):
+   a `where` clause after the `implements` list, applying to every interface in that list.
+   ```firescript
+   class Pair<T, U> implements Hashable where T: Hashable, U: Hashable
+   {
+   ```
+   The interface methods exist only on instantiations that meet the clause, and inside them `T` and
+   `U` have those bounds. Any other instantiation is still a valid class that does not implement the
+   interface. `Hashable from Equatable`, so one clause covers both. T-IF-07 adds the rule to the
+   specification, unverified.
+2. **Parameter syntax:** use today's `&other: Self`, not the specification's `other: &Self`. The
+   0.8.0 reference-type work moves every parameter at once.
+3. **No `public` yet:** member visibility is 0.8.0. `override` **is** required on a method that
+   implements an interface prototype (`decl.over.1`).
+4. **`Equatable` and `Hashable` are built into the compiler** and need no import, matching the core
+   contract (`lib.scope.2`).
+5. **Primitives and `string`** implement both through a compiler table (`@bind` is 0.9.0):
+   `a.equals(b)` is `a == b`; `a.hash()` returns `int64`. Floats are `Equatable` but not
+   `Hashable` in this slice.
+6. **Bounds:** interface bounds are written `T: A + B`. Existing `Union<...>` type constraints keep
+   working and cannot be mixed with interfaces in one bound.
+7. **`Set.items()` / `HashMap.keys()`** need to copy elements. They work for primitives, `string`
+   and copyable classes; on other element types calling them is a compile error until 0.8.0 adds
+   copying.
+8. **Conditional methods:** a method may carry its own `where` clause, so a container still holds
+   any type and only the methods that compare need the bound:
+   ```firescript
+   fn contains(&this, &value: T) -> bool where T: Equatable
+   {
+   ```
+   Calling it on an instantiation that does not meet the clause is a compile error; an uncalled
+   conditional method is never lowered for that instantiation. The specification has neither this
+   syntax nor `ArrayList.contains`; T-IF-08 adds both, unverified.
+
+### Read before any task in this slice
+
+- **Checks are deferred for imported names.** The parser accepts anything a later import might
+  supply, and several internal compiler errors came from nothing re-checking after the merge. Every
+  new rule needs a test with the class or interface in the same file **and** one with it imported
+  from another module. Post-merge checks live in `semantic_analyzer.py` (`check_references`) and
+  `frontend_pipeline.py`.
+- **Generic code has been fragile.** `utils/type_utils.py` (ownership of `Name<Args>`),
+  `parser/base.py` (`_register_generic_instance`) and `flir/lowering.py` (monomorphization) are
+  where past generic bugs were.
+- **Borrowing a copyable class** is rejected today ("borrowing is only allowed for Owned types"),
+  but `equals(&this, &other: Self)` must work on `CopyablePair`.
+- A bad program must produce a diagnostic, never a "FIR/FLIR verification failed" error.
+
+### Tasks
+
+#### T-IF-01: Fix generic functions returning a generic class (S) — `todo`
+
+Depends on: nothing.
+`fn build<T>(v: T) -> Cell<T>` called as `built: Cell<int32> = build<int32>(7);` fails with
+"Type mismatch for variable 'built'. Expected Cell<int32>, got Cell<T>". The return type's nested
+type parameter is not substituted at the call site. Cover inferred and explicit type arguments,
+nesting (`ArrayList<Cell<T>>`), and a generic class method returning another generic class.
+**Done:** each case runs; regression test in `tests/sources/generics/`.
+
+#### T-IF-02: Parse interface declarations and `implements` (M) — `todo`
+
+Depends on: slice decisions confirmed.
+Keywords `interface`, `implements`, `override`, and the type name `Self`. AST nodes for an
+interface (type parameters, `from` list, method prototypes) and for `implements`/`where` on a
+class. Legality that needs no type checking: no method body (`decl.iface.5`), no fields, statics or
+constructors (`decl.iface.6`). Export and import of interfaces (`imports.py` merges only classes,
+functions and variables today). Add the new keywords to the VS Code grammar and LSP keyword list.
+**Done:** valid declarations compile (nothing uses them yet); each legality rule has a
+compile-fail test; an exported interface imports.
+
+#### T-IF-03: Check conformance (M) — `todo`
+
+Depends on: T-IF-02.
+A class that `implements I` declares every prototype of `I` and of `I`'s `from` interfaces, with
+matching receiver, parameters and return type (`Self` meaning the class), each marked `override`.
+`override` on anything else is an error. `implements` and `from` must name interfaces
+(`decl.class` FS-DECL-0008, `decl.iface.7`). An interface using `Self` cannot be a parameter or
+variable type (`decl.iface.8`); any other interface used as a type is "not supported yet".
+**Done:** conforming classes run their methods as ordinary calls; each violation has a
+compile-fail test, same-file and imported.
+
+#### T-IF-04: Interface bounds on generics (M) — `todo`
+
+Depends on: T-IF-01, T-IF-03. The riskiest task; split it if it grows.
+`<T: A + B>` on functions **and classes** (check what class type parameters accept today). A type
+argument must implement every bound (`type.gen.6`); a bound must be an interface or an existing
+constraint (`type.gen.7`). Inside the generic, a method call on a `T` resolves through the bounds
+and is an error otherwise (`type.gen.11`). Lowering monomorphizes to a direct call.
+**Done:** `fn same<T: Equatable>(&a: T, &b: T) -> bool` works with a test interface and a user
+class; compile-fail tests for an unsatisfied bound and an unprovided method.
+
+#### T-IF-05: `Equatable` and `==` (M) — `todo`
+
+Depends on: T-IF-04.
+Built-in `Equatable` (`lib.eq.1`), with primitives and `string` conforming. `==`/`!=` on an
+`Equatable` class calls `equals` (`!=` is its negation). `==` on a type parameter needs the bound;
+add bounds to standard library generics that compare. That tightening is a Breaking Change in the
+changelog. Make `&other: Self` work on copyable classes.
+**Done:** `==` on user classes and `CopyablePair`-shaped copyable classes; compile-fail for `==`
+on a class that is not `Equatable` and on an unbounded `T`.
+
+#### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
+
+Depends on: T-IF-05.
+Built-in `Hashable from Equatable` with `fn hash(&this) -> int64` (`lib.eq.2`: a function of the
+value alone, so no addresses or per-run seeds). Replace the fixed type list in
+`flir/lowering.py` (`_lower_hash`, `_HASHABLE_TYPES`) with the bound `K: Hashable` /
+`T: Hashable` in `std/collections`. Apply slice decision 7 to `items()`/`keys()` (`fs_rt_dup`).
+Check that arrays of copyable classes work in `fs_rt_array_new`.
+**Done:** `Set<UserClass>` and `HashMap<UserClass, V>` with a user `hash`; existing collection
+tests unchanged; determinism passes; compile-fail for a non-`Hashable` key.
+
+#### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `todo`
+
+Depends on: T-IF-06.
+`where` clauses (slice decision 1), including the specification rule. `Pair` and `CopyablePair`
+are `Hashable` when both arguments are. `Set<T>` is `Equatable`: same size and every element of
+one is in the other, whatever the insertion order.
+**Done:** the goal at the top of this slice runs, including sets built in different orders and
+after removals; `Set<Pair<T, U>>` with owned pairs compares correctly; compile-fail for comparing
+sets of pairs whose arguments are not `Equatable`.
+
+#### T-IF-08: `ArrayList.contains` and list equality (M) — `todo`
+
+Depends on: T-IF-07.
+Method-level `where` clauses (slice decision 8). Add `contains` to `ArrayList<T>` in
+`std/collections`, and make `ArrayList<T>` `Equatable` when `T` is, element by element in order
+(`lib.list.2`). Compare elements by borrowing them: reading one out of the buffer by value aliases
+an owned element and frees it twice. Update the specification (`lib.list.1`) and
+`docs/reference/std/collections.md`.
+**Done:** `contains` runs for primitives, `string`, a user `Equatable` class and
+`CopyablePair`; a list of a non-`Equatable` class still compiles and works as long as `contains`
+is not called; compile-fail when it is; list equality covers different lengths and orders.
+
+#### T-IF-09: Close the slice (S) — `todo`
+
+Depends on: T-IF-08.
+Reference page for interfaces (add it to `mkdocs.yml`), status markers, the feature table in
+`CLAUDE.md`, changelog review, `.` completion showing interface methods on a bounded `T`, and an
+update to the 0.9.0 tables below saying what already landed.
+**Done:** `python tests/run.py --profile ci` passes.
+
 ## 0.7.0 — Chimera
 
 **Carried over from 0.6.0** (found during the 0.6.0 close-out, not yet scheduled as tasks):
@@ -226,7 +390,7 @@ on it. Full design: [language_model_redesign.md](language_model_redesign.md) §5
 
 | Feature | Rationale |
 |---|---|
-| Interfaces, with static dispatch by default and `&Interface` for dynamic dispatch | Abstraction over AST node types, type representations and backends; `Comparable`, `Iterable`, `Hashable`. |
+| Interfaces, with static dispatch by default and `&Interface` for dynamic dispatch (static dispatch, `Equatable` and `Hashable` are pulled forward: see the Interfaces slice above) | Abstraction over AST node types, type representations and backends; `Comparable`, `Iterable`, `Hashable`. |
 | Abstract classes | Java-style class hierarchies. |
 | `Object` root class, with vtable pointers only where dynamic dispatch needs them and whole-program devirtualization | A single related hierarchy without a universal per-object cost. |
 | Primitive bindings (`@bind`, std-only), with implicit import, and `Integer` as an interface for generic `<T: Integer>` | `a.abs()` on an `int32`; accept any precision with type safety. |
