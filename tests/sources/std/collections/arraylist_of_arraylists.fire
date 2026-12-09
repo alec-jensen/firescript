@@ -1,0 +1,245 @@
+// Regression: a list of lists (ArrayList<ArrayList<bool>>) failed to compile
+// with "unknown class ArrayList<bool>[]": dropping the outer list's backing
+// buffer was treated as destroying a single ArrayList. Covers growth of both
+// levels, element mutation through get(), repeated destruction, and an inner
+// list of owned strings.
+import @firescript/std.collections.{ArrayList, HashMap, Set};
+import @firescript/std.io.println;
+
+fn build() -> int32 {
+    grid: ArrayList<ArrayList<bool>> = ArrayList<ArrayList<bool>>();
+    for (r: int32 = 0; r < 20; r++) {
+        grid.add(ArrayList<bool>());
+        for (c: int32 = 0; c < 20; c++) {
+            grid.get(r).add((r + c) % 3 == 0);
+        }
+    }
+    hits: int32 = 0;
+    for (r: int32 = 0; r < grid.size(); r++) {
+        for (c: int32 = 0; c < grid.get(r).size(); c++) {
+            if (grid.get(r).get(c)) {
+                hits++;
+            }
+        }
+    }
+    grid.get(0).set(0, false);
+    println(grid.get(0).get(0));
+    return hits;
+}
+
+for (n: int32 = 0; n < 200; n++) {
+    x: int32 = build();
+    if (n == 199) {
+        println(x);
+    }
+}
+
+words: ArrayList<ArrayList<string>> = ArrayList<ArrayList<string>>();
+words.add(ArrayList<string>());
+words.get(0).add("a" + "b");
+println(words.get(0).size());
+
+/* EXPECT
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+133
+1
+*/

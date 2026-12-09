@@ -1918,7 +1918,9 @@ class FIRToFLIRLowering:
 
         ctx.block = free_block
         base = concrete_type_str.split("<")[0]
-        td = self.typedefs.get(base)
+        # An array of generic objects ("ArrayList<bool>[]", the backing buffer
+        # of a list of lists) is a buffer, not an instance of that class.
+        td = None if concrete_type_str.endswith("[]") else self.typedefs.get(base)
         if td is not None and td.category == "owned":
             inner_struct = self.struct_for_class_str(concrete_type_str)
             if self._struct_needs_destructor(inner_struct):
@@ -2081,7 +2083,7 @@ class FIRToFLIRLowering:
                 ctx.block = free_block
                 concrete = self.subst(self.render_concrete(variant_fields[fname], type_map), type_map)
                 base = concrete.split("<")[0]
-                td = self.typedefs.get(base)
+                td = None if concrete.endswith("[]") else self.typedefs.get(base)
                 if td is not None and td.category == "owned":
                     inner_struct = self.struct_for_class_str(concrete)
                     if self._struct_needs_destructor(inner_struct):
@@ -2131,7 +2133,8 @@ class FIRToFLIRLowering:
             return
         value = self.val(operand, ctx)
         base = type_str.split("<")[0]
-        td = self.typedefs.get(base)
+        # As in _emit_free_value: "ArrayList<bool>[]" is a buffer.
+        td = None if type_str.endswith("[]") else self.typedefs.get(base)
         if td is not None and td.category == "owned":
             struct_name = self.struct_for_class_str(type_str, ctx.type_map)
             if self._struct_needs_destructor(struct_name):

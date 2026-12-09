@@ -720,6 +720,7 @@ Runtime safety traps (generated, one trap per file because a trap ends the progr
 - **hashmap_int_keys.fire** - `HashMap<int32,int32>` basic `set`/`get`/`has`/`remove`, including overwriting an existing key
 - **hashmap_string_keys.fire** - `HashMap<string,int32>` string keys (`fs_rt_hash_string`), including overwrite-by-equal-key and removal
 - **hashmap_keys_values.fire** - `HashMap<int32,int32>.keys()`/`.values()` across growth and two removals (tombstones excluded): sizes, key/value sums, and that `values()[i]` matches `keys()[i]`; empty map gives empty lists
+- **arraylist_of_arraylists.fire** - Regression: `ArrayList<ArrayList<bool>>` (failed with `unknown class ArrayList<bool>[]`): growth at both levels, mutation through `get()`, 200 build-and-drop rounds, and a nested list of strings
 - **set_int_uniqueness.fire** - `Set<int32>`: `add` reports new vs duplicate, `has`/`remove`/`size`, growth with every value added twice, tombstone reuse, and `items()`
 - **set_strings_and_chars.fire** - `Set<string>`/`Set<char>`: equal strings built separately are one element, `has`/`remove` borrow their argument, `items()` copies survive changes to the set
 - **hashmap_keys_string_independent.fire** - `HashMap<string,int32>.keys()` returns independent string copies: the list stays valid after the map removes/adds keys, and both are dropped at scope end without a double free
