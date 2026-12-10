@@ -154,6 +154,8 @@ class OwnershipHooksMixin:
             full = binding.var_type + ("[]" if binding.is_array and not binding.var_type.endswith("[]") else "")
         elif expr.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS):
             full = self._type_of(expr)
+            if not full and expr.node_type == NodeTypes.FIELD_ACCESS and expr.children:
+                full = self._imported_field_type(expr)
         else:
             return
         if not full:
@@ -167,12 +169,28 @@ class OwnershipHooksMixin:
                 expr,
             )
 
+    def _imported_field_type(self, expr) -> Optional[str]:
+        """The declared type of `obj.field` when the parser left it unresolved because the
+        class came from an import: looked up in the merged class definition (None when the
+        receiver type is unknown or the field type mentions a type parameter)."""
+        receiver_type = self._resolve_deferred_expr_type(expr.children[0])
+        if not receiver_type:
+            return None
+        cdef = self.class_defs.get(receiver_type.split("<", 1)[0])
+        if cdef is None or getattr(cdef, "type_params", None):
+            return None
+        for member in cdef.children:
+            if member.node_type == NodeTypes.CLASS_FIELD and member.name == expr.name and member.var_type:
+                return member.var_type + ("[]" if getattr(member, "is_array", False) else "")
+        return None
+
     # -- generic code that copies a type parameter (value.copy.4, FS-VAL-0002) -------------
 
     def _gcm_copied_params(self, owner, defs) -> set:
         """The type parameters of `owner` (a generic class or function) whose values the code
-        in `defs` copies directly: a bare identifier of that type used as an initializer, an
-        assigned value, or a by-value argument of a known function or constructor."""
+        in `defs` copies directly: a bare identifier, field or element of that type used as an
+        initializer, an assigned value, a returned or yielded place, or a by-value argument of a
+        known function or constructor."""
         tparams = set(getattr(owner, "type_params", None) or [])
         if not tparams:
             return set()
@@ -190,11 +208,15 @@ class OwnershipHooksMixin:
                 stack.extend(n.children or [])
 
             def source_type(e):
-                if (
-                    e is not None and e.node_type == NodeTypes.IDENTIFIER
-                    and not getattr(e, "is_explicit_move", False)
-                ):
+                if e is None or getattr(e, "is_explicit_move", False):
+                    return None
+                if e.node_type == NodeTypes.IDENTIFIER:
                     t = types.get(e.name)
+                    if t in tparams:
+                        return t
+                elif e.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS):
+                    # A field or element read by value is a copy as well.
+                    t = getattr(e, "return_type", None)
                     if t in tparams:
                         return t
                 return None
@@ -210,6 +232,10 @@ class OwnershipHooksMixin:
                     srcs.append(n.children[0])
                 elif nt == NodeTypes.ASSIGNMENT and len(n.children) > 1:
                     srcs.append(n.children[1])
+                elif nt in (NodeTypes.RETURN_STATEMENT, NodeTypes.YIELD_STATEMENT) and n.children:
+                    # A returned local or parameter is moved; a returned field or element is copied.
+                    if n.children[0].node_type != NodeTypes.IDENTIFIER:
+                        srcs.append(n.children[0])
                 elif nt in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
                     sig = self.function_signatures.get(n.name) or self.method_signatures.get((n.name, n.name))
                     if sig:
@@ -338,6 +364,10 @@ class OwnershipHooksMixin:
             if param.var_type not in tparams:
                 continue
             actual = self._type_of(arg)
+            if actual is None and arg.node_type == NodeTypes.IDENTIFIER and getattr(arg, "var_type", None):
+                # The parser records an identifier's declared type even where an import left
+                # its expression type unresolved.
+                actual = arg.var_type + ("[]" if getattr(arg, "is_array", False) else "")
             if actual is None and arg.node_type in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
                 if arg.name in self.class_defs and not getattr(self.class_defs[arg.name], "type_params", None):
                     actual = arg.name

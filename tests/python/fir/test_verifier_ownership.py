@@ -198,25 +198,53 @@ def test_copy_of_non_owned_is_legal():
     module.validate()  # raises IRVerificationError on any violation
 
 
-def test_identifier_of_aliased_field_read_not_tracked_as_owned():
-    """A local bound directly to a LoadField result aliases the containing
-    object's field storage rather than allocating a fresh owned value; it
-    must not be required to be independently dropped (no O3 leak at
-    return) since dropping it would double-free once the object itself is
-    dropped."""
+def _field_read_module():
     module, point_t = _point_module()
     module.types[0] = TypeDef("Point", "owned", fields=[("inner", make_simple("Inner"))])
     module.add_type(TypeDef("Inner", "owned", fields=[]))
     inner_t = make_simple("Inner")
     func = FIRFunction("f", params=[("p", point_t)], param_modes=["own"], return_type=None)
     module.add_function(func)
+    return module, func, inner_t
+
+
+def test_local_bound_to_field_read_is_a_tracked_owner():
+    """A field read is no longer exempt from tracking: a local initialized from a bare LoadField
+    owns its value, so the verifier demands it is consumed (the conversion pass copies the read
+    first, and the copy is what the local owns)."""
+    module, func, inner_t = _field_read_module()
     b = FIRBuilder(func)
     p = func.param_value("p")
     field_val = b.load_field(p, "inner", inner_t)
-    b.declare_local("x", inner_t, field_val)  # aliases p.inner, not a fresh value
+    b.declare_local("x", inner_t, field_val)
     b.drop(p)
     b.ret()
-    module.validate()  # must not raise: "x" is not itself independently owned
+    _expect_rule(module, "FIRV-O3")
+
+
+def test_local_bound_to_copy_of_field_read_is_dropped_once():
+    module, func, inner_t = _field_read_module()
+    b = FIRBuilder(func)
+    p = func.param_value("p")
+    copied = b.copy(b.load_field(p, "inner", inner_t))
+    b.declare_local("x", inner_t, copied)
+    b.drop(b.load_var("x", inner_t))
+    b.drop(p)
+    b.ret()
+    module.validate()  # must not raise
+
+
+def test_borrowed_view_local_is_not_tracked_as_owned():
+    """A `match` binding or `for-in` element variable only names storage its container owns: it
+    is marked a borrowed view and is never required to be dropped."""
+    module, func, inner_t = _field_read_module()
+    b = FIRBuilder(func)
+    p = func.param_value("p")
+    field_val = b.load_field(p, "inner", inner_t)
+    b.declare_local("x", inner_t, field_val, borrowed_view=True)
+    b.drop(p)
+    b.ret()
+    module.validate()  # must not raise
 
 
 def test_verifier_ownership_accepts_clean_module():

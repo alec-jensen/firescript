@@ -71,17 +71,30 @@ func @Config__address(this: ptr<Config>) -> ptr<i8> {
   L1:
     %4 = slotload.ptr<Config> this
     %5 = load.ptr<i8> %4, 0
-    ret %5
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %5
+    %6 = nullconst
+    %7 = ne.ptr %5, %6
+    br %7, L3, L4
 
   L2:
-    %6 = slotload.ptr<Config> this
-    %7 = load.ptr<i8> %6, 0
-    %8 = strconst ":"
-    %9 = call.ptr<i8> @impl_fs_rt_str_concat(%7, %8)
-    %10 = slotload.ptr<Config> this
-    %11 = load.ptr<i8> %10, 8
-    %12 = call.ptr<i8> @impl_fs_rt_str_concat(%9, %11)
-    ret %12
+    %8 = slotload.ptr<Config> this
+    %9 = load.ptr<i8> %8, 0
+    %10 = strconst ":"
+    %11 = call.ptr<i8> @impl_fs_rt_str_concat(%9, %10)
+    %12 = slotload.ptr<Config> this
+    %13 = load.ptr<i8> %12, 8
+    %14 = call.ptr<i8> @impl_fs_rt_str_concat(%11, %13)
+    ret %14
+
+  L3:
+    %15 = call.ptr<i8> @impl_fs_rt_str_dup(%5)
+    slotstore __cpstr1, %15
+    jmp L4
+
+  L4:
+    %16 = slotload.ptr<i8> __cpstr1
+    ret %16
 }
 
 func @fs_main() -> void {

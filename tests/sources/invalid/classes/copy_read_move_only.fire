@@ -1,0 +1,42 @@
+// Reading a move-only field or element by value would copy it: FS-VAL-0001 for an initializer,
+// an assignment, a by-value argument, a returned element and an enum payload binding.
+unique class Handle
+{
+    public id: int32;
+}
+
+class Holds
+{
+    public h: Handle;
+}
+
+enum Slot
+{
+    Full(item: Handle),
+    Empty
+}
+
+fn take(h: Handle) -> void
+{
+}
+
+fn element(items: Handle[]) -> Handle
+{
+    return items[0];  //~ ERROR FS-VAL-0001
+}
+
+fn bound(s: Slot) -> void
+{
+    match s {
+        Slot.Full(item) -> {
+            kept: Handle = item;  //~ ERROR FS-VAL-0001
+        }
+        Slot.Empty -> { }
+    }
+}
+
+w: Holds = Holds(Handle(1));
+a: Handle = w.h;  //~ ERROR FS-VAL-0001
+b: Handle = Handle(2);
+b = w.h;  //~ ERROR FS-VAL-0001
+take(w.h);  //~ ERROR FS-VAL-0001

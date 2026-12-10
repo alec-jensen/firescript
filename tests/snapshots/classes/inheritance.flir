@@ -188,7 +188,20 @@ func @A__root(this: ptr<A>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<A> this
     %1 = load.ptr<i8> %0, 0
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @A__chain(this: ptr<A>) -> ptr<i8> {
@@ -255,7 +268,20 @@ func @B__onlyB(this: ptr<B>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<B> this
     %1 = load.ptr<i8> %0, 8
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @B__chain(this: ptr<B>) -> ptr<i8> {
@@ -278,7 +304,20 @@ func @B__root(this: ptr<B>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<B> this
     %1 = load.ptr<i8> %0, 0
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @C__C(id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>) -> ptr<C> {
@@ -352,7 +391,20 @@ func @C__onlyC(this: ptr<C>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<C> this
     %1 = load.ptr<i8> %0, 16
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @C__chain(this: ptr<C>) -> ptr<i8> {
@@ -380,14 +432,40 @@ func @C__onlyB(this: ptr<C>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<C> this
     %1 = load.ptr<i8> %0, 8
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @C__root(this: ptr<C>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<C> this
     %1 = load.ptr<i8> %0, 0
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @D__D(id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>, did: ptr<i8>) -> ptr<D> {
@@ -505,21 +583,60 @@ func @D__onlyC(this: ptr<D>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<D> this
     %1 = load.ptr<i8> %0, 16
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @D__onlyB(this: ptr<D>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<D> this
     %1 = load.ptr<i8> %0, 8
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @D__root(this: ptr<D>) -> ptr<i8> {
   L0:
     %0 = slotload.ptr<D> this
     %1 = load.ptr<i8> %0, 0
-    ret %1
+    slot __cpstr1: ptr<i8>
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
+
+  L1:
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
+    jmp L2
+
+  L2:
+    %5 = slotload.ptr<i8> __cpstr1
+    ret %5
 }
 
 func @fs_main() -> void {

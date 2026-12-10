@@ -1,0 +1,129 @@
+// Reading an owned field by value copies it: the object keeps its own value, the copy is
+// independent, and every Tracked is dropped exactly once (`live` returns to 0).
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class Tracked
+{
+    public id: int32;
+
+    public fn Tracked(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Tracked
+    {
+        return Tracked(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+class Holder
+{
+    public item: Tracked;
+    public label: string;
+
+    public fn Holder(&mut this, item: Tracked, label: string)
+    {
+        this.item = item;
+        this.label = label;
+    }
+
+    public fn getItem(&this) -> Tracked
+    {
+        return this.item;
+    }
+
+    public fn getLabel(&this) -> string
+    {
+        return this.label;
+    }
+}
+
+fn consume(t: Tracked) -> int32
+{
+    t.id = t.id + 100;
+    return t.id;
+}
+
+fn report(label: string) -> void
+{
+    println(label + " live=" + ((created - drops) as string));
+}
+
+fn intoLocal() -> void
+{
+    h: Holder = Holder(Tracked(1), "one");
+    t: Tracked = h.item;
+    t.id = 50;
+    s: string = h.label;
+    println(h.item.id);
+    println(t.id);
+    println(s);
+}
+
+fn intoArgument() -> void
+{
+    h: Holder = Holder(Tracked(2), "two");
+    println(consume(h.item));
+    println(h.item.id);
+}
+
+fn intoAssignment() -> void
+{
+    a: Holder = Holder(Tracked(3), "three");
+    t: Tracked = Tracked(4);
+    t = a.item;
+    t.id = 40;
+    s: string = "x";
+    s = a.label;
+    println(a.item.id);
+    println(t.id);
+    println(a.label + s);
+}
+
+fn throughGetter() -> void
+{
+    h: Holder = Holder(Tracked(5), "five");
+    t: Tracked = h.getItem();
+    t.id = 55;
+    l: string = h.getLabel();
+    println(h.item.id);
+    println(t.id);
+    println(l);
+}
+
+intoLocal();
+report("intoLocal");
+intoArgument();
+report("intoArgument");
+intoAssignment();
+report("intoAssignment");
+throughGetter();
+report("throughGetter");
+
+/* EXPECT
+1
+50
+one
+intoLocal live=0
+102
+2
+intoArgument live=0
+3
+40
+threethree
+intoAssignment live=0
+5
+55
+five
+throughGetter live=0
+*/

@@ -189,6 +189,7 @@ The table below reflects the **current implementation status** of major language
 | Ownership model (moves, borrows, copyable types) | [IMPLEMENTED] |
 | `a = b` and by-value arguments copy (`move x` hands over; move-only values are `FS-VAL-0001`) | [IMPLEMENTED] for bare locals and parameters; field/element/payload reads still alias [PLANNED] |
 | Deterministic drop / destructor insertion | [IMPLEMENTED] |
+| Reading a field, array element or enum payload by value copies it (`copy`, not an alias) | [IMPLEMENTED] |
 | `@firescript/std.io` (`print`, `println`) | [IMPLEMENTED] |
 | `@firescript/std.math` | [IMPLEMENTED] |
 | `@firescript/std.types` — `Pair`, `CopyablePair` | [IMPLEMENTED] |

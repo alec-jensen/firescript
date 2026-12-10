@@ -66,17 +66,18 @@ function @Config.address(this: &Config) -> string {
   L1:
     %4 = loadvar.Config this
     %5 = loadfield.string %4, "host"
-    ret %5
+    %6 = copy %5
+    ret %6
 
   L2:
-    %6 = loadvar.Config this
-    %7 = loadfield.string %6, "host"
-    %8 = strconst ":"
-    %9 = binop "+", %7, %8
-    %10 = loadvar.Config this
-    %11 = loadfield.string %10, "port"
-    %12 = binop "+", %9, %11
-    ret %12
+    %7 = loadvar.Config this
+    %8 = loadfield.string %7, "host"
+    %9 = strconst ":"
+    %10 = binop "+", %8, %9
+    %11 = loadvar.Config this
+    %12 = loadfield.string %11, "port"
+    %13 = binop "+", %10, %12
+    ret %13
 }
 
 function @main() -> void {

@@ -1,0 +1,6 @@
+// The same rule for a generic class and function imported from another module (FS-VAL-0002).
+import copy_read_generic_provider.{Handle, Slot, pick};
+
+slot: Slot<Handle> = Slot<Handle>(Handle(1));  //~ ERROR FS-VAL-0002
+arr: Handle[] = [Handle(2)];
+one: Handle = pick(arr);  //~ ERROR FS-VAL-0002

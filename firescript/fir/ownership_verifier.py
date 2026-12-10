@@ -128,7 +128,7 @@ class _OwnershipChecker:
                     isinstance(inst, DeclareLocalInst)
                     and inst.var_type.is_owned()
                     and not self._is_generic(inst.var_type)
-                    and not self._is_aliased_read(inst.operands[0] if inst.operands else None)
+                    and not inst.metadata.get("borrowed_view")
                 ):
                     self.owned_local_names.add(inst.name)
 
@@ -143,19 +143,6 @@ class _OwnershipChecker:
         from fir.ir_types import SimpleType
 
         return isinstance(fir_type, SimpleType) and fir_type.name in self.generic_names
-
-    def _is_aliased_read(self, value: Optional["Value"]) -> bool:
-        """True if `value` is a LoadField/IndexArray/ExtractPayloadField
-        result -- an in-place read of a slot the containing object/array/
-        enum still owns (see _identifier_of's matching comment), not a
-        fresh allocation. A `T x = <that>;` binding is therefore still an
-        alias, not a new independently-ownable value: tracking it as one
-        would demand a Drop that double-frees once the container is later
-        dropped.
-        """
-        return isinstance(value, FIRValue) and isinstance(
-            value.instruction, (LoadFieldInst, IndexArrayInst, ExtractPayloadFieldInst)
-        )
 
     def emit(self, rule_id: str, message: str, block: Optional[BasicBlock] = None, index: Optional[int] = None, inst: Optional[Instruction] = None) -> None:
         if not self._reporting:
@@ -185,18 +172,9 @@ class _OwnershipChecker:
                     return inst.name
                 return None
             if isinstance(inst, (LoadFieldInst, IndexArrayInst, ExtractPayloadFieldInst)):
-                # These read an existing slot (struct field, array
-                # element, enum payload field) in place -- no fresh
-                # allocation happens at the FLIR level (lower_field/
-                # lower_index_array/lower_extract_payload_field all just
-                # `load` an existing pointer). The result aliases memory
-                # the containing object/array/enum still owns; it is not
-                # a new "must be independently consumed" value, unlike a
-                # genuine allocation (Allocate, Call returning fresh
-                # owned data, Move). Treating it as one would demand a
-                # Drop that -- since the field/element/payload slot isn't
-                # cleared -- would double free once the container itself
-                # is later dropped.
+                # An in-place read of storage the container still owns: an anonymous view,
+                # never bound as an owner. A by-value use copies it first (ast_to_fir
+                # `_implicit_copy`); the copy is the tracked value.
                 return None
             # Anonymous instruction-result temporaries (an owned Call/Cast/
             # BinaryOp result used directly as a sub-expression, never
@@ -282,7 +260,7 @@ class _OwnershipChecker:
             if (
                 inst.var_type.is_owned()
                 and not self._is_generic(inst.var_type)
-                and not self._is_aliased_read(inst.operands[0] if inst.operands else None)
+                and not inst.metadata.get("borrowed_view")
             ):
                 state[inst.name] = OwnState.OWNED
             return

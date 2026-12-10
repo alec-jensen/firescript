@@ -1,0 +1,109 @@
+// Reading an owned enum payload through a `match` binding by value copies it: the enum keeps its
+// payload, and every Tracked is dropped exactly once (`live` returns to 0).
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class Tracked
+{
+    public id: int32;
+
+    public fn Tracked(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Tracked
+    {
+        return Tracked(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+enum Slot
+{
+    Full(item: Tracked, name: string),
+    Empty
+}
+
+fn report(label: string) -> void
+{
+    println(label + " live=" + ((created - drops) as string));
+}
+
+fn keep(t: Tracked) -> int32
+{
+    t.id = t.id + 1;
+    return t.id;
+}
+
+fn bindingCopied() -> void
+{
+    s: Slot = Slot.Full(Tracked(1), "one");
+    match s {
+        Slot.Full(item, name) -> {
+            t: Tracked = item;
+            t.id = 10;
+            n: string = name;
+            println(item.id);
+            println(t.id);
+            println(n);
+        }
+        Slot.Empty -> { println("empty"); }
+    }
+    match s {
+        Slot.Full(item, name) -> { println(keep(item)); println(item.id); }
+        Slot.Empty -> { println("empty"); }
+    }
+}
+
+fn valueMatch() -> int32
+{
+    s: Slot = Slot.Full(Tracked(2), "two");
+    r: int32 = match s {
+        Slot.Full(item, name) -> item.id
+        Slot.Empty -> 0
+    };
+    return r;
+}
+
+fn inEnum() -> void
+{
+    a: Slot = Slot.Full(Tracked(3), "three");
+    match a {
+        Slot.Full(item, name) -> {
+            b: Slot = Slot.Full(item, name);
+            match b {
+                Slot.Full(item: i2, name: n2) -> { println(i2.id); }
+                Slot.Empty -> { println("empty"); }
+            }
+        }
+        Slot.Empty -> { println("empty"); }
+    }
+}
+
+bindingCopied();
+report("bindingCopied");
+println(valueMatch());
+report("valueMatch");
+inEnum();
+report("inEnum");
+
+/* EXPECT
+1
+10
+one
+2
+1
+bindingCopied live=0
+2
+valueMatch live=0
+3
+inEnum live=0
+*/

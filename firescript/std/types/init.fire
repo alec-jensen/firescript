@@ -48,13 +48,14 @@ export class Option<T?> {
 	}
 
 	// Extracts the value, leaving this Option empty (isSome() reads false
-	// afterward) -- safe for any T, including Owned: the field is nulled
-	// out immediately, so this Option's own destructor won't also try to
-	// free it (same aliasing hazard as ArrayList<T>.get() on an Owned element,
-	// avoided here the way ArrayList<T>.removeLast() avoids it instead).
+	// afterward) -- safe for any copyable T, including Owned: the read copies
+	// the value, the original is dropped and the field nulled, so this
+	// Option's own destructor won't free it again (the way
+	// ArrayList<T>.removeLast() takes its last element out).
 	public fn unwrapOr(&mut this, default: T) -> T {
 		if (this.value != null) {
 			v: T = this.value;
+			__drop(this.value);
 			this.value = null;
 			return v;
 		}
@@ -134,6 +135,7 @@ export class Result<T?, E?> {
 	public fn unwrapOr(&mut this, default: T) -> T {
 		if (this.value != null) {
 			v: T = this.value;
+			__drop(this.value);
 			this.value = null;
 			return v;
 		}

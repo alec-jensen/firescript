@@ -411,7 +411,7 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
 
         # Variable declaration: track owned locals by name
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
-            if is_owned(node.var_type, node.is_array) and not (
+            if is_dropped_type(node.var_type, node.is_array) and not (
                 len(var_maps) == 1 and node.name in static_global_names
             ):
                 scope_stack[-1].append((node.name, node.var_type, node.is_array))
@@ -450,7 +450,7 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             node.children = new_children
             if sym is not None:
                 vt, ia, origin = sym
-                if is_owned(vt, ia):
+                if is_dropped_type(vt, ia):
                     if target in tracked_names and not _is_tracked(target):
                         # The variable was moved out earlier (`move x`): there is no old value
                         # to drop, and the new one is owned (and dropped) from here on.

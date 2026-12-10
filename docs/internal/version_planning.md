@@ -434,11 +434,36 @@ use-after-move compile-fail tests to use `move`. Changelog Breaking Change.
 **Done:** the full suite passes; the `Box<Color>(g1)` internal FIRV-O2 case runs as a regression test.
 **Notes for later tasks:** The copy is emitted by `ast_to_fir._implicit_copy`: a bare IDENTIFIER (not `is_explicit_move`) of an owned FIR type (or a type parameter, which lowering resolves per instantiation through `lower_copy`/`_copy_value`) in an initializer, `x = y`, `o.f = y`, a by-value function/method/constructor/`super`/enum-variant argument, `yield y` or `return g` of a module-level variable becomes `CopyInst` (arrays pass their length via `_array_length_value`, so an array whose length is unknown, such as a `fs_rt_array_new` buffer, must be handed over with `move`; std `ArrayList`/`HashMap`/`Set` grow code does). `copyable class` values stay a bitwise copy (no CopyInst); they go away in T-IF-05b-5. The preprocessor no longer treats a bare identifier as a move (`_apply_move_semantics` is gone; `move x` is handled when the identifier itself is processed): the source stays in `scope_stack` and is dropped normally, and a by-value parameter of a type-parameter type is now scope-tracked and dropped like an Owned one (`type_param_stack`, `is_dropped_type`) so a generic constructor's own copy does not leak. `return` only transfers a bare identifier or a `move x` operand (`_return_transferred_identifiers`); every other name read by the return expression is dropped after the value is built. Reassigning a moved variable is allowed: the analyzer resets the state to VALID and the preprocessor (`tracked_names`, `moved_from`, `_retrack`) emits no drop of the old value and tracks the variable again. Diagnostics: `UseAfterMoveError` FS-VAL-0003 (`_check_use_after_move`, loop-carried moves), `_check_implicit_copy` (ownership_hooks.py; FS-VAL-0001 for a move-only identifier, field or element used as an initializer, assigned value, by-value argument, yielded value or returned non-local), and the generic instantiation sweep `_check_generic_copy_uses` (FS-VAL-0002, `GenericCopyOfMoveOnlyError`): it only sees *direct* copies of a type parameter in the generic's own body (initializer, assignment, by-value argument of a known function or constructor), not copies reached through another generic or method call; those reach lowering and fail there with a `LoweringError`. Copying a borrowed parameter is now legal (the old "cannot move borrowed value" errors apply to `move` only, FS-VAL-0004); `return view;` of a borrowed identifier is still the FS-SEM-0001 escape error. Not done (4b): copies of field, element, payload and `match` binding reads still alias; `T x = this.data[i]` locals of a type parameter are still not dropped. Parameters of a function cannot be reassigned (`s = s + "x";` on a by-value parameter fails FIRV-O1; pre-existing).
 
-##### T-IF-05b-4b: Copy instead of alias for field, element and payload reads (M, risky) — `todo`
+##### T-IF-05b-4b: Copy instead of alias for field, element and payload reads (M, risky) — `done (uncommitted)`
 
 Depends on: T-IF-05b-4a. Remove the `_is_aliased_read` exemption; make reads from collections safe.
 **Done:** regression test for the T-IF-08 double free; an `ArrayList` element read leaves the list
 intact.
+**Notes for later tasks:** `ast_to_fir._implicit_copy` now also copies `FIELD_ACCESS` / `ARRAY_ACCESS` sources
+(`_is_place_read`: a LoadField / IndexArray result; a string index is not one), and `return this.f;` / `return a[i];`
+copy. The verifier's `_is_aliased_read` is gone: a `match` arm binding and the element variable of a `for-in` over an
+array are `DeclareLocalInst`s marked `metadata["borrowed_view"]` (`FIRBuilder.declare_local(borrowed_view=True)`), never
+tracked or dropped, and a by-value use of them copies (they are identifiers). The preprocessor tracks and drops locals of
+a type-parameter type (declaration and reassignment, `is_dropped_type`). `TypeDef.decorators` is set in
+`ast_to_fir._convert_class`, so the `@owns_elements` element-drop loop runs. Semantic analysis: the "move/store/return a
+borrowed projection" errors (`_is_illegal_borrow_view_move`, store-in-field) are removed (a field or element of a borrow
+is copied); `return view;` of the borrowed identifier itself stays FS-SEM-0001. `_check_implicit_copy` resolves the
+type of an imported class's field (`_imported_field_type`); the instantiation sweep (`_gcm_copied_params`) also sees
+field/element reads, returned and yielded places, and infers imported function type arguments from an identifier's
+declared type. std: `ArrayList.add/set` and `HashMap`/`Set` store with `move`, `set`/`removeLast`/`remove`/`_grow`/
+`Option.unwrapOr` drop the original after copying out; `ArrayList<unique>` is now FS-VAL-0002. Existing expectations
+changed: `arraylist_of_arraylists.fire` (a change to a `get()` result no longer shows in the list); the borrow
+projection errors in `invalid/borrow/borrow_escape_projection_errors.fire` (field case removed) and
+`borrow_alias_escape_errors.fire` (moved to `memory/borrowed_projection_copies.fire`, now a run test); snapshots
+`inheritance`, `receiver_mut`, `nullable_advanced`, `std_types_test` regenerated after reading the diffs (only added
+copies, the `unwrapOr` drop, and renumbering). Found, not fixed: a temporary produced by a read (`list.get(0).size()`)
+is not dropped (leak); arrays of owned elements are dropped shallow (a fixed array's elements, and a by-value array
+argument's deep copy, leak); assigning a field (`o.f = v`) does not drop the old value; array literal elements and
+for-in element variables are still aliases (sound only because arrays drop shallow); `HashMap.get/remove` of an absent
+key copies a stale slot; `Option<Tracked>.None().unwrapOr(x)` double drops `x` (also before this task). For
+T-IF-05b-5: copyable-class reads are still bitwise (no CopyInst); `HashMap`/`Set` `_probe` return `CopyablePair`
+(switch to `Pair`); the preprocessor's `_generic_class_copyable` and the `copyable` checks in `_implicit_copy` /
+`is_owned()` are what to delete.
 
 ##### T-IF-05b-5: Remove `copyable` (M) — `todo`
 

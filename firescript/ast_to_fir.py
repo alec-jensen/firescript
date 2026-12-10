@@ -26,7 +26,7 @@ from utils.type_utils import substitute_type
 
 from fir.ir_builder import FIRBuilder
 from fir.ir_module import EnumVariantDef, FIRFunction, FIRModule, GlobalConstant, GlobalVariable, TypeDef
-from fir.ir_node import Value
+from fir.ir_node import FIRValue, IndexArrayInst, LoadFieldInst, Value
 from fir.ir_types import (
     ArrayType,
     COPYABLE_BUILTINS,
@@ -1320,6 +1320,7 @@ class ASTToFIRConverter:
             if dec.get("name") == "owns_elements" and len(dec.get("positional", [])) >= 2:
                 positional = dec["positional"]
                 type_def.array_length_fields[positional[0]] = positional[1]
+        type_def.decorators = list(getattr(node, "decorators", None) or [])
         for member in node.children:
             if (
                 member.node_type == NodeTypes.CLASS_METHOD_DEFINITION
@@ -1795,6 +1796,9 @@ class ASTToFIRConverter:
                     if symbol is not None and symbol is self.global_symbols.get(return_expr.name):
                         # `return g;` of a module-level variable copies it (value.move.7).
                         value = self._implicit_copy(return_expr, value)
+                elif return_expr.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS):
+                    # `return this.f;` / `return a[i];` copies: the container keeps its own.
+                    value = self._implicit_copy(return_expr, value)
                 # preprocessor.py's RETURN_STATEMENT handler computes the
                 # names read (not transferred) by this return expression --
                 # e.g. a match/for-in scrutinee, an own-mode `this` read via
@@ -2307,10 +2311,12 @@ class ASTToFIRConverter:
         if (
             value is None
             or node is None
-            or node.node_type != NodeTypes.IDENTIFIER
+            or node.node_type not in (NodeTypes.IDENTIFIER, NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS)
             or getattr(node, "is_explicit_move", False)
         ):
             return value
+        if node.node_type != NodeTypes.IDENTIFIER and not self._is_place_read(value):
+            return value  # e.g. a string index (`s[i]`), which builds a fresh char
         value_type = getattr(value, "result_type", None)
         if value_type is None or not value_type.is_owned():
             return value
@@ -2320,6 +2326,14 @@ class ASTToFIRConverter:
         if isinstance(value_type, ArrayType):
             length = self._array_length_value(node, value)
         return self.builder.copy(value, length)
+
+    @staticmethod
+    def _is_place_read(value: Value) -> bool:
+        """True if `value` is an in-place read of a field or an array element (the storage
+        still belongs to its container, so a by-value use must copy it)."""
+        return isinstance(value, FIRValue) and isinstance(
+            value.instruction, (LoadFieldInst, IndexArrayInst)
+        )
 
     def _mark_owned_identifier_moved(self, name: str) -> None:
         """If `name` (a bare identifier just used as a move source/target --
@@ -2611,7 +2625,7 @@ class ASTToFIRConverter:
         index_in_body = self.builder.load_var(index_local, int32)
         element = self.builder.index_array(array_in_body, index_in_body, self._fir_type(element_type_str))
         loop_local = self._declare(loop_var, loop_var_type_str, False, None)
-        self.builder.declare_local(loop_local, self._fir_type(loop_var_type_str), element)
+        self.builder.declare_local(loop_local, self._fir_type(loop_var_type_str), element, borrowed_view=True)
 
         incr_block = self.builder.new_block()
         self.loop_stack.append((incr_block.id, exit_block.id, None))
@@ -2999,7 +3013,7 @@ class ASTToFIRConverter:
             scrut_ref = self.builder.load_var(scrutinee_temp, scrutinee_type)
             extracted = self.builder.extract_payload_field(scrut_ref, variant_name, field_index, field_type)
             unique_name = self._declare(local_name, field_type.render(), False)
-            self.builder.declare_local(unique_name, field_type, extracted)
+            self.builder.declare_local(unique_name, field_type, extracted, borrowed_view=True)
 
         body = arm.children[0] if arm.children else None
         if body is not None:

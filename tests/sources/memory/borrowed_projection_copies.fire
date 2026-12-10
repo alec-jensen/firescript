@@ -1,0 +1,60 @@
+// Reading a field or element of a borrowed parameter by value is a copy, not a move out of the
+// borrow: it is valid to return it, bind it, pass it on or store it, and the original is intact.
+import @firescript/std.io.println;
+
+class Box {
+    public name: string;
+}
+
+class Holder {
+    public text: string;
+
+    public fn Holder(&mut this, text: string) {
+        this.text = text;
+    }
+
+    public fn keep(&mut this, &b: Box) -> void {
+        this.text = b.name;
+    }
+}
+
+fn takeOwned(s: string) -> string {
+    return s + "!";
+}
+
+fn fieldReturn(&b: Box) -> string {
+    return b.name;
+}
+
+fn aliasLocal(&b: Box) -> string {
+    alias: string = b.name;
+    return alias + "?";
+}
+
+fn aliasPass(&b: Box) -> string {
+    return takeOwned(b.name);
+}
+
+fn elementReturn(&words: string[]) -> string {
+    return words[1];
+}
+
+bx: Box = Box("fire");
+println(fieldReturn(bx));
+println(aliasLocal(bx));
+println(aliasPass(bx));
+println(bx.name);
+words: string[] = ["a", "b"];
+println(elementReturn(words));
+h: Holder = Holder("x");
+h.keep(bx);
+println(h.text + bx.name);
+
+/* EXPECT
+fire
+fire?
+fire!
+fire
+b
+firefire
+*/

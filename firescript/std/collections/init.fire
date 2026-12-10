@@ -9,15 +9,12 @@
 // type) before freeing the backing buffer -- see
 // flir/lowering.py::ensure_destructor/_owns_elements_field/_emit_free_value.
 //
-// get()/enumerate() read an element out by value without shrinking the
-// ArrayList's tracked length, which is only safe for Copyable-ish T (numeric
-// types, bool, char): for an Owned T, the read aliases the buffer's copy of
-// the pointer, and both the caller's copy and the ArrayList's own destructor would
-// eventually free the same allocation. firescript has no Owned/Copyable
-// generic constraint yet (planned for 0.7.0) to enforce this at the type
-// level, so it isn't enforced here either -- see docs/reference/std/collections.md.
-// add()/removeLast() properly transfer ownership (removeLast shrinks _len before reading)
-// and are safe for any T.
+// Value semantics (language_model_redesign.md section 1): reading an element by value
+// copies it (`get`, `values`, `enumerate`), so the list always keeps its own, independent
+// elements and the destructor below drops each of them exactly once. `add`/`set` take
+// their argument with `move`; `removeLast` copies the last element out and drops the
+// original. A move-only T (a `unique` class) cannot be read out by value (FS-VAL-0001 /
+// FS-VAL-0002 at the instantiation). See docs/reference/std/collections.md.
 //
 // Element accesses through `data` are bounds-checked by the compiler against
 // `_len`, the length field named by @owns_elements (see
@@ -62,12 +59,13 @@ class ArrayList<T> {
             this._cap = new_cap;
         }
         this._len = this._len + 1;
-        this.data[this._len - 1] = value;
+        this.data[this._len - 1] = move value;
     }
 
     public fn removeLast(&mut this) -> T {
         last: int32 = this._len - 1;
         result: T = this.data[last];
+        __drop(this.data[last]);
         this._len = last;
         return result;
     }
@@ -77,7 +75,8 @@ class ArrayList<T> {
     }
 
     public fn set(&mut this, i: int32, value: T) -> void {
-        this.data[i] = value;
+        __drop(this.data[i]);
+        this.data[i] = move value;
     }
 }
 
@@ -110,10 +109,9 @@ export fn enumerate<T>(&v: ArrayList<T>) -> generator<Pair<int32, T>> {
 //
 // get(key)/remove(key) are only well-defined once `has(key)` is true --
 // like core array indexing (and ArrayList<T>.get()), there's no presence check.
-// remove() moves the stored value out and marks the slot a tombstone in the
-// same operation (safe for any V, matching ArrayList<T>.removeLast()'s equivalent
-// safety argument); get() reads the value out *without* removing it, which
-// is only safe for Copyable-ish V, same caveat as ArrayList<T>.get(). Neither
+// remove() copies the stored value out, drops the original and marks the slot a
+// tombstone in the same operation (like ArrayList<T>.removeLast()); get() copies the
+// value out and leaves the entry in place, like ArrayList<T>.get(). Neither
 // returns an Option<V> to signal "not found": Option<V>(null) for a
 // Copyable/primitive V hits a separate, pre-existing representation gap
 // (a nullable scalar's "no value" and its legitimate zero value are
@@ -176,10 +174,7 @@ class HashMap<K: Equatable, V> {
         return result;
     }
 
-    // A new ArrayList holding every value, in the same order as keys().
-    // Like get(), this reads each value out *without* removing it, so it is
-    // only safe for Copyable-ish V (numeric types, bool, char): for an Owned V
-    // the list and the map would both free the same allocation.
+    // A new ArrayList holding a copy of every value, in the same order as keys().
     public fn values(&this) -> ArrayList<V> {
         result: ArrayList<V> = ArrayList<V>();
         i: int32 = 0;
@@ -238,9 +233,11 @@ class HashMap<K: Equatable, V> {
                 while (new_states[idx] == 1u8) {
                     idx = (idx + 1) % new_cap;
                 }
-                new_keys[idx] = k;
-                new_values[idx] = v;
+                new_keys[idx] = move k;
+                new_values[idx] = move v;
                 new_states[idx] = 1u8;
+                __drop(this._keys[i]);
+                __drop(this._values[i]);
             }
             i = i + 1;
         }
@@ -262,12 +259,12 @@ class HashMap<K: Equatable, V> {
         idx: int32 = found.first;
         if (found.second) {
             __drop(this._values[idx]);
-            this._values[idx] = value;
+            this._values[idx] = move value;
             __drop(key);
             return;
         }
-        this._keys[idx] = key;
-        this._values[idx] = value;
+        this._keys[idx] = move key;
+        this._values[idx] = move value;
         this.states[idx] = 1u8;
         this._count = this._count + 1;
     }
@@ -293,13 +290,15 @@ class HashMap<K: Equatable, V> {
     public fn remove(&mut this, key: K) -> V {
         found: CopyablePair<int32, bool> = this._probe(key);
         idx: int32 = found.first;
+        result: V = this._values[idx];
         if (found.second) {
             __drop(this._keys[idx]);
+            __drop(this._values[idx]);
             this.states[idx] = 2u8;
             this._count = this._count - 1;
         }
         __drop(key);
-        return this._values[idx];
+        return result;
     }
 }
 
@@ -366,8 +365,9 @@ class Set<T: Equatable> {
                 while (new_states[idx] == 1u8) {
                     idx = (idx + 1) % new_cap;
                 }
-                new_items[idx] = item;
+                new_items[idx] = move item;
                 new_states[idx] = 1u8;
+                __drop(this._items[i]);
             }
             i = i + 1;
         }
@@ -391,7 +391,7 @@ class Set<T: Equatable> {
             return false;
         }
         idx: int32 = found.first;
-        this._items[idx] = value;
+        this._items[idx] = move value;
         this._states[idx] = 1u8;
         this._count = this._count + 1;
         return true;

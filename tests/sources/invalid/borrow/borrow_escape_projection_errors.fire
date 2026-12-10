@@ -1,14 +1,7 @@
-// Borrow-escape through direct projections
+// Borrow-escape: returning a borrowed parameter itself. (Reading a field or element of a borrow
+// copies it, so returning `b.name` is valid: tests/sources/memory/borrowed_projection_copies.fire.)
 
 import @firescript/std.io.println;
-
-class Box {
-    public name: string;
-}
-
-fn badFieldReturn(&b: Box) -> string {
-    return b.name; // Error: direct borrowed projection escapes  //~ ERROR FS-SEM-0001 @14
-}
 
 fn badStringReturn(&s: string) -> string {
     return s; // Error: borrowed value escapes callable scope  //~ ERROR FS-SEM-0001 @12
@@ -19,7 +12,5 @@ fn badArrayReturn(&arr: string[]) -> string[] {
 }
 
 values: string[] = ["a", "b"];
-bx: Box = Box("fire");
 println(badStringReturn("borrow"));
-println(badFieldReturn(bx));
 println(badArrayReturn(values).length());

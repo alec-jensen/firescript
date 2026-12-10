@@ -63,20 +63,18 @@ println(v.size());   // 2
 
 `ArrayList<T>` itself is an Owned type. Its destructor always frees its own backing buffer,
 and (via a compiler-internal `@owns_elements` mechanism) also drops each live element
-first when `T` is itself an Owned type (a class or `string`) -- so `add`/`removeLast`/`set`
-are safe for any `T`.
+first when `T` is itself an Owned type (a class or `string`) [IMPLEMENTED].
 
-**`get()` (and therefore `enumerate<T>`, which calls `get()` internally) is only safe
-for Copyable-ish `T`** (numeric types, `bool`, `char`). `get()` reads an element out by
-value *without* removing it from the `ArrayList`, so for an Owned `T` the returned value and
-the `ArrayList`'s own copy would alias the same heap allocation -- both the caller and the
-`ArrayList`'s eventual destructor would try to free it, a double-free. firescript does not yet
-have `Owned`/`Copyable` generic constraints to enforce this restriction at the type
-level (planned for a future release; see `docs/internal/version_planning.md`'s 0.7.0
-"Wyvern" milestone), so it isn't enforced by the compiler today -- calling `get()` on a
-`ArrayList` of an Owned `T` will compile, but risks a runtime double-free.
+Reading an element by value **copies it** [IMPLEMENTED]: `get(i)` (and `enumerate<T>`, which calls
+`get()`) returns an independent copy, so the list keeps its own element and drops it exactly once
+(`string` elements are duplicated, class elements are copied field by field or through their `copy`
+hook). `add(v)` and `set(i, v)` take their argument with `move`; `set` drops the element it replaces;
+`removeLast()` copies the last element out and drops the original. Changing a value read out of a list
+changes only the copy: `row: ArrayList<bool> = grid.get(0); row.set(0, false); grid.set(0, row);`.
+A move-only `T` (a `unique` class) cannot be read out by value, so `ArrayList<T>` is rejected at the
+instantiation with `FS-VAL-0002`. A temporary copy (`grid.get(0).size()`) is not dropped yet.
 
-**Example (Owned element type, `add`/`removeLast`/`set` only):**
+**Example (Owned element type):**
 
 ```firescript
 import @firescript/std.collections.ArrayList;
@@ -98,7 +96,7 @@ fn enumerate<T>(&v: ArrayList<T>) -> generator<Pair<int32, T>>;
 ```
 
 Yields `(index, value)` pairs as `Pair<int32, T>` while iterating an `ArrayList<T>`. Calls
-`get()` internally, so it's subject to the same Copyable-`T` caveat above.
+`get()` internally, so each value is a copy of the element.
 
 ```firescript
 import @firescript/std.collections.ArrayList;
@@ -162,8 +160,8 @@ for (i: int32 = 0; i < ks.size(); i++) {
 
 - `keys()` duplicates each key (a fresh string for a `string` key), so the returned list and the
   map each own their keys: it is safe for any `K`, and the list stays valid when the map changes.
-- `values()` reads each value out *without* removing it, so, like `get()`, it is only safe for
-  Copyable-ish `V` (numeric types, `bool`, `char`).
+- `values()` returns a copy of each value, in the same order as `keys()` [IMPLEMENTED]; the list and
+  the map each own theirs.
 
 **Example:**
 
@@ -194,14 +192,13 @@ println(ages.has("Bob"));      // false
 - `get(key)` / `remove(key)`: Only well-defined when `has(key)` is `true` first -- like
   core array indexing (and `ArrayList<T>.get()`), there's no presence check. Calling either for
   an absent key reads whatever currently occupies the slot probing would have chosen for
-  an insert, which for a removed slot can be a stale, already-moved-out pointer for an
-  Owned `V`. Always check `has()` first.
-  - `remove(key)` moves the stored value out and marks the slot a tombstone in the same
-    operation, so it's safe to call for any `V` (Owned or Copyable) -- matching
-    `ArrayList<T>.removeLast()`'s equivalent safety argument.
-  - `get(key)` reads the value out *without* removing it, so (like `ArrayList<T>.get()`) it's
-    only safe for Copyable-ish `V` (numeric types, `bool`, `char`) -- for an Owned `V` the
-    returned copy and the map's own copy would alias the same allocation.
+  an insert, which for a removed slot can be a stale pointer for an Owned `V`. Always check
+  `has()` first.
+  - `remove(key)` copies the stored value out, drops the original and marks the slot a tombstone in
+    the same operation, so it's safe to call for any copyable `V` -- matching
+    `ArrayList<T>.removeLast()`.
+  - `get(key)` returns a copy of the value and leaves the entry in place (like `ArrayList<T>.get()`);
+    the map keeps its own value and drops it exactly once. `set` on an existing key drops the old value.
 
 ### Key type restrictions
 

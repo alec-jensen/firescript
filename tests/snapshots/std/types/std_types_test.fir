@@ -167,16 +167,20 @@ function<T> @Option.unwrapOr(this: &mut Option, default: T) -> T {
   L2:
     %3 = loadvar.Option this
     %4 = loadfield.T? %3, "value"
-    local v: T = %4
-    %5 = bconst false
-    %6 = nullconst T?
-    %7 = loadvar.Option this
-    storefield %7, "value", %6
-    storefield %7, "value__hasval", %5
-    %8 = loadvar.T default
-    drop %8
-    %9 = loadvar.T v
-    ret %9
+    %5 = copy %4
+    local v: T = %5
+    %6 = loadvar.Option this
+    %7 = loadfield.T? %6, "value"
+    drop %7
+    %8 = bconst false
+    %9 = nullconst T?
+    %10 = loadvar.Option this
+    storefield %10, "value", %9
+    storefield %10, "value__hasval", %8
+    %11 = loadvar.T default
+    drop %11
+    %12 = loadvar.T v
+    ret %12
 }
 
 function<T> @CopyableOption.CopyableOption(value: T?, value__hasval: bool) -> CopyableOption {
@@ -242,11 +246,12 @@ function<T> @CopyableOption.unwrapOr(this: &CopyableOption, default: T) -> T {
   L2:
     %3 = loadvar.CopyableOption this
     %4 = loadfield.T? %3, "value"
-    local v: T = %4
-    %5 = loadvar.T default
-    drop %5
-    %6 = loadvar.T v
-    ret %6
+    %5 = copy %4
+    local v: T = %5
+    %6 = loadvar.T default
+    drop %6
+    %7 = loadvar.T v
+    ret %7
 }
 
 function<T, E> @Result.Result(value: T?, error: E?, value__hasval: bool, error__hasval: bool) -> Result {
@@ -326,16 +331,20 @@ function<T, E> @Result.unwrapOr(this: &mut Result, default: T) -> T {
   L2:
     %3 = loadvar.Result this
     %4 = loadfield.T? %3, "value"
-    local v: T = %4
-    %5 = bconst false
-    %6 = nullconst T?
-    %7 = loadvar.Result this
-    storefield %7, "value", %6
-    storefield %7, "value__hasval", %5
-    %8 = loadvar.T default
-    drop %8
-    %9 = loadvar.T v
-    ret %9
+    %5 = copy %4
+    local v: T = %5
+    %6 = loadvar.Result this
+    %7 = loadfield.T? %6, "value"
+    drop %7
+    %8 = bconst false
+    %9 = nullconst T?
+    %10 = loadvar.Result this
+    storefield %10, "value", %9
+    storefield %10, "value__hasval", %8
+    %11 = loadvar.T default
+    drop %11
+    %12 = loadvar.T v
+    ret %12
 }
 
 function<T, E> @CopyableResult.CopyableResult(value: T?, error: E?, value__hasval: bool, error__hasval: bool) -> CopyableResult {
@@ -415,11 +424,12 @@ function<T, E> @CopyableResult.unwrapOr(this: &CopyableResult, default: T) -> T 
   L2:
     %3 = loadvar.CopyableResult this
     %4 = loadfield.T? %3, "value"
-    local v: T = %4
-    %5 = loadvar.T default
-    drop %5
-    %6 = loadvar.T v
-    ret %6
+    %5 = copy %4
+    local v: T = %5
+    %6 = loadvar.T default
+    drop %6
+    %7 = loadvar.T v
+    ret %7
 }
 
 function @main() -> void {

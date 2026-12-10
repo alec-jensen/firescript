@@ -134,30 +134,56 @@ func @Pair__swap(this: ptr<Pair>) -> void {
   L0:
     %0 = slotload.ptr<Pair> this
     %1 = load.ptr<i8> %0, 0
-    slot tmp: ptr<i8>
-    slotstore tmp, %1
-    %2 = slotload.ptr<Pair> this
-    %3 = load.ptr<i8> %2, 8
-    %4 = slotload.ptr<Pair> this
-    store.ptr<i8> %4, 0, %3
-    %5 = slotload.ptr<i8> tmp
     slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %5
-    %6 = nullconst
-    %7 = ne.ptr %5, %6
-    br %7, L1, L2
+    slotstore __cpstr1, %1
+    %2 = nullconst
+    %3 = ne.ptr %1, %2
+    br %3, L1, L2
 
   L1:
-    %8 = call.ptr<i8> @impl_fs_rt_str_dup(%5)
-    slotstore __cpstr1, %8
+    %4 = call.ptr<i8> @impl_fs_rt_str_dup(%1)
+    slotstore __cpstr1, %4
     jmp L2
 
   L2:
-    %9 = slotload.ptr<i8> __cpstr1
-    %10 = slotload.ptr<Pair> this
-    store.ptr<i8> %10, 8, %9
-    %11 = slotload.ptr<i8> tmp
-    call.void @impl_fs_rt_free(%11)
+    %5 = slotload.ptr<i8> __cpstr1
+    slot tmp: ptr<i8>
+    slotstore tmp, %5
+    %6 = slotload.ptr<Pair> this
+    %7 = load.ptr<i8> %6, 8
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %7
+    %8 = nullconst
+    %9 = ne.ptr %7, %8
+    br %9, L3, L4
+
+  L3:
+    %10 = call.ptr<i8> @impl_fs_rt_str_dup(%7)
+    slotstore __cpstr2, %10
+    jmp L4
+
+  L4:
+    %11 = slotload.ptr<i8> __cpstr2
+    %12 = slotload.ptr<Pair> this
+    store.ptr<i8> %12, 0, %11
+    %13 = slotload.ptr<i8> tmp
+    slot __cpstr3: ptr<i8>
+    slotstore __cpstr3, %13
+    %14 = nullconst
+    %15 = ne.ptr %13, %14
+    br %15, L5, L6
+
+  L5:
+    %16 = call.ptr<i8> @impl_fs_rt_str_dup(%13)
+    slotstore __cpstr3, %16
+    jmp L6
+
+  L6:
+    %17 = slotload.ptr<i8> __cpstr3
+    %18 = slotload.ptr<Pair> this
+    store.ptr<i8> %18, 8, %17
+    %19 = slotload.ptr<i8> tmp
+    call.void @impl_fs_rt_free(%19)
     ret
 }
 

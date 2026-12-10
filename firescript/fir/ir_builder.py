@@ -141,8 +141,16 @@ class FIRBuilder:
 
     # -- locals --------------------------------------------------------------
 
-    def declare_local(self, name: str, var_type: FIRType, init: Optional[Value] = None) -> None:
-        self.emit(DeclareLocalInst(name, var_type, init))
+    def declare_local(
+        self, name: str, var_type: FIRType, init: Optional[Value] = None, borrowed_view: bool = False
+    ) -> None:
+        """`borrowed_view` marks a binding that only names storage its container still owns (a
+        `match` arm binding, a `for-in` element variable): it is never dropped, and a by-value
+        use of it copies."""
+        inst = DeclareLocalInst(name, var_type, init)
+        if borrowed_view:
+            inst.metadata["borrowed_view"] = True
+        self.emit(inst)
         self.function.ownership.declare(name)
 
     def load_var(self, name: str, result_type: FIRType) -> FIRValue:

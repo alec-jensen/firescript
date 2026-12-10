@@ -1,0 +1,27 @@
+//@ helper
+// Provider for copy_read_generic_element_imported.fire: an exported generic class and function
+// that read their type parameter by value, and a move-only class.
+export unique class Handle
+{
+    public id: int32;
+}
+
+export class Slot<T>
+{
+    public one: T;
+
+    public fn Slot(&mut this, one: T)
+    {
+        this.one = move one;
+    }
+
+    public fn readOne(&this) -> T
+    {
+        return this.one;
+    }
+}
+
+export fn pick<T>(&items: T[]) -> T
+{
+    return items[0];
+}

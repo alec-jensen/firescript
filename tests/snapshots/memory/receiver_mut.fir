@@ -103,17 +103,19 @@ function @Pair.swap(this: &mut Pair) -> void {
   L0:
     %0 = loadvar.Pair this
     %1 = loadfield.string %0, "first"
-    local tmp: string = %1
-    %2 = loadvar.Pair this
-    %3 = loadfield.string %2, "second"
-    %4 = loadvar.Pair this
-    storefield %4, "first", %3
-    %5 = loadvar.string tmp
-    %6 = copy %5
-    %7 = loadvar.Pair this
-    storefield %7, "second", %6
-    %8 = loadvar.string tmp
-    drop %8
+    %2 = copy %1
+    local tmp: string = %2
+    %3 = loadvar.Pair this
+    %4 = loadfield.string %3, "second"
+    %5 = copy %4
+    %6 = loadvar.Pair this
+    storefield %6, "first", %5
+    %7 = loadvar.string tmp
+    %8 = copy %7
+    %9 = loadvar.Pair this
+    storefield %9, "second", %8
+    %10 = loadvar.string tmp
+    drop %10
     ret
 }
 

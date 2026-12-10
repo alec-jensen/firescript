@@ -78,7 +78,7 @@ class Option<T?> {
 - `isNone()`: Returns `true` if no value is present
 - `Some(value)`: Static factory for a present value. Infers `T` from `value`, so it works bare (`Option.Some(5)`).
 - `None()`: Static factory for an absent value. Takes no argument to infer `T` from — use the explicit form, `Option<int32>.None()`.
-- `unwrapOr(default)`: Returns the value if present, else `default`. **Drains the Option** — extracts the value by nulling out the field, so `isSome()` reads `false` immediately afterward. Safe for any `T`, including Owned types (the same aliasing hazard `ArrayList<T>.get()` has for an Owned element is avoided here the way `ArrayList<T>.removeLast()` avoids it — see [Collections](collections.md)).
+- `unwrapOr(default)`: Returns the value if present, else `default`. **Drains the Option** — extracts the value by nulling out the field, so `isSome()` reads `false` immediately afterward. Safe for any `T`, including Owned types (the value read out is a copy, as for `ArrayList<T>.get()` — see [Collections](collections.md)).
 
 **Example:**
 

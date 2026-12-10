@@ -108,11 +108,20 @@ constructor, `this.super(...)`, enum variant payload) and `yield a` **copy** a v
 local or parameter: the copy is independent of `a` (a `string` is duplicated, an array element by element,
 a class field by field or through its `copy` hook, an enum by its active variant), `a` stays usable and each
 of the two is dropped once. A value that is not named (a call or constructor result) becomes the new value
-directly. `return x;` with `x` exactly a local or by-value parameter is an implicit move. Only a bare
-identifier is handled so far: reading a field, array element or enum payload out of a value still aliases it
-([PLANNED], T-IF-05b-4b). A move-only value used where a copy would be made is `FS-VAL-0001`; a generic class
-or function that copies a value of its type parameter cannot be instantiated with a move-only type
-(`FS-VAL-0002`). Copying a borrowed parameter is allowed (the copy is owned).
+directly. `return x;` with `x` exactly a local or by-value parameter is an implicit move.
+
+Reading a **field, an array element or an enum payload (a `match` binding) by value copies it too**:
+`T t = o.f;`, `t = a[i];`, `take(o.f)`, `o.g = p.f;`, `return this.f;` and `yield a[i]` each hand the
+destination its own independent value, and the object, array or enum keeps its own, so both are dropped
+exactly once. A read that only looks (`o.f.length()`, `&o.f`, `o.f == x`, a method receiver `o.f.m()`,
+`&this`) does not copy. A `match` arm binding and the element variable of a `for-in` over an array are
+read-only views of the container's storage: they are not dropped, and using one by value (`t = item;`)
+copies it. Because a read copies, changing a value read out of a container (`list.get(0).add(1)`) changes
+only the copy; write it back with `set`. A move-only value read this way is `FS-VAL-0001` (the same error as
+a bare identifier); a generic class or function that reads a field, element or payload of its type parameter
+by value cannot be instantiated with a move-only type (`FS-VAL-0002`); copying a borrowed parameter or a
+field or element of one is allowed (the copy is owned). A temporary produced by a read, such as the copy
+`list.get(0)` hands to `.size()`, is not dropped until a later task (it leaks, it does not double free).
 
 ### 6. Destruction and `Drop`
 

@@ -155,7 +155,8 @@ function @A.root(this: &A) -> string {
   L0:
     %0 = loadvar.A this
     %1 = loadfield.string %0, "id"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @A.chain(this: &A) -> string {
@@ -196,7 +197,8 @@ function @B.onlyB(this: &B) -> string {
   L0:
     %0 = loadvar.B this
     %1 = loadfield.string %0, "bid"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @B.chain(this: &B) -> string {
@@ -219,7 +221,8 @@ function @B.root(this: &B) -> string {
   L0:
     %0 = loadvar.B this
     %1 = loadfield.string %0, "id"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @C.C(id: string, bid: string, cid: string) -> C {
@@ -255,7 +258,8 @@ function @C.onlyC(this: &C) -> string {
   L0:
     %0 = loadvar.C this
     %1 = loadfield.string %0, "cid"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @C.chain(this: &C) -> string {
@@ -283,14 +287,16 @@ function @C.onlyB(this: &C) -> string {
   L0:
     %0 = loadvar.C this
     %1 = loadfield.string %0, "bid"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @C.root(this: &C) -> string {
   L0:
     %0 = loadvar.C this
     %1 = loadfield.string %0, "id"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @D.D(id: string, bid: string, cid: string, did: string) -> D {
@@ -358,21 +364,24 @@ function @D.onlyC(this: &D) -> string {
   L0:
     %0 = loadvar.D this
     %1 = loadfield.string %0, "cid"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @D.onlyB(this: &D) -> string {
   L0:
     %0 = loadvar.D this
     %1 = loadfield.string %0, "bid"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @D.root(this: &D) -> string {
   L0:
     %0 = loadvar.D this
     %1 = loadfield.string %0, "id"
-    ret %1
+    %2 = copy %1
+    ret %2
 }
 
 function @main() -> void {

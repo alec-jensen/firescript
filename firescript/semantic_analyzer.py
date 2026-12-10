@@ -789,20 +789,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 ),
                 node,
             )
-        if lhs.node_type == NodeTypes.FIELD_ACCESS and self._expr_is_owned_value(rhs):
-            borrowed_params = self._current_borrowed_params()
-            is_borrow = False
-            if rhs.node_type == NodeTypes.IDENTIFIER:
-                is_borrow = False  # `this.f = view;` stores a copy of the borrowed value
-            else:
-                is_borrow = self._is_direct_borrow_view(rhs, borrowed_params)
-            if is_borrow:
-                self.report_error(
-                    SemanticError(
-                        message="Cannot store a borrowed value in a field; borrowed values cannot outlive the borrow"
-                    ),
-                    rhs,
-                )
+        # `this.f = b.x;` / `this.f = view;` stores a copy of the borrowed value (reads copy).
 
     def _check_mutating_call_on_borrow(self, node: ASTNode, receiver: ASTNode, receiver_type: Optional[str]) -> None:
         """Calling a `&mut this` method needs a mutable receiver: reject it on
@@ -840,21 +827,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         if not self.callable_stack:
             return set()
         return self.callable_stack[-1][1]
-
-    def _is_illegal_borrow_view_move(self, expr: Optional[ASTNode], use_node: ASTNode) -> bool:
-        """Return True when an expression tries to move from a borrowed view."""
-        borrowed_params = self._current_borrowed_params()
-        if not borrowed_params:
-            return False
-
-        if self._is_direct_borrow_view(expr, borrowed_params) and self._expr_is_owned_value(expr):
-            self.report_error(
-                SemanticError(message="Cannot move borrowed value; borrowed values cannot transfer ownership"),
-                use_node,
-            )
-            return True
-
-        return False
 
     def _expr_is_owned_value(self, node: Optional[ASTNode]) -> bool:
         """Best-effort check for whether an expression denotes an Owned value."""
@@ -919,8 +891,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             if not param_is_borrowed:
                 # A by-value argument is a copy of the caller's value (a `move x` operand
                 # was already marked moved when the argument was analyzed).
-                if arg.node_type != NodeTypes.IDENTIFIER:
-                    self._is_illegal_borrow_view_move(arg, arg)
                 self._check_implicit_copy(arg)
 
     def _analyze_explicit_move(self, node: ASTNode) -> None:
@@ -1405,10 +1375,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         # Variable declaration: register binding and check for moves in initializer
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
             # `Type b = a;` copies a (a `move a` initializer was marked moved when analyzed).
-            if len(node.children) > 0:
-                init_expr = node.children[0]
-                if init_expr.node_type != NodeTypes.IDENTIFIER:
-                    self._is_illegal_borrow_view_move(init_expr, init_expr)
             for child in node.children:
                 self._analyze_node(child)
             if node.children:
@@ -1455,8 +1421,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             # `x = y;` copies y (a `move y` right-hand side was marked moved when analyzed).
             if len(node.children) > 0:
                 rhs_expr = node.children[0]
-                if rhs_expr.node_type != NodeTypes.IDENTIFIER:
-                    self._is_illegal_borrow_view_move(rhs_expr, rhs_expr)
                 self._check_implicit_copy(rhs_expr)
 
             # The variable holds a new value now, whatever happened to the old one.
@@ -1687,7 +1651,13 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                     self.callable_stack[-1][0] or "", ret_expr, "Cannot return from this function", ret_expr
                 )
                 _, borrowed_params, _ = self.callable_stack[-1]
-                if self._is_direct_borrow_view(ret_expr, borrowed_params) and self._expr_is_owned_value(ret_expr):
+                # A returned borrowed identifier escapes; a returned field or element of a
+                # borrow is a copy and is fine.
+                if (
+                    ret_expr.node_type == NodeTypes.IDENTIFIER
+                    and self._is_direct_borrow_view(ret_expr, borrowed_params)
+                    and self._expr_is_owned_value(ret_expr)
+                ):
                     self.report_error(
                         SemanticError(message="Cannot return borrowed value; borrowed values cannot escape callable scope"),
                         ret_expr,

@@ -1,0 +1,113 @@
+// Regression for the double free of reading an owned element out of an ArrayList by value
+// (T-IF-08): get(), set(), copy() and the list's own drop all keep every element dropped
+// exactly once. The copy hook runs the constructor, so every Tracked made (`created`) is dropped
+// once the function that owns it is left, and `live` returns to 0. (A temporary such as
+// `list.get(0).id` is not dropped yet, so the reads here are bound to locals.)
+import @firescript/std.collections.ArrayList;
+import @firescript/std.io.println;
+
+created: int32 = 0;
+copies: int32 = 0;
+drops: int32 = 0;
+
+class Tracked
+{
+    public id: int32;
+
+    public fn Tracked(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Tracked
+    {
+        copies = copies + 1;
+        return Tracked(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn report(label: string) -> void
+{
+    println(label + " live=" + ((created - drops) as string));
+}
+
+fn readOut() -> void
+{
+    list: ArrayList<Tracked> = ArrayList<Tracked>();
+    list.add(Tracked(1));
+    list.add(Tracked(2));
+    list.add(Tracked(3));
+    list.add(Tracked(4));
+    list.add(Tracked(5));
+    first: Tracked = list.get(0);
+    again: Tracked = list.get(0);
+    println(first.id + again.id);
+    last: Tracked = list.get(4);
+    println(last.id);
+    println(list.size());
+}
+
+fn replace() -> void
+{
+    list: ArrayList<Tracked> = ArrayList<Tracked>();
+    list.add(Tracked(1));
+    list.add(Tracked(2));
+    list.set(0, Tracked(10));
+    t: Tracked = Tracked(20);
+    list.set(1, t);
+    println(t.id);
+    got: Tracked = list.get(1);
+    println(got.id);
+}
+
+fn duplicate() -> void
+{
+    list: ArrayList<Tracked> = ArrayList<Tracked>();
+    list.add(Tracked(1));
+    list.add(Tracked(2));
+    other: ArrayList<Tracked> = list.copy();
+    other.set(0, Tracked(30));
+    a: Tracked = list.get(0);
+    b: Tracked = other.get(0);
+    println(a.id + b.id);
+}
+
+fn removing() -> void
+{
+    list: ArrayList<Tracked> = ArrayList<Tracked>();
+    list.add(Tracked(1));
+    list.add(Tracked(2));
+    last: Tracked = list.removeLast();
+    println(last.id);
+    println(list.size());
+}
+
+readOut();
+report("readOut");
+replace();
+report("replace");
+duplicate();
+report("duplicate");
+removing();
+report("removing");
+
+/* EXPECT
+2
+5
+5
+readOut live=0
+20
+20
+replace live=0
+31
+duplicate live=0
+2
+1
+removing live=0
+*/

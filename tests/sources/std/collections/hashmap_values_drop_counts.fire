@@ -1,0 +1,105 @@
+// A HashMap owns its values: set() overwrites and drops the old one, get() and values() hand out
+// copies, remove() copies the value out and drops the original, growth moves every entry, and the
+// map's drop drops what is left. Every Tracked made is dropped exactly once (`live` returns to 0).
+import @firescript/std.collections.{ArrayList, HashMap};
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class Tracked
+{
+    public id: int32;
+
+    public fn Tracked(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Tracked
+    {
+        return Tracked(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn report(label: string) -> void
+{
+    println(label + " live=" + ((created - drops) as string));
+}
+
+fn basics() -> void
+{
+    m: HashMap<string, Tracked> = HashMap<string, Tracked>();
+    m.set("a", Tracked(1));
+    m.set("b", Tracked(2));
+    m.set("a", Tracked(3));
+    t: Tracked = m.get("a");
+    t.id = 30;
+    again: Tracked = m.get("a");
+    println(t.id);
+    println(again.id);
+    println(m.size());
+}
+
+fn growth() -> void
+{
+    m: HashMap<string, Tracked> = HashMap<string, Tracked>();
+    for (i: int32 = 0; i < 40; i++) {
+        m.set("k" + (i as string), Tracked(i));
+    }
+    last: Tracked = m.get("k39");
+    println(last.id);
+    println(m.size());
+}
+
+fn removing() -> void
+{
+    m: HashMap<string, Tracked> = HashMap<string, Tracked>();
+    m.set("a", Tracked(1));
+    m.set("b", Tracked(2));
+    gone: Tracked = m.remove("a");
+    println(gone.id);
+    println(m.size());
+    println(m.has("a"));
+}
+
+fn listed() -> void
+{
+    m: HashMap<string, Tracked> = HashMap<string, Tracked>();
+    m.set("a", Tracked(1));
+    m.set("b", Tracked(2));
+    vs: ArrayList<Tracked> = m.values();
+    ks: ArrayList<string> = m.keys();
+    println(vs.size() + ks.size());
+}
+
+basics();
+report("basics");
+growth();
+report("growth");
+removing();
+report("removing");
+listed();
+report("listed");
+
+/* EXPECT
+30
+3
+2
+basics live=0
+39
+40
+growth live=0
+1
+1
+false
+removing live=0
+4
+listed live=0
+*/
