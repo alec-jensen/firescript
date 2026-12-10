@@ -108,10 +108,8 @@ drop guard 1
 passed 2
 drop guard 2
 assigned 3
-drop guard 3
 holder 4
 field replaced
-drop guard 4
 text
 text text
 5
@@ -123,4 +121,6 @@ kept
 drop guard 40
 branchy end
 end
+drop guard 4
+drop guard 3
 */

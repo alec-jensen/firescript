@@ -1811,14 +1811,12 @@ class ASTToFIRConverter:
                 elif return_expr.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS):
                     # `return this.f;` / `return a[i];` copies: the container keeps its own.
                     value = self._implicit_copy(return_expr, value)
-                # preprocessor.py's RETURN_STATEMENT handler computes the
-                # names read (not transferred) by this return expression --
-                # e.g. a match/for-in scrutinee, an own-mode `this` read via
-                # a field access, a borrowed call argument -- and defers
-                # dropping them to here, since it can only insert drops
-                # *before* the return statement (which would be a
-                # use-after-drop for anything the expression still needs to
-                # read). Now that `value` is fully built, it's safe.
+                # preprocessor.py's RETURN_STATEMENT handler lists every
+                # owned binding this return leaves the scope of (innermost
+                # scope first, reverse declaration order; the transferred
+                # identifier excluded): they are dropped once the return
+                # value is fully built (value.drop.5), since the expression
+                # may still read them.
                 for post_drop_name in getattr(node, "post_return_drop_names", []):
                     symbol = self._lookup(post_drop_name)
                     if symbol is None:
@@ -3138,6 +3136,10 @@ class ASTToFIRConverter:
             value = self._convert_expression(target)
             self.builder.drop(value)
             if target.node_type == NodeTypes.IDENTIFIER:
+                symbol = self._lookup(target.name)
+                if symbol is not None and symbol is self.global_symbols.get(target.name):
+                    # A module-level variable dropped at normal program end (value.drop.10).
+                    return None
                 self.current_function.ownership.record_move(target.name)
                 self._mark_owned_identifier_moved(target.name)
             return None

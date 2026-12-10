@@ -145,33 +145,33 @@ func @fs_main() -> void {
     %56 = ptradd %52, %55, 4
     %57 = load.i32 %56, 0
     call.void @println__int32(%57)
-    %58 = slotload.ptr uninitialized
-    call.void @impl_fs_rt_free(%58)
-    %59 = const.i32 1
-    %60 = const.i32 2
-    %61 = const.i32 3
-    %62 = const.i64 12
-    %63 = call.ptr @impl_fs_rt_alloc_zeroed(%62)
-    store.i32 %63, 0, %59
-    store.i32 %63, 4, %60
-    store.i32 %63, 8, %61
+    %58 = const.i32 1
+    %59 = const.i32 2
+    %60 = const.i32 3
+    %61 = const.i64 12
+    %62 = call.ptr @impl_fs_rt_alloc_zeroed(%61)
+    store.i32 %62, 0, %58
+    store.i32 %62, 4, %59
+    store.i32 %62, 8, %60
     slot src: ptr
-    slotstore src, %63
-    %64 = slotload.ptr src
-    %65 = const.i32 3
-    %66 = call.ptr @__copy_arr_int32(%64, %65, %65)
+    slotstore src, %62
+    %63 = slotload.ptr src
+    %64 = const.i32 3
+    %65 = call.ptr @__copy_arr_int32(%63, %64, %64)
     slot fromExpr: ptr
-    slotstore fromExpr, %66
-    %67 = slotload.ptr src
-    call.void @impl_fs_rt_free(%67)
-    %68 = slotload.ptr fromExpr
-    %69 = const.i32 2
-    %70 = const.i32 3
-    %71 = const.i64 2
-    %72 = ptradd %68, %71, 4
-    %73 = load.i32 %72, 0
-    call.void @println__int32(%73)
-    %74 = slotload.ptr fromExpr
+    slotstore fromExpr, %65
+    %66 = slotload.ptr fromExpr
+    %67 = const.i32 2
+    %68 = const.i32 3
+    %69 = const.i64 2
+    %70 = ptradd %66, %69, 4
+    %71 = load.i32 %70, 0
+    call.void @println__int32(%71)
+    %72 = slotload.ptr fromExpr
+    call.void @impl_fs_rt_free(%72)
+    %73 = slotload.ptr src
+    call.void @impl_fs_rt_free(%73)
+    %74 = slotload.ptr uninitialized
     call.void @impl_fs_rt_free(%74)
     ret
 

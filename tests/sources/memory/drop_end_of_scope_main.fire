@@ -1,0 +1,36 @@
+// With a user `main()`, module-level variables are dropped at normal program end, after main's own
+// locals, in reverse declaration order, also when main returns early (value.drop.10).
+import @firescript/std.io.println;
+
+unique class Guard
+{
+    public name: string;
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.name);
+    }
+}
+
+first: Guard = Guard("module first");
+second: Guard = Guard("module second");
+
+fn main() -> int32
+{
+    local: Guard = Guard("main local");
+    println("main body " + first.name + ", " + second.name);
+    if (local.name == "main local") {
+        nested: Guard = Guard("main nested");
+        return 0;
+    }
+    println("not reached");
+    return 1;
+}
+
+/* EXPECT
+main body module first, module second
+drop main nested
+drop main local
+drop module second
+drop module first
+*/

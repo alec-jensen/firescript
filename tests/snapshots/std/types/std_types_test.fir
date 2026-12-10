@@ -59,9 +59,9 @@ function<T, U> @Pair.Pair(first: T, second: U) -> Pair {
     %5 = copy %4
     %6 = loadvar.Pair this
     storefield %6, "second", %5
-    %7 = loadvar.T first
+    %7 = loadvar.U second
     drop %7
-    %8 = loadvar.U second
+    %8 = loadvar.T first
     drop %8
     %9 = loadvar.Pair this
     ret %9
@@ -132,10 +132,10 @@ function<T> @Option.unwrapOr(this: &Option, default: T) -> T {
     %4 = loadfield.T? %3, "value"
     %5 = copy %4
     local v: T = %5
-    %6 = loadvar.T default
-    drop %6
-    %7 = loadvar.T v
-    ret %7
+    %6 = loadvar.T v
+    %7 = loadvar.T default
+    drop %7
+    ret %6
 }
 
 function<T, E> @Result.Result(value: T?, error: E?, value__hasval: bool, error__hasval: bool) -> Result {
@@ -154,9 +154,9 @@ function<T, E> @Result.Result(value: T?, error: E?, value__hasval: bool, error__
     %8 = loadvar.Result this
     storefield %8, "error", %7
     storefield %8, "error__hasval", %5
-    %9 = loadvar.T? value
+    %9 = loadvar.E? error
     drop %9
-    %10 = loadvar.E? error
+    %10 = loadvar.T? value
     drop %10
     %11 = loadvar.Result this
     ret %11
@@ -217,10 +217,10 @@ function<T, E> @Result.unwrapOr(this: &Result, default: T) -> T {
     %4 = loadfield.T? %3, "value"
     %5 = copy %4
     local v: T = %5
-    %6 = loadvar.T default
-    drop %6
-    %7 = loadvar.T v
-    ret %7
+    %6 = loadvar.T v
+    %7 = loadvar.T default
+    drop %7
+    ret %6
 }
 
 function @main() -> void {

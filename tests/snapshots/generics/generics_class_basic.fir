@@ -47,9 +47,9 @@ function<T, U> @Pair.Pair(first: T, second: U) -> Pair {
     %5 = copy %4
     %6 = loadvar.Pair this
     storefield %6, "second", %5
-    %7 = loadvar.T first
+    %7 = loadvar.U second
     drop %7
-    %8 = loadvar.U second
+    %8 = loadvar.T first
     drop %8
     %9 = loadvar.Pair this
     ret %9

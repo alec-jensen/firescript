@@ -53,26 +53,26 @@ function @main() -> void {
     %1 = loadvar.string s1
     %2 = copy %1
     call @take_ownership(%2 own)
-    %3 = loadvar.string s1
-    drop %3
-    %4 = strconst "world"
-    local s2: string = %4
+    %3 = strconst "world"
+    local s2: string = %3
+    %4 = loadvar.string s2
+    call @borrow_only(%4 borrow)
     %5 = loadvar.string s2
-    call @borrow_only(%5 borrow)
-    %6 = loadvar.string s2
-    call @println(%6 borrow)
-    %7 = loadvar.string s2
-    drop %7
-    %8 = strconst "test"
-    local s3: string = %8
-    %9 = loadvar.string s3
-    %10 = copy %9
-    local s4: string = %10
+    call @println(%5 borrow)
+    %6 = strconst "test"
+    local s3: string = %6
+    %7 = loadvar.string s3
+    %8 = copy %7
+    local s4: string = %8
+    %9 = loadvar.string s4
+    call @println(%9 borrow)
+    %10 = loadvar.string s4
+    drop %10
     %11 = loadvar.string s3
     drop %11
-    %12 = loadvar.string s4
-    call @println(%12 borrow)
-    %13 = loadvar.string s4
+    %12 = loadvar.string s2
+    drop %12
+    %13 = loadvar.string s1
     drop %13
     ret
 }

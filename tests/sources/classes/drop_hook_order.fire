@@ -89,9 +89,6 @@ drop Part one
 after consume
 created d
 9
-drop Derived 9 holding two
-drop Part two
-drop Base 9
 after d
 loop0
 drop Owner loop0 holding loop
@@ -100,4 +97,7 @@ loop1
 drop Owner loop1 holding loop
 drop Part loop
 end
+drop Derived 9 holding two
+drop Part two
+drop Base 9
 */

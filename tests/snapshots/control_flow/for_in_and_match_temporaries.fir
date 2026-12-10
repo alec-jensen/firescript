@@ -138,24 +138,24 @@ function @main() -> void {
     %41 = const.int32 0
     %42 = indexarray.int32 %40, %41
     call @println(%42 borrow)
-    %43 = loadvar.int32[4] uninitialized
-    drop %43
-    %44 = const.int32 1
-    %45 = const.int32 2
-    %46 = const.int32 3
-    %47 = arrayconst.int32[3] [%44, %45, %46]
-    local src: int32[3] = %47
-    %48 = loadvar.int32[3] src
-    %49 = const.int32 3
-    %50 = copy %48, %49
-    local fromExpr: int32[3] = %50
-    %51 = loadvar.int32[3] src
-    drop %51
-    %52 = loadvar.int32[3] fromExpr
-    %53 = const.int32 2
-    %54 = indexarray.int32 %52, %53
-    call @println(%54 borrow)
-    %55 = loadvar.int32[3] fromExpr
+    %43 = const.int32 1
+    %44 = const.int32 2
+    %45 = const.int32 3
+    %46 = arrayconst.int32[3] [%43, %44, %45]
+    local src: int32[3] = %46
+    %47 = loadvar.int32[3] src
+    %48 = const.int32 3
+    %49 = copy %47, %48
+    local fromExpr: int32[3] = %49
+    %50 = loadvar.int32[3] fromExpr
+    %51 = const.int32 2
+    %52 = indexarray.int32 %50, %51
+    call @println(%52 borrow)
+    %53 = loadvar.int32[3] fromExpr
+    drop %53
+    %54 = loadvar.int32[3] src
+    drop %54
+    %55 = loadvar.int32[4] uninitialized
     drop %55
     ret
 

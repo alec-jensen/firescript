@@ -500,11 +500,36 @@ last-use drop placement; inline values are never dropped. For T-IF-05b-7a: remov
 pointer convention; generator functions are excluded from by-address passing (`is_generator`), and arrays of
 inline elements already store structs by value (`lower_index_array`), with `arr[i].f = v` now stored in place.
 
-##### T-IF-05b-6: Drop at end of scope (M) — `todo`
+##### T-IF-05b-6: Drop at end of scope (M) — `done (uncommitted)`
 
 Depends on: T-IF-05b-5. Remove last-use drop placement (`_reorganize_drops`); drop in reverse
 declaration order on every exit.
 **Done:** a guard-style test shows the drop order.
+**Notes for later tasks:** `_reorganize_drops` (and its helpers) are gone; `preprocessor.enable_and_insert_drops`
+appends each `SCOPE` frame's drops at its end and every early exit drains the frames it leaves through
+`_drops_for_frames` (innermost frame first, each frame reversed: value.drop.3/5). A by-value parameter sits in the
+function's outer frame, so it drops after the locals (value.drop.4). `return expr;` drops nothing before the
+statement: every non-transferred tracked name goes, in drop order, into `post_return_drop_names`, which
+`ast_to_fir`'s RETURN_STATEMENT emits after the value is built (a bare `return;` still pre-drops). The return
+expression is still not walked by the preprocessor (unchanged). Module-level variables (value.drop.10): without a
+user `main()` a promoted global is tracked in the root frame like a top-level local (dropped at the end of the
+top-level code and by a top-level `return`); with a user `main()` the preprocessor gives `main` an extra outermost
+frame holding every owned promoted global, so main's exits drop them after its own locals. `ast_to_fir`'s `__drop`
+of a global symbol just emits the `DropInst` (no `_reject_move_of_global`, no move record). Judgement call: a
+binding moved on only some branches of an `if` keeps the existing per-path scheme (a drop at the tail of the branch
+that still holds it), because the ownership verifier requires every path consumed before a join (MAYBE_MOVED at a
+`Ret` is FIRV-O3, a drop of it FIRV-O2); true end-of-scope placement there needs drop flags (a flag local plus a
+verifier-understood conditional drop), a later task. A generator abandoned at a `yield` does not drop its live
+locals (a leak; with last-use placement fewer were live). Existing expectations changed (order only):
+`classes/drop_hook_order.fire`, `classes/unique_and_copy_hooks.fire`, `classes/copy_imported.fire`,
+`memory/move_keyword.fire`; 30 snapshot files regenerated (the drop changes only reorder instructions: drops moved
+to scope ends / after the return value, parameters dropped in reverse; plus the destructor null guard below). Bug
+fixed on the way (module-level drops exposed it): a class `__destroy` ran on a null pointer when a `C?` holding
+`null` was dropped (crash); `ensure_destructor` now returns early for null
+(`nullable/nullable_regression_null_class_drop.fire`). For T-IF-05b-7a: drops are now
+`__drop(name)` statements at scope ends plus `post_return_drop_names`, so in-place (`drop_in_place(slot)`)
+destruction of inline locals can hang off the same points; the per-branch moved-binding drop is still a whole-value
+drop; module-level variables are now dropped (a nullable-class global that was never initialized is a null drop).
 
 ##### T-IF-05b-7a: Inline class layout: locals, parameters, returns (M, riskiest) — `todo`
 

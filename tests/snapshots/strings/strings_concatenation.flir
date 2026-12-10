@@ -28,92 +28,92 @@ func @fs_main() -> void {
     %10 = call.ptr<i8> @impl_fs_rt_str_concat(%8, %9)
     slot greeting: ptr<i8>
     slotstore greeting, %10
-    %11 = slotload.ptr<i8> s1
-    call.void @impl_fs_rt_free(%11)
-    %12 = slotload.ptr<i8> s2
-    call.void @impl_fs_rt_free(%12)
-    %13 = slotload.ptr<i8> greeting
-    call.void @println__string(%13)
-    %14 = slotload.ptr<i8> greeting
-    call.void @impl_fs_rt_free(%14)
-    %15 = strconst "Line 1"
-    %16 = strconst " "
-    %17 = call.ptr<i8> @impl_fs_rt_str_concat(%15, %16)
-    %18 = strconst "Line 2"
-    %19 = call.ptr<i8> @impl_fs_rt_str_concat(%17, %18)
-    %20 = strconst " "
-    %21 = call.ptr<i8> @impl_fs_rt_str_concat(%19, %20)
-    %22 = strconst "Line 3"
-    %23 = call.ptr<i8> @impl_fs_rt_str_concat(%21, %22)
+    %11 = slotload.ptr<i8> greeting
+    call.void @println__string(%11)
+    %12 = strconst "Line 1"
+    %13 = strconst " "
+    %14 = call.ptr<i8> @impl_fs_rt_str_concat(%12, %13)
+    %15 = strconst "Line 2"
+    %16 = call.ptr<i8> @impl_fs_rt_str_concat(%14, %15)
+    %17 = strconst " "
+    %18 = call.ptr<i8> @impl_fs_rt_str_concat(%16, %17)
+    %19 = strconst "Line 3"
+    %20 = call.ptr<i8> @impl_fs_rt_str_concat(%18, %19)
     slot multi: ptr<i8>
-    slotstore multi, %23
-    %24 = slotload.ptr<i8> multi
-    call.void @println__string(%24)
-    %25 = slotload.ptr<i8> multi
-    call.void @impl_fs_rt_free(%25)
-    %26 = const.i32 5
+    slotstore multi, %20
+    %21 = slotload.ptr<i8> multi
+    call.void @println__string(%21)
+    %22 = const.i32 5
     slot count: i32
-    slotstore count, %26
-    %27 = strconst "Count: "
-    %28 = slotload.i32 count
-    %29 = call.ptr<i8> @impl_fs_rt_i32_to_str(%28)
-    %30 = call.ptr<i8> @impl_fs_rt_str_concat(%27, %29)
+    slotstore count, %22
+    %23 = strconst "Count: "
+    %24 = slotload.i32 count
+    %25 = call.ptr<i8> @impl_fs_rt_i32_to_str(%24)
+    %26 = call.ptr<i8> @impl_fs_rt_str_concat(%23, %25)
     slot result: ptr<i8>
-    slotstore result, %30
-    %31 = slotload.ptr<i8> result
-    call.void @println__string(%31)
-    %32 = slotload.ptr<i8> result
-    call.void @impl_fs_rt_free(%32)
-    %33 = strconst "Alice"
+    slotstore result, %26
+    %27 = slotload.ptr<i8> result
+    call.void @println__string(%27)
+    %28 = strconst "Alice"
     slot name: ptr<i8>
-    %34 = call.ptr<i8> @impl_fs_rt_str_dup(%33)
-    slotstore name, %34
-    %35 = strconst "30"
+    %29 = call.ptr<i8> @impl_fs_rt_str_dup(%28)
+    slotstore name, %29
+    %30 = strconst "30"
     slot age_str: ptr<i8>
-    %36 = call.ptr<i8> @impl_fs_rt_str_dup(%35)
-    slotstore age_str, %36
-    %37 = strconst "Name: "
-    %38 = slotload.ptr<i8> name
-    %39 = call.ptr<i8> @impl_fs_rt_str_concat(%37, %38)
-    %40 = strconst ", Age: "
-    %41 = call.ptr<i8> @impl_fs_rt_str_concat(%39, %40)
-    %42 = slotload.ptr<i8> age_str
-    %43 = call.ptr<i8> @impl_fs_rt_str_concat(%41, %42)
+    %31 = call.ptr<i8> @impl_fs_rt_str_dup(%30)
+    slotstore age_str, %31
+    %32 = strconst "Name: "
+    %33 = slotload.ptr<i8> name
+    %34 = call.ptr<i8> @impl_fs_rt_str_concat(%32, %33)
+    %35 = strconst ", Age: "
+    %36 = call.ptr<i8> @impl_fs_rt_str_concat(%34, %35)
+    %37 = slotload.ptr<i8> age_str
+    %38 = call.ptr<i8> @impl_fs_rt_str_concat(%36, %37)
     slot info: ptr<i8>
-    slotstore info, %43
-    %44 = slotload.ptr<i8> name
-    call.void @impl_fs_rt_free(%44)
-    %45 = slotload.ptr<i8> age_str
-    call.void @impl_fs_rt_free(%45)
-    %46 = slotload.ptr<i8> info
-    call.void @println__string(%46)
-    %47 = slotload.ptr<i8> info
-    call.void @impl_fs_rt_free(%47)
-    %48 = strconst ""
+    slotstore info, %38
+    %39 = slotload.ptr<i8> info
+    call.void @println__string(%39)
+    %40 = strconst ""
     slot build: ptr<i8>
-    %49 = call.ptr<i8> @impl_fs_rt_str_dup(%48)
-    slotstore build, %49
+    %41 = call.ptr<i8> @impl_fs_rt_str_dup(%40)
+    slotstore build, %41
+    %42 = slotload.ptr<i8> build
+    %43 = strconst "a"
+    %44 = call.ptr<i8> @impl_fs_rt_str_concat(%42, %43)
+    %45 = slotload.ptr<i8> build
+    call.void @impl_fs_rt_free(%45)
+    slotstore build, %44
+    %46 = slotload.ptr<i8> build
+    %47 = strconst "b"
+    %48 = call.ptr<i8> @impl_fs_rt_str_concat(%46, %47)
+    %49 = slotload.ptr<i8> build
+    call.void @impl_fs_rt_free(%49)
+    slotstore build, %48
     %50 = slotload.ptr<i8> build
-    %51 = strconst "a"
+    %51 = strconst "c"
     %52 = call.ptr<i8> @impl_fs_rt_str_concat(%50, %51)
     %53 = slotload.ptr<i8> build
     call.void @impl_fs_rt_free(%53)
     slotstore build, %52
     %54 = slotload.ptr<i8> build
-    %55 = strconst "b"
-    %56 = call.ptr<i8> @impl_fs_rt_str_concat(%54, %55)
-    %57 = slotload.ptr<i8> build
+    call.void @println__string(%54)
+    %55 = slotload.ptr<i8> build
+    call.void @impl_fs_rt_free(%55)
+    %56 = slotload.ptr<i8> info
+    call.void @impl_fs_rt_free(%56)
+    %57 = slotload.ptr<i8> age_str
     call.void @impl_fs_rt_free(%57)
-    slotstore build, %56
-    %58 = slotload.ptr<i8> build
-    %59 = strconst "c"
-    %60 = call.ptr<i8> @impl_fs_rt_str_concat(%58, %59)
-    %61 = slotload.ptr<i8> build
+    %58 = slotload.ptr<i8> name
+    call.void @impl_fs_rt_free(%58)
+    %59 = slotload.ptr<i8> result
+    call.void @impl_fs_rt_free(%59)
+    %60 = slotload.ptr<i8> multi
+    call.void @impl_fs_rt_free(%60)
+    %61 = slotload.ptr<i8> greeting
     call.void @impl_fs_rt_free(%61)
-    slotstore build, %60
-    %62 = slotload.ptr<i8> build
-    call.void @println__string(%62)
-    %63 = slotload.ptr<i8> build
+    %62 = slotload.ptr<i8> s2
+    call.void @impl_fs_rt_free(%62)
+    %63 = slotload.ptr<i8> s1
     call.void @impl_fs_rt_free(%63)
     ret
 }
@@ -319,6 +319,34 @@ func @impl_fs_rt_str_concat(a: ptr<i8>, b: ptr<i8>) -> ptr<i8> {
     jmp L3
 }
 
+func @println__string(value: ptr<i8>) -> void {
+  L0:
+    %0 = slotload.ptr<i8> value
+    %1 = call.ptr<i8> @impl_fs_rt_str_dup(%0)
+    slot cast_text: ptr<i8>
+    slotstore cast_text, %1
+    %2 = slotload.ptr<i8> cast_text
+    %3 = strconst "\n"
+    %4 = call.ptr<i8> @impl_fs_rt_str_concat(%2, %3)
+    slot text: ptr<i8>
+    slotstore text, %4
+    %5 = slotload.ptr<i8> cast_text
+    call.void @impl_fs_rt_free(%5)
+    %6 = slotload.ptr<i8> text
+    call.void @impl_fs_rt_stdout(%6)
+    %7 = slotload.ptr<i8> text
+    call.void @impl_fs_rt_free(%7)
+    ret
+}
+
+func @impl_fs_rt_i32_to_str(v: i32) -> ptr<i8> {
+  L0:
+    %0 = slotload.i32 v
+    %1 = cvt.i32_to_i64 %0
+    %2 = call.ptr<i8> @impl_fs_rt_i64_to_str(%1)
+    ret %2
+}
+
 func @impl_fs_rt_free(p: ptr<i8>) -> void {
   L0:
     %0 = slotload.ptr<i8> p
@@ -347,34 +375,6 @@ func @impl_fs_rt_free(p: ptr<i8>) -> void {
     %9 = slotload.u64 addr
     %10 = call.u32 @HeapFree(%7, %8, %9)
     jmp L3
-}
-
-func @println__string(value: ptr<i8>) -> void {
-  L0:
-    %0 = slotload.ptr<i8> value
-    %1 = call.ptr<i8> @impl_fs_rt_str_dup(%0)
-    slot cast_text: ptr<i8>
-    slotstore cast_text, %1
-    %2 = slotload.ptr<i8> cast_text
-    %3 = strconst "\n"
-    %4 = call.ptr<i8> @impl_fs_rt_str_concat(%2, %3)
-    slot text: ptr<i8>
-    slotstore text, %4
-    %5 = slotload.ptr<i8> cast_text
-    call.void @impl_fs_rt_free(%5)
-    %6 = slotload.ptr<i8> text
-    call.void @impl_fs_rt_stdout(%6)
-    %7 = slotload.ptr<i8> text
-    call.void @impl_fs_rt_free(%7)
-    ret
-}
-
-func @impl_fs_rt_i32_to_str(v: i32) -> ptr<i8> {
-  L0:
-    %0 = slotload.i32 v
-    %1 = cvt.i32_to_i64 %0
-    %2 = call.ptr<i8> @impl_fs_rt_i64_to_str(%1)
-    ret %2
 }
 
 func @rt_str_len_addr(addr: u64) -> u64 {
@@ -803,6 +803,92 @@ func @rt_reg_add(p: u64) -> void {
     jmp L7
 }
 
+func @impl_fs_rt_stdout(s: ptr<i8>) -> void {
+  L0:
+    %0 = slotload.ptr<i8> s
+    %1 = cvt.ptr_to_u64 %0
+    slot addr: u64
+    slotstore addr, %1
+    %2 = slotload.u64 addr
+    %3 = const.u64 0
+    %4 = eq.u64 %2, %3
+    br %4, L2, L1
+
+  L1:
+    %5 = slotload.u64 addr
+    %6 = call.u64 @rt_str_len_addr(%5)
+    slot len: u64
+    slotstore len, %6
+    %7 = slotload.u64 len
+    %8 = const.u64 0
+    %9 = eq.u64 %7, %8
+    br %9, L4, L3
+
+  L2:
+    ret
+
+  L3:
+    %10 = const.i32 11
+    %11 = const.i32 -11
+    %12 = call.u64 @GetStdHandle(%11)
+    slot handle: u64
+    slotstore handle, %12
+    %13 = call.u64 @rt_state()
+    slot state: u64
+    slotstore state, %13
+    %14 = slotload.u64 handle
+    %15 = slotload.u64 addr
+    %16 = slotload.u64 len
+    %17 = cvt.u64_to_u32 %16
+    %18 = slotload.u64 state
+    %19 = const.u64 32
+    %20 = ovf_add.u64 %18, %19
+    br %20, L5, L6
+
+  L4:
+    ret
+
+  L5:
+    %21 = const.i32 1
+    %22 = strconst "addition on uint64"
+    %23 = const.i64 0
+    %24 = const.i64 0
+    call.void @impl_fs_rt_trap(%21, %22, %23, %24)
+    unreachable
+
+  L6:
+    %25 = add.u64 %18, %19
+    %26 = const.u64 0
+    %27 = call.i32 @WriteFile(%14, %15, %17, %25, %26)
+    ret
+}
+
+func @impl_fs_rt_i64_to_str(v: i64) -> ptr<i8> {
+  L0:
+    %0 = slotload.i64 v
+    %1 = const.i64 0
+    %2 = lt.i64 %0, %1
+    br %2, L2, L1
+
+  L1:
+    %3 = slotload.i64 v
+    %4 = cvt.i64_to_u64 %3
+    %5 = bconst false
+    %6 = call.ptr<i8> @rt_u64_to_str_impl(%4, %5)
+    ret %6
+
+  L2:
+    %7 = slotload.i64 v
+    %8 = cvt.i64_to_u64 %7
+    %9 = call.u64 @rt_neg_u64(%8)
+    slot magnitude: u64
+    slotstore magnitude, %9
+    %10 = slotload.u64 magnitude
+    %11 = bconst true
+    %12 = call.ptr<i8> @rt_u64_to_str_impl(%10, %11)
+    ret %12
+}
+
 func @rt_reg_remove(p: u64) -> bool {
   L0:
     %0 = slotload.u64 p
@@ -1082,92 +1168,6 @@ func @rt_heap() -> u64 {
     %2 = cvt.u64_to_ptr %1
     %3 = load.u64 %2, 0
     ret %3
-}
-
-func @impl_fs_rt_stdout(s: ptr<i8>) -> void {
-  L0:
-    %0 = slotload.ptr<i8> s
-    %1 = cvt.ptr_to_u64 %0
-    slot addr: u64
-    slotstore addr, %1
-    %2 = slotload.u64 addr
-    %3 = const.u64 0
-    %4 = eq.u64 %2, %3
-    br %4, L2, L1
-
-  L1:
-    %5 = slotload.u64 addr
-    %6 = call.u64 @rt_str_len_addr(%5)
-    slot len: u64
-    slotstore len, %6
-    %7 = slotload.u64 len
-    %8 = const.u64 0
-    %9 = eq.u64 %7, %8
-    br %9, L4, L3
-
-  L2:
-    ret
-
-  L3:
-    %10 = const.i32 11
-    %11 = const.i32 -11
-    %12 = call.u64 @GetStdHandle(%11)
-    slot handle: u64
-    slotstore handle, %12
-    %13 = call.u64 @rt_state()
-    slot state: u64
-    slotstore state, %13
-    %14 = slotload.u64 handle
-    %15 = slotload.u64 addr
-    %16 = slotload.u64 len
-    %17 = cvt.u64_to_u32 %16
-    %18 = slotload.u64 state
-    %19 = const.u64 32
-    %20 = ovf_add.u64 %18, %19
-    br %20, L5, L6
-
-  L4:
-    ret
-
-  L5:
-    %21 = const.i32 1
-    %22 = strconst "addition on uint64"
-    %23 = const.i64 0
-    %24 = const.i64 0
-    call.void @impl_fs_rt_trap(%21, %22, %23, %24)
-    unreachable
-
-  L6:
-    %25 = add.u64 %18, %19
-    %26 = const.u64 0
-    %27 = call.i32 @WriteFile(%14, %15, %17, %25, %26)
-    ret
-}
-
-func @impl_fs_rt_i64_to_str(v: i64) -> ptr<i8> {
-  L0:
-    %0 = slotload.i64 v
-    %1 = const.i64 0
-    %2 = lt.i64 %0, %1
-    br %2, L2, L1
-
-  L1:
-    %3 = slotload.i64 v
-    %4 = cvt.i64_to_u64 %3
-    %5 = bconst false
-    %6 = call.ptr<i8> @rt_u64_to_str_impl(%4, %5)
-    ret %6
-
-  L2:
-    %7 = slotload.i64 v
-    %8 = cvt.i64_to_u64 %7
-    %9 = call.u64 @rt_neg_u64(%8)
-    slot magnitude: u64
-    slotstore magnitude, %9
-    %10 = slotload.u64 magnitude
-    %11 = bconst true
-    %12 = call.ptr<i8> @rt_u64_to_str_impl(%10, %11)
-    ret %12
 }
 
 func @rt_trap_write_stderr(addr: u64) -> void {

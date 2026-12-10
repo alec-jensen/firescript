@@ -35,18 +35,27 @@ func @fs_main() -> void {
 func @Pair__int32_string__destroy(self: ptr<Pair__int32_string>) -> void {
   L0:
     %0 = slotload.ptr<Pair__int32_string> self
-    %1 = load.ptr<i8> %0, 8
-    %2 = nullconst
-    %3 = ne.ptr %1, %2
-    br %3, L1, L2
+    %1 = nullconst
+    %2 = ne.ptr %0, %1
+    br %2, L1, L2
 
   L1:
-    call.void @impl_fs_rt_free(%1)
-    jmp L2
+    %3 = slotload.ptr<Pair__int32_string> self
+    %4 = load.ptr<i8> %3, 8
+    %5 = nullconst
+    %6 = ne.ptr %4, %5
+    br %6, L3, L4
 
   L2:
-    %4 = slotload.ptr<Pair__int32_string> self
+    ret
+
+  L3:
     call.void @impl_fs_rt_free(%4)
+    jmp L4
+
+  L4:
+    %7 = slotload.ptr<Pair__int32_string> self
+    call.void @impl_fs_rt_free(%7)
     ret
 }
 
@@ -75,9 +84,9 @@ func @Pair__Pair__int32_string(first: i32, second: ptr<i8>) -> ptr<Pair__int32_s
     %8 = slotload.ptr<i8> __cpstr1
     %9 = slotload.ptr<Pair__int32_string> this
     store.ptr<i8> %9, 8, %8
-    %10 = slotload.i32 first
-    %11 = slotload.ptr<i8> second
-    call.void @impl_fs_rt_free(%11)
+    %10 = slotload.ptr<i8> second
+    call.void @impl_fs_rt_free(%10)
+    %11 = slotload.i32 first
     %12 = slotload.ptr<Pair__int32_string> this
     ret %12
 }

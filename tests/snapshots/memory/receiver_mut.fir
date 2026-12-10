@@ -91,9 +91,9 @@ function @Pair.Pair(a: string, b: string) -> Pair {
     %5 = copy %4
     %6 = loadvar.Pair this
     storefield %6, "second", %5
-    %7 = loadvar.string a
+    %7 = loadvar.string b
     drop %7
-    %8 = loadvar.string b
+    %8 = loadvar.string a
     drop %8
     %9 = loadvar.Pair this
     ret %9

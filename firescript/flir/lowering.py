@@ -2249,6 +2249,17 @@ class FIRToFLIRLowering:
         ctx.block = block
         ctx.slot_types["self"] = ptr_to(struct_name)
 
+        # A nullable class value that holds null (a `C?` local or module-level variable) is
+        # dropped like any other: nothing to do.
+        self_ptr = ctx.emit(SlotLoad("self", ptr_to(struct_name)))
+        non_null = ctx.emit(BinOp("ne", PTR, self_ptr, ctx.emit(ConstNull()), BOOL))
+        work_block = func.new_block()
+        null_block = func.new_block()
+        ctx.emit(Br(non_null, work_block.id, null_block.id))
+        ctx.block = null_block
+        ctx.emit(Ret())
+        ctx.block = work_block
+
         owns_elements_map = self._owns_elements_fields(type_def)
 
         for step in self._destructor_steps(type_def):

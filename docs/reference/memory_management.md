@@ -16,8 +16,8 @@ This page is layered: first core concepts, then detailed rules. Other documentat
 2. `a = b` and by-value arguments copy; `move x` transfers ownership and the previous binding becomes invalid
 3. Borrowing (`&T` read-only, `&mut T` mutable) works for every type; it does not transfer ownership
 4. Plain data is copied bitwise and never dropped
-5. The compiler performs last-use analysis to place deterministic drop points for values that need cleanup
-6. Scope exit drops any remaining values that need cleanup
+5. A value that needs cleanup is dropped at the end of the scope that declares it (in reverse declaration order, and on every early exit), not after its last use
+6. Module-level variables are dropped at normal program end, in reverse declaration order
 7. Explicit duplication: `x.copy()` makes an independent deep copy of any value that is not move-only ([IMPLEMENTED]; see [Classes](./classes.md))
 
 ## Terminology
@@ -47,8 +47,7 @@ Duplicating a value explicitly is `x.copy()` [IMPLEMENTED]: it returns an indepe
 ### 2. Regions and Lifetimes
 
 - Each lexical scope defines a region. An owned value lives in the region of its current owner.
-- On scope exit, all owned values remaining in the region are dropped (reverse creation order).
-- The compiler performs last-use analysis and inserts earlier drops when safe.
+- On scope exit, all owned values remaining in the region are dropped (reverse declaration order). See [Drop timing](#drop-timing).
 - Plain-data values have no lifetime actions; they are ignored by drop logic.
 
 Moving a value transfers it to the destination region:
@@ -125,19 +124,44 @@ field or element of one is allowed (the copy is owned). A temporary produced by 
 ### 6. Destruction and `Drop`
 
 - A class may define a `drop(&mut this)` hook; see [classes](classes.md). User code never calls a drop: the language does, and the standard library's internal `__drop` (not callable from user code) is the compiler-inserted form.
-- Drops occur deterministically:
-  - At last use (if provable).
-  - At scope exit.
-  - Along all control-flow exits (return, break, exception).
+- Drops occur deterministically at the end of the value's scope; see [Drop timing](#drop-timing).
 - Moves prevent duplicate drops (previous binding invalidated).
 - Plain-data values never have drops.
 
-Example (illustrative — user-defined `drop` is planned):
+#### Drop timing [IMPLEMENTED]
+
+A value is dropped at the **end of the scope that declares it**, not after its last use, so a guard-style
+type (a class whose `drop` hook is the point, never used again after it is created) works:
+
+- Bindings declared in the same block are dropped at the end of that block in **reverse declaration order**.
+  By-value parameters are dropped after all of the function's locals, in reverse order.
+- Leaving scopes early drops every binding of every scope being left, innermost scope first: `return`
+  (after the return value has been evaluated; a returned local, `return x;` or `return move x;`, is moved out
+  and not dropped), `break` and `continue` (the loop body's bindings, each iteration). Each loop iteration
+  drops that iteration's bindings at the end of the body.
+- A moved-out binding (`move x`) is not dropped. A binding moved out on only some branches of an `if` is
+  dropped exactly once on the others, at the end of the branch that keeps it (not yet at the end of its own
+  scope: that needs drop flags, [PLANNED]).
+- Assigning a new value to a binding drops the old value at the assignment, after the right-hand side is
+  evaluated.
+- Module-level variables are dropped at normal program end (the end of the top-level code, or the return
+  from `main()`), in reverse declaration order. Ending through `exit()` or a trap runs no drops.
+- Locals of a generator body follow the same rules while it runs; a generator abandoned at a `yield` (a
+  `for-in` left with `break`) does not drop the locals still live there [PLANNED].
+- Temporaries (an unnamed call result used only as a receiver or operand) are dropped at the end of the full
+  statement [PLANNED]; today some of them leak.
 
 ```firescript
-f: File = File("log.txt");
-f.writeAll("hello");
-// f dropped here even on early return; a future File.drop could close a held descriptor.
+unique class Guard {
+    public name: string;
+    fn drop(&mut this) { println("drop " + this.name); }
+}
+
+fn work() -> void {
+    a: Guard = Guard("a");
+    b: Guard = Guard("b");
+    println("working");
+}   // prints "working", then "drop b", then "drop a"
 ```
 
 ### 7. Method Receivers
@@ -160,11 +184,11 @@ fn upgrade(this) -> Account {
 acct = acct.upgrade(); // rebind because ownership moved and was returned
 ```
 
-### 8. Control Flow and Last Use
+### 8. Control Flow
 
-- Conditional joins: if both branches use a value, drop inserted after merge; otherwise at last branch that uses it.
-- Loops: Values used across iterations drop after loop. Iteration-temporary owned values drop at iteration end.
-- Plain-data values are ignored by last-use logic.
+- Drops follow scopes, not uses: see [Drop timing](#drop-timing).
+- Loops: a binding declared in the loop body is dropped at the end of each iteration (and on `break` / `continue`); one declared before the loop is dropped at the end of its own scope.
+- Plain-data values are never dropped.
 
 ### 9. Conversions and Sharing
 
@@ -198,7 +222,7 @@ class Vec2 {
 
 ## Examples
 
-The following examples illustrate planned semantics. Some features (e.g., full last-use optimization) may not yet be implemented.
+The following examples carry their own status markers.
 
 ### Example: Copy vs Move [IMPLEMENTED]
 

@@ -35,9 +35,9 @@ function<T> @modT(a: T, b: T) -> T {
     %0 = loadvar.T a
     %1 = loadvar.T b
     %2 = binop "%", %0, %1
-    %3 = loadvar.T a
+    %3 = loadvar.T b
     drop %3
-    %4 = loadvar.T b
+    %4 = loadvar.T a
     drop %4
     ret %2
 }

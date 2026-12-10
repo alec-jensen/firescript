@@ -47,9 +47,9 @@ function @Config.Config(host: string, port: string) -> Config {
     %5 = copy %4
     %6 = loadvar.Config this
     storefield %6, "port", %5
-    %7 = loadvar.string host
+    %7 = loadvar.string port
     drop %7
-    %8 = loadvar.string port
+    %8 = loadvar.string host
     drop %8
     %9 = loadvar.Config this
     ret %9
@@ -93,76 +93,76 @@ function @main() -> void {
     %6 = loadvar.Config c1
     %7 = mcall.string %6, "address"()
     call @println(%7 borrow)
-    %8 = loadvar.Config c1
-    drop %8
-    %9 = loadvar.Config c2
-    %10 = mcall.string %9, "address"()
-    call @println(%10 borrow)
-    %11 = loadvar.Config c2
-    drop %11
-    %12 = strconst "first"
-    local a: string? = %12
-    %13 = nullconst string?
-    local b: string? = %13
-    %14 = strconst "third"
-    local c: string? = %14
-    %15 = const.int32 0
-    local count: int32 = %15
-    %16 = loadvar.string? a
-    %17 = nullconst string?
-    %18 = binop "!=", %16, %17
-    br %18, L2, L1
+    %8 = loadvar.Config c2
+    %9 = mcall.string %8, "address"()
+    call @println(%9 borrow)
+    %10 = strconst "first"
+    local a: string? = %10
+    %11 = nullconst string?
+    local b: string? = %11
+    %12 = strconst "third"
+    local c: string? = %12
+    %13 = const.int32 0
+    local count: int32 = %13
+    %14 = loadvar.string? a
+    %15 = nullconst string?
+    %16 = binop "!=", %14, %15
+    br %16, L2, L1
 
   L1:
-    %19 = loadvar.string? a
-    drop %19
-    %20 = loadvar.string? b
-    %21 = nullconst string?
-    %22 = binop "!=", %20, %21
-    br %22, L4, L3
+    %17 = loadvar.string? b
+    %18 = nullconst string?
+    %19 = binop "!=", %17, %18
+    br %19, L4, L3
 
   L2:
-    %23 = loadvar.int32 count
-    %24 = const.int32 1
-    %25 = binop "+", %23, %24
-    storevar count, %25
+    %20 = loadvar.int32 count
+    %21 = const.int32 1
+    %22 = binop "+", %20, %21
+    storevar count, %22
     jmp L1
 
   L3:
-    %26 = loadvar.string? b
-    drop %26
-    %27 = loadvar.string? c
-    %28 = nullconst string?
-    %29 = binop "!=", %27, %28
-    br %29, L6, L5
+    %23 = loadvar.string? c
+    %24 = nullconst string?
+    %25 = binop "!=", %23, %24
+    br %25, L6, L5
 
   L4:
-    %30 = loadvar.int32 count
-    %31 = const.int32 1
-    %32 = binop "+", %30, %31
-    storevar count, %32
+    %26 = loadvar.int32 count
+    %27 = const.int32 1
+    %28 = binop "+", %26, %27
+    storevar count, %28
     jmp L3
 
   L5:
-    %33 = loadvar.string? c
-    drop %33
-    %34 = loadvar.int32 count
-    call @println(%34 borrow)
-    %35 = nullconst string?
-    local val: string? = %35
+    %29 = loadvar.int32 count
+    call @println(%29 borrow)
+    %30 = nullconst string?
+    local val: string? = %30
+    %31 = loadvar.string? val
+    %32 = nullconst string?
+    %33 = binop "==", %31, %32
+    call @println(%33 borrow)
+    %34 = strconst "assigned"
+    %35 = loadvar.string? val
+    drop %35
+    storevar val, %34
     %36 = loadvar.string? val
     %37 = nullconst string?
-    %38 = binop "==", %36, %37
+    %38 = binop "!=", %36, %37
     call @println(%38 borrow)
-    %39 = strconst "assigned"
-    %40 = loadvar.string? val
+    %39 = loadvar.string? val
+    drop %39
+    %40 = loadvar.string? c
     drop %40
-    storevar val, %39
-    %41 = loadvar.string? val
-    %42 = nullconst string?
-    %43 = binop "!=", %41, %42
-    call @println(%43 borrow)
-    %44 = loadvar.string? val
+    %41 = loadvar.string? b
+    drop %41
+    %42 = loadvar.string? a
+    drop %42
+    %43 = loadvar.Config c2
+    drop %43
+    %44 = loadvar.Config c1
     drop %44
     ret
 

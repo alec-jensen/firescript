@@ -46,43 +46,43 @@ func @fs_main() -> void {
   L2:
     %6 = slotload.ptr<i8> __cpstr1
     call.void @take_ownership(%6)
-    %7 = slotload.ptr<i8> s1
-    call.void @impl_fs_rt_free(%7)
-    %8 = strconst "world"
+    %7 = strconst "world"
     slot s2: ptr<i8>
-    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%8)
-    slotstore s2, %9
+    %8 = call.ptr<i8> @impl_fs_rt_str_dup(%7)
+    slotstore s2, %8
+    %9 = slotload.ptr<i8> s2
+    call.void @borrow_only(%9)
     %10 = slotload.ptr<i8> s2
-    call.void @borrow_only(%10)
-    %11 = slotload.ptr<i8> s2
-    call.void @println__string(%11)
-    %12 = slotload.ptr<i8> s2
-    call.void @impl_fs_rt_free(%12)
-    %13 = strconst "test"
+    call.void @println__string(%10)
+    %11 = strconst "test"
     slot s3: ptr<i8>
-    %14 = call.ptr<i8> @impl_fs_rt_str_dup(%13)
-    slotstore s3, %14
-    %15 = slotload.ptr<i8> s3
+    %12 = call.ptr<i8> @impl_fs_rt_str_dup(%11)
+    slotstore s3, %12
+    %13 = slotload.ptr<i8> s3
     slot __cpstr2: ptr<i8>
-    slotstore __cpstr2, %15
-    %16 = nullconst
-    %17 = ne.ptr %15, %16
-    br %17, L3, L4
+    slotstore __cpstr2, %13
+    %14 = nullconst
+    %15 = ne.ptr %13, %14
+    br %15, L3, L4
 
   L3:
-    %18 = call.ptr<i8> @impl_fs_rt_str_dup(%15)
-    slotstore __cpstr2, %18
+    %16 = call.ptr<i8> @impl_fs_rt_str_dup(%13)
+    slotstore __cpstr2, %16
     jmp L4
 
   L4:
-    %19 = slotload.ptr<i8> __cpstr2
+    %17 = slotload.ptr<i8> __cpstr2
     slot s4: ptr<i8>
-    slotstore s4, %19
+    slotstore s4, %17
+    %18 = slotload.ptr<i8> s4
+    call.void @println__string(%18)
+    %19 = slotload.ptr<i8> s4
+    call.void @impl_fs_rt_free(%19)
     %20 = slotload.ptr<i8> s3
     call.void @impl_fs_rt_free(%20)
-    %21 = slotload.ptr<i8> s4
-    call.void @println__string(%21)
-    %22 = slotload.ptr<i8> s4
+    %21 = slotload.ptr<i8> s2
+    call.void @impl_fs_rt_free(%21)
+    %22 = slotload.ptr<i8> s1
     call.void @impl_fs_rt_free(%22)
     ret
 }

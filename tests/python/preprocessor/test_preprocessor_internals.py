@@ -1,6 +1,6 @@
 """Direct unit tests for firescript/preprocessor.py's internal helpers and
 enable_and_insert_drops()'s less-common branches (directive-already-present,
-`_mentions_var` recursion, drop_call var_name matching, return-expression
+end-of-scope drop order, return-expression
 transfer detection through function/constructor borrow flags, implicit
 declaration inference from a method call, and a C-style for-loop clause
 omitted (None) mid-list). Hand-builds ASTNode trees directly, following the
@@ -60,8 +60,17 @@ def _post_return_drop_names(root: ASTNode) -> list:
     return list(getattr(find(root), "post_return_drop_names", []))
 
 
+def _is_drop_of(node: ASTNode, var_name: str) -> bool:
+    return (
+        node.node_type == NodeTypes.FUNCTION_CALL
+        and node.name == "__drop"
+        and bool(node.children)
+        and node.children[0].name == var_name
+    )
+
+
 def _has_drop(node: ASTNode, var_name: str) -> bool:
-    if pp._is_drop_call(node, var_name):
+    if _is_drop_of(node, var_name):
         return True
     return any(_has_drop(c, var_name) for c in node.children if c is not None)
 
@@ -78,21 +87,42 @@ def test_enable_and_insert_drops_does_not_duplicate_existing_directive():
     t.require_eq(directive_count, 1)
 
 
-# --- _mentions_var ------------------------------------------------------------
+# --- end-of-scope drop placement (value.drop.2-5) ------------------------------
 
-def test_mentions_var_direct_nested_and_absent():
-    t.require(pp._mentions_var(_ident("target"), "target") is True)
-    nested = _scope([_scope([_ident("target")])])
-    t.require(pp._mentions_var(nested, "target") is True)
-    t.require(pp._mentions_var(_scope([_ident("other_var")]), "not_here") is False)
+def _drop_names(statements) -> list:
+    return [
+        s.children[0].name
+        for s in statements
+        if s is not None and s.node_type == NodeTypes.FUNCTION_CALL and s.name == "__drop"
+    ]
 
 
-# --- _is_drop_call with var_name ----------------------------------------------
+def test_scope_drops_at_end_in_reverse_declaration_order():
+    """`{ a = ..; b = ..; use(a); }`: both drops come after the last statement (not after
+    a's last use), b before a."""
+    use_a = ASTNode(NodeTypes.FUNCTION_CALL, None, "use", [_ident("a", "string")], 0)
+    body = _scope([_owned_decl("a", _string_literal("x")), _owned_decl("b", _string_literal("y")), use_a])
+    func = ASTNode(NodeTypes.FUNCTION_DEFINITION, None, "f", [body], 0, return_type="void")
+    result = enable_and_insert_drops(_root([func]))
+    f = next(c for c in result.children if c.name == "f")
+    stmts = f.children[-1].children
+    t.require_eq(stmts[2].name, "use")
+    t.require_eq(_drop_names(stmts[3:]), ["b", "a"])
 
-def test_is_drop_call_matches_var_name():
-    drop_call = pp._make_drop_call("x", "string", False)
-    t.require(pp._is_drop_call(drop_call, "x") is True)
-    t.require(pp._is_drop_call(drop_call, "y") is False)
+
+def test_return_drops_after_value_innermost_first():
+    """`a = ..; { b = ..; return f(a); }`: nothing is dropped before the return; b then a
+    are dropped after its value is built."""
+    call = ASTNode(NodeTypes.FUNCTION_CALL, None, "g", [_ident("a", "string")], 0)
+    ret = ASTNode(NodeTypes.RETURN_STATEMENT, None, "return", [call], 0)
+    inner = _scope([_owned_decl("b", _string_literal("y")), ret])
+    body = _scope([_owned_decl("a", _string_literal("x")), inner])
+    func = ASTNode(NodeTypes.FUNCTION_DEFINITION, None, "f", [body], 0, return_type="string")
+    result = enable_and_insert_drops(_root([func]))
+    f = next(c for c in result.children if c.name == "f")
+    t.require_eq(_post_return_drop_names(f), ["b", "a"])
+    wrap = f.children[-1].children[1].children[1]
+    t.require_eq(_drop_names(wrap.children), [])
 
 
 # --- return-expression FUNCTION_CALL / CONSTRUCTOR_CALL walk with borrow flags

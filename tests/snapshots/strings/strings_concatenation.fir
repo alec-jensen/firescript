@@ -44,82 +44,82 @@ function @main() -> void {
     %7 = strconst "!"
     %8 = binop "+", %6, %7
     local greeting: string = %8
-    %9 = loadvar.string s1
-    drop %9
-    %10 = loadvar.string s2
-    drop %10
-    %11 = loadvar.string greeting
-    call @println(%11 borrow)
-    %12 = loadvar.string greeting
-    drop %12
-    %13 = strconst "Line 1"
-    %14 = strconst " "
-    %15 = binop "+", %13, %14
-    %16 = strconst "Line 2"
-    %17 = binop "+", %15, %16
-    %18 = strconst " "
-    %19 = binop "+", %17, %18
-    %20 = strconst "Line 3"
-    %21 = binop "+", %19, %20
-    local multi: string = %21
-    %22 = loadvar.string multi
-    call @println(%22 borrow)
-    %23 = loadvar.string multi
-    drop %23
-    %24 = const.int32 5
-    local count: int32 = %24
-    %25 = strconst "Count: "
-    %26 = loadvar.int32 count
-    %27 = cast.string %26
-    %28 = binop "+", %25, %27
-    local result: string = %28
-    %29 = loadvar.string result
-    call @println(%29 borrow)
-    %30 = loadvar.string result
-    drop %30
-    %31 = strconst "Alice"
-    local name: string = %31
-    %32 = strconst "30"
-    local age_str: string = %32
-    %33 = strconst "Name: "
-    %34 = loadvar.string name
-    %35 = binop "+", %33, %34
-    %36 = strconst ", Age: "
-    %37 = binop "+", %35, %36
-    %38 = loadvar.string age_str
+    %9 = loadvar.string greeting
+    call @println(%9 borrow)
+    %10 = strconst "Line 1"
+    %11 = strconst " "
+    %12 = binop "+", %10, %11
+    %13 = strconst "Line 2"
+    %14 = binop "+", %12, %13
+    %15 = strconst " "
+    %16 = binop "+", %14, %15
+    %17 = strconst "Line 3"
+    %18 = binop "+", %16, %17
+    local multi: string = %18
+    %19 = loadvar.string multi
+    call @println(%19 borrow)
+    %20 = const.int32 5
+    local count: int32 = %20
+    %21 = strconst "Count: "
+    %22 = loadvar.int32 count
+    %23 = cast.string %22
+    %24 = binop "+", %21, %23
+    local result: string = %24
+    %25 = loadvar.string result
+    call @println(%25 borrow)
+    %26 = strconst "Alice"
+    local name: string = %26
+    %27 = strconst "30"
+    local age_str: string = %27
+    %28 = strconst "Name: "
+    %29 = loadvar.string name
+    %30 = binop "+", %28, %29
+    %31 = strconst ", Age: "
+    %32 = binop "+", %30, %31
+    %33 = loadvar.string age_str
+    %34 = binop "+", %32, %33
+    local info: string = %34
+    %35 = loadvar.string info
+    call @println(%35 borrow)
+    %36 = strconst ""
+    local build: string = %36
+    %37 = loadvar.string build
+    %38 = strconst "a"
     %39 = binop "+", %37, %38
-    local info: string = %39
-    %40 = loadvar.string name
+    %40 = loadvar.string build
     drop %40
-    %41 = loadvar.string age_str
-    drop %41
-    %42 = loadvar.string info
-    call @println(%42 borrow)
-    %43 = loadvar.string info
-    drop %43
-    %44 = strconst ""
-    local build: string = %44
+    storevar build, %39
+    %41 = loadvar.string build
+    %42 = strconst "b"
+    %43 = binop "+", %41, %42
+    %44 = loadvar.string build
+    drop %44
+    storevar build, %43
     %45 = loadvar.string build
-    %46 = strconst "a"
+    %46 = strconst "c"
     %47 = binop "+", %45, %46
     %48 = loadvar.string build
     drop %48
     storevar build, %47
     %49 = loadvar.string build
-    %50 = strconst "b"
-    %51 = binop "+", %49, %50
-    %52 = loadvar.string build
+    call @println(%49 borrow)
+    %50 = loadvar.string build
+    drop %50
+    %51 = loadvar.string info
+    drop %51
+    %52 = loadvar.string age_str
     drop %52
-    storevar build, %51
-    %53 = loadvar.string build
-    %54 = strconst "c"
-    %55 = binop "+", %53, %54
-    %56 = loadvar.string build
+    %53 = loadvar.string name
+    drop %53
+    %54 = loadvar.string result
+    drop %54
+    %55 = loadvar.string multi
+    drop %55
+    %56 = loadvar.string greeting
     drop %56
-    storevar build, %55
-    %57 = loadvar.string build
-    call @println(%57 borrow)
-    %58 = loadvar.string build
+    %57 = loadvar.string s2
+    drop %57
+    %58 = loadvar.string s1
     drop %58
     ret
 }

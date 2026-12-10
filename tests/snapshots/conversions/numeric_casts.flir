@@ -5117,11 +5117,11 @@ func @f128_str_dup(s: ptr<i8>) -> ptr<i8> {
     %36 = const.u8 0
     %37 = cvt.u64_to_ptr %35
     store.u8 %37, 0, %36
-    %38 = slotload.ptr<i8> s
-    call.void @impl_fs_rt_free(%38)
-    %39 = slotload.u64 dst
-    %40 = cvt.u64_to_ptr %39
-    ret %40
+    %38 = slotload.u64 dst
+    %39 = cvt.u64_to_ptr %38
+    %40 = slotload.ptr<i8> s
+    call.void @impl_fs_rt_free(%40)
+    ret %39
 }
 
 func @rt_f128_decimal(mant_hi: u64, mant_lo: u64, bexp: i64) -> u64 {

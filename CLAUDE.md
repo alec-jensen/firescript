@@ -188,7 +188,7 @@ The table below reflects the **current implementation status** of major language
 | Explicit module exports (private by default) | [IMPLEMENTED] |
 | Ownership model (copies, moves, borrows; derived value kinds) | [IMPLEMENTED] |
 | `a = b` and by-value arguments copy (`move x` hands over; move-only values are `FS-VAL-0001`) | [IMPLEMENTED] for bare locals and parameters; field/element/payload reads still alias [PLANNED] |
-| Deterministic drop / destructor insertion | [IMPLEMENTED] |
+| Deterministic drop / destructor insertion (at end of scope, reverse declaration order, on every early exit; module-level variables at program end) | [IMPLEMENTED] (drop flags for a value moved on some branches only, and temporaries at end of statement [PLANNED]) |
 | Reading a field, array element or enum payload by value copies it (`copy`, not an alias) | [IMPLEMENTED] |
 | `@firescript/std.io` (`print`, `println`) | [IMPLEMENTED] |
 | `@firescript/std.math` | [IMPLEMENTED] |

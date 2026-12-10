@@ -1,0 +1,50 @@
+// Regression: dropping a nullable class value that holds null (a local at the end of its scope, a
+// module-level variable at program end) called the class's destructor on a null pointer and
+// crashed; a null value is now skipped and a non-null one is dropped once.
+import @firescript/std.io.println;
+
+class Box
+{
+    public name: string;
+}
+
+unique class Guard
+{
+    public name: string;
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.name);
+    }
+}
+
+empty: Box? = null;
+emptyGuard: Guard? = null;
+fullGuard: Guard? = Guard("global");
+
+fn locals() -> void
+{
+    l: Box? = null;
+    g: Guard? = null;
+    h: Guard? = Guard("local");
+    println("locals end");
+}
+
+fn show() -> void
+{
+    if (empty == null && emptyGuard == null) {
+        println("globals null");
+    }
+}
+
+locals();
+show();
+println("end");
+
+/* EXPECT
+locals end
+drop local
+globals null
+end
+drop global
+*/

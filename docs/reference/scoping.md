@@ -135,10 +135,10 @@ println(counter);            // 1
 How they behave:
 
 - **Initialization.** A global's initializer runs as part of the top-level code, at the declaration's own position (in declaration order). If the program defines its own `main()`, the initializers of *all* top-level variable declarations still run, in declaration order, before `main`'s body; any other top-level statement is ignored when `main()` exists. `const` strings are initialized before any other code.
-- **Lifetime.** Globals live for the whole program. An owned global (string, array, class instance) is never implicitly dropped at the end of the program.
+- **Lifetime.** Globals live for the whole program. An owned global (string, array, class instance) is dropped at normal program end (the end of the top-level code, or the return from `main()`), in reverse declaration order [IMPLEMENTED].
 - **Reassignment.** Assigning to an owned global frees its previous value, like any other owned variable.
 - **No moving out.** Because a global stays alive, an owned global cannot be moved out of: assigning it to another variable, passing it to an `owned` parameter, returning it, or `drop`ping it is a compile error. Borrow it (the default for function arguments) or assign a new value instead. Plain-data globals (numbers, `bool`, `char`, classes made only of those) can be used freely.
-- A top-level variable that no function refers to remains an ordinary local of the top-level code (it is dropped after its last use as before).
+- A top-level variable that no function refers to remains an ordinary local of the top-level code (it is dropped at the end of the top-level code, in reverse declaration order like the globals).
 
 ### 4. Loop Scopes
 
@@ -243,10 +243,10 @@ It's important to distinguish between a variable's scope (where it can be access
 
 ## Interaction With Ownership
 
-- Scope exit triggers deterministic drop of all still-owned values declared in that scope.
+- Scope exit triggers deterministic drop of all still-owned values declared in that scope, in reverse declaration order, also on `return`, `break` and `continue` (see [Drop timing](./memory_management.md#drop-timing)).
 - A move transfers ownership; the original variable becomes invalid immediately after the move.
 - A borrow (`&T`) never extends lifetime; it relies on the original owner remaining in scope.
-- Last-use analysis may drop a value before the lexical end of the scope if no further uses are provable.
+- A value is not dropped before the end of its scope, even when it is no longer used (so guard-style types work).
 
 ## Implementation Details
 

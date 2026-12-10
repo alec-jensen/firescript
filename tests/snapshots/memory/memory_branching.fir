@@ -106,10 +106,10 @@ function @earlyReturn() -> int32 {
     local temp: int32[3] = %3
     %4 = const.int32 3
     call @println(%4 borrow)
-    %5 = loadvar.int32[3] temp
-    drop %5
-    %6 = const.int32 7
-    ret %6
+    %5 = const.int32 7
+    %6 = loadvar.int32[3] temp
+    drop %6
+    ret %5
 }
 
 function @main() -> void {

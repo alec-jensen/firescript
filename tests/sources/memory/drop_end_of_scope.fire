@@ -1,0 +1,179 @@
+// A value is dropped at the end of the scope that declares it, not after its last use, in
+// reverse declaration order, and on every early exit (`return`, `break`, `continue`), so a
+// guard-style type (a drop hook, never used again after it is created) works (value.drop.2-6,
+// value.drop.10).
+import @firescript/std.io.println;
+
+unique class Guard
+{
+    public name: string;
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.name);
+    }
+}
+
+fn take(g: Guard) -> void
+{
+    println("take " + g.name);
+}
+
+fn block_order() -> void
+{
+    a: Guard = Guard("a");
+    b: Guard = Guard("b");
+    println("guards made");
+    {
+        inner1: Guard = Guard("inner1");
+        inner2: Guard = Guard("inner2");
+        println("inner block");
+    }
+    println("after inner block");
+}
+
+fn label(n: int32) -> string
+{
+    println("evaluate return value");
+    return "label" + (n as string);
+}
+
+fn early_return(flag: bool) -> string
+{
+    outer: Guard = Guard("outer");
+    if (flag) {
+        middle: Guard = Guard("middle");
+        {
+            inner: Guard = Guard("inner");
+            return label(1);
+        }
+    }
+    println("no early return");
+    return label(2);
+}
+
+fn loop_exits() -> void
+{
+    i: int32 = 0;
+    while (i < 4) {
+        i = i + 1;
+        first: Guard = Guard("first" + (i as string));
+        second: Guard = Guard("second" + (i as string));
+        if (i == 1) {
+            println("continue");
+            continue;
+        }
+        if (i == 3) {
+            println("break");
+            break;
+        }
+        println("iteration end");
+    }
+    println("after loop");
+}
+
+// A value moved out on one branch only is dropped exactly once on the other: today at the end of
+// that branch (the ownership verifier needs every path consumed before the join; there are no
+// drop flags yet), not at the end of its own scope.
+fn moved_on_one_branch(flag: bool) -> void
+{
+    g: Guard = Guard("branch" + (flag as string));
+    if (flag) {
+        take(move g);
+    } else {
+        println("kept");
+    }
+    println("after branch");
+}
+
+fn param_after_locals(p: Guard) -> void
+{
+    local: Guard = Guard("local");
+    println("body of param_after_locals");
+}
+
+// globalB is read by a function, so it lives in static storage; both are dropped at program end.
+globalA: Guard = Guard("globalA");
+globalB: Guard = Guard("globalB");
+
+fn show_global() -> void
+{
+    println("global " + globalB.name);
+}
+
+fn reassign() -> void
+{
+    g: Guard = Guard("old");
+    other: Guard = Guard("other");
+    g = Guard("new");
+    println("reassigned");
+}
+
+block_order();
+println("--");
+println(early_return(true));
+println("--");
+println(early_return(false));
+println("--");
+loop_exits();
+println("--");
+moved_on_one_branch(true);
+moved_on_one_branch(false);
+println("--");
+param_after_locals(Guard("param"));
+println("--");
+reassign();
+show_global();
+println("-- end of program");
+
+/* EXPECT
+guards made
+inner block
+drop inner2
+drop inner1
+after inner block
+drop b
+drop a
+--
+evaluate return value
+drop inner
+drop middle
+drop outer
+label1
+--
+no early return
+evaluate return value
+drop outer
+label2
+--
+continue
+drop second1
+drop first1
+iteration end
+drop second2
+drop first2
+break
+drop second3
+drop first3
+after loop
+--
+take branchtrue
+drop branchtrue
+after branch
+kept
+drop branchfalse
+after branch
+--
+body of param_after_locals
+drop local
+drop param
+--
+drop old
+reassigned
+drop other
+drop new
+global globalB
+-- end of program
+drop globalB
+drop globalA
+*/

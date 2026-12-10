@@ -1,5 +1,4 @@
 import logging
-from collections import defaultdict
 from typing import List, Tuple, Dict, Optional
 
 from enums import NodeTypes
@@ -147,27 +146,6 @@ def _ensure_drop_directive(ast: ASTNode):
         ast.children.insert(0, ASTNode(NodeTypes.DIRECTIVE, None, DROP_DIRECTIVE_NAME, [], 0))
 
 
-def _mentions_var(node: Optional[ASTNode], var_name: str) -> bool:
-    """Return True if the subtree contains an identifier reference to var_name."""
-    if node is None:
-        return False
-    if node.node_type == NodeTypes.IDENTIFIER and node.name == var_name:
-        return True
-    for child in node.children:
-        if child is not None and _mentions_var(child, var_name):
-            return True
-    return False
-
-
-def _is_drop_call(node: ASTNode, var_name: Optional[str] = None) -> bool:
-    """Return True if node is a drop() call, optionally for a specific variable."""
-    if node.node_type != NodeTypes.FUNCTION_CALL or node.name != "__drop":
-        return False
-    if var_name is None:
-        return True
-    return bool(node.children and node.children[0].name == var_name)
-
-
 def _definitely_terminates(node: Optional[ASTNode]) -> bool:
     """Return True if this node definitely exits current control flow
     (return/break/continue on every path). Mirrors
@@ -191,65 +169,12 @@ def _definitely_terminates(node: Optional[ASTNode]) -> bool:
     return False
 
 
-def _reorganize_drops(statements: List[ASTNode], trailing_drops: List[ASTNode]) -> List[ASTNode]:
-    """Move each auto-inserted, scope-exit `trailing_drops` entry to just
-    after the last use of its variable within `statements`.
-
-    Only ever repositions drops the preprocessor itself appended for
-    scope-exit -- never a drop() call already present in `statements`
-    (including a user-written one), which stays exactly where it is.
-    `statements` may itself already contain drop() calls (explicit
-    user-written ones, or ones nested inside processed sub-statements);
-    treating those as further reorganization candidates based on a "last
-    mention" heuristic could relocate a live, user-placed drop past a
-    later return/break/continue in the same statement list, turning it
-    into dead code that never runs (an under-drop, FIRV-O3) -- exactly
-    what happened here before this function stopped conflating the two.
-
-    Drops with no use in the scope (e.g. variable declared but never
-    referenced) are kept at the end of the scope — conservative placement
-    is always correct there.
-    """
-    if not trailing_drops:
-        return statements
-
-    drop_map: Dict[str, ASTNode] = {}   # var_name -> drop node (last wins if duplicated)
-    for drop_node in trailing_drops:
-        drop_map[drop_node.children[0].name] = drop_node
-    stmts = statements
-
-    # For each drop variable find the last stmt index that transitively mentions it
-    placement: Dict[str, int] = {}  # var_name -> stmt index, or -1 if never mentioned
-    for var_name in drop_map:
-        last_idx = -1
-        for i, stmt in enumerate(stmts):
-            if _mentions_var(stmt, var_name):
-                last_idx = i
-        placement[var_name] = last_idx
-
-    # Group drops by insertion point
-    drops_after: Dict[int, List[ASTNode]] = defaultdict(list)
-    end_drops: List[ASTNode] = []
-    for var_name, idx in placement.items():
-        if idx == -1:
-            end_drops.append(drop_map[var_name])
-        else:
-            drops_after[idx].append(drop_map[var_name])
-
-    # Reconstruct: for each stmt, append it then any drops whose last use was here
-    result: List[ASTNode] = []
-    for i, stmt in enumerate(stmts):
-        result.append(stmt)
-        result.extend(drops_after.get(i, []))
-    result.extend(end_drops)
-    return result
-
-
 def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     """
     Enable drop insertion via a directive and transform the AST by inserting
-    explicit drop() calls at scope exits and before early exits (return/break/continue)
-    for Owned variables, then move each drop to just after the variable's last use.
+    explicit drop() calls at the end of each scope and on every early exit
+    (return/break/continue) for owned variables, in reverse declaration order
+    (value.drop.2-5): a value lives until the end of its scope, not its last use.
     """
     _ensure_drop_directive(ast)
 
@@ -264,15 +189,22 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     install_for_ast(ast)
     is_owned = _is_owned_registered
 
-    # Module-level variables and `const`s live in static storage for the whole
-    # program and are never implicitly dropped (see promoted_global_decls).
-    static_global_names: set = {
-        decl.name for decl in promoted_global_decls(ast)
-    } | {
+    # Module-level variables live in static storage for the whole program (see
+    # promoted_global_decls) and are dropped at normal program end in reverse declaration order
+    # (value.drop.10): with a user `main()` by main's own exits (its outermost frame), otherwise
+    # by the top-level script code like any other top-level binding. `const`s are never dropped.
+    has_user_main = any(
+        c.node_type == NodeTypes.FUNCTION_DEFINITION and c.name == "main" for c in ast.children
+    )
+    promoted_globals = promoted_global_decls(ast)
+    const_global_names: set = {
         child.name
         for child in ast.children
         if child.node_type == NodeTypes.VARIABLE_DECLARATION and getattr(child, "is_const", False)
     }
+    static_global_names: set = const_global_names | (
+        {decl.name for decl in promoted_globals} if has_user_main else set()
+    )
 
     # Names that are (or were, before a move) dropped at scope exit, and the scope_stack frame
     # each was last moved out of (so a reassignment can track the variable again).
@@ -291,30 +223,6 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     # Stack of scope depths at loop body entry — used by break/continue to know
     # how many frames to drain.
     loop_boundaries: List[int] = []
-
-    def _collect_identifier_names(node: Optional[ASTNode]) -> set[str]:
-        """Collect identifier names referenced anywhere in an expression
-        subtree, for the "don't drop what this return expression still
-        reads" purpose (see the RETURN_STATEMENT handler). Deliberately
-        broad/conservative: the drops this exemption set protects run
-        *before* the return statement, so *any* identifier the expression
-        still reads -- transferred or merely borrowed (e.g. a match
-        scrutinee, or a borrowed call argument) -- must not be dropped
-        first, or the read is a use-after-drop. A precise, transfer-only
-        exemption was tried and reverted (see ir_verifier_spec.md section
-        8 items 12-13): it's wrong for this specific purpose and trades a
-        real bug (use-after-drop) for a narrower one (an under-dropped
-        leak, FIRV-O3) it was trying to fix.
-        """
-        if node is None:
-            return set()
-        names: set[str] = set()
-        if node.node_type == NodeTypes.IDENTIFIER and node.name:
-            names.add(node.name)
-        for child in node.children:
-            if child is not None:
-                names.update(_collect_identifier_names(child))
-        return names
 
     def _return_transferred_identifiers(expr: Optional[ASTNode]) -> set[str]:
         """Names within a return expression whose ownership is actually transferred out: the
@@ -340,10 +248,11 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         return transferred
 
     def _drops_for_frames(frames: List[List[Tuple[str, Optional[str], bool]]]) -> List[ASTNode]:
-        """Generate drop calls for the given scope frames (innermost first)."""
+        """Drop calls for the given scope frames: innermost frame first, each frame in reverse
+        declaration order (value.drop.3, value.drop.5)."""
         drops: List[ASTNode] = []
         for frame in reversed(frames):
-            for nm, vt, ia in frame:
+            for nm, vt, ia in reversed(frame):
                 drops.append(_make_drop_call(nm, vt, ia))
         return drops
 
@@ -495,6 +404,19 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             saved_loop_boundaries = loop_boundaries.copy()
             scope_stack.clear()
             loop_boundaries.clear()
+            if (
+                has_user_main
+                and node.node_type == NodeTypes.FUNCTION_DEFINITION
+                and node.name == "main"
+                and len(var_maps) == 2
+            ):
+                # The program's entry: its exits are normal program end, which drops the
+                # module-level variables after main's own locals and parameters.
+                scope_stack.append([
+                    (decl.name, decl.var_type, decl.is_array)
+                    for decl in promoted_globals
+                    if is_owned(decl.var_type, decl.is_array)
+                ])
             scope_stack.append([])
             is_constructor = bool(getattr(node, "is_constructor", False))
             for c in node.children[:-1]:
@@ -542,8 +464,7 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 # (see the SCOPE handler above); an already-terminating
                 # body (every path returns) leaves this frame empty, so
                 # this is a no-op in that case.
-                for nm, vt, ia in scope_stack[-1]:
-                    processed_body.children.append(_make_drop_call(nm, vt, ia))
+                processed_body.children.extend(_drops_for_frames(scope_stack))
                 new_kids.append(processed_body)
             node.children = new_kids
             scope_stack.clear()
@@ -556,64 +477,42 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             tracked_names.update(saved_tracked)
             return node
 
-        # Scope: push new frame, process children, append drops, run last-use optimization
+        # Scope: push new frame, process children, append its drops at the end
         if node.node_type == NodeTypes.SCOPE:
             scope_stack.append([])
             var_maps.append(dict())
             new_children = []
             for c in node.children:
                 new_children.append(process_node(c))
-            # Auto-append drops at scope exit for all owned locals in this frame
-            trailing_drops = [_make_drop_call(nm, vt, ia) for nm, vt, ia in scope_stack[-1]]
-            # Move those trailing drops to just after the last use of each variable
-            node.children = _reorganize_drops(new_children, trailing_drops)
+            # Drop this frame's owned locals at the end of the scope, in reverse declaration
+            # order (value.drop.2, value.drop.3).
+            node.children = new_children + _drops_for_frames([scope_stack[-1]])
             scope_stack.pop()
             for declared in var_maps.pop():
                 tracked_names.discard(declared)
             return node
 
-        # Return: drop all owned vars in all active scopes, skipping vars
-        # referenced anywhere in the return expression. The drops this
-        # inserts run *before* the return statement, so any identifier the
-        # return expression still needs to read -- transferred or merely
-        # borrowed -- must not be dropped first (that would be a
-        # use-after-drop, a real bug, not just an imprecise leak). This is
-        # deliberately the conservative superset _return_transferred_
-        # identifiers computes (which is precise about *transfer* but
-        # wrong for this "don't drop what's still read" purpose); the
-        # cost is under-dropping (FIRV-O3 leaks) in the narrower case
-        # `_return_transferred_identifiers` was built to fix (a var
-        # referenced only as a borrowed sub-argument, e.g. `return
-        # fs_rt_str_dup(view);`), which is fixed at specific call sites
-        # (see std/internal/io.fire's fs_rt_argv_at) instead.
+        # Return: leaving every active scope drops every owned binding still held, innermost
+        # scope first and each scope in reverse declaration order (value.drop.5), *after* the
+        # return value has been evaluated -- the value may read them, and a guard must outlive
+        # the whole function body. A transferred binding (the bare returned identifier, an
+        # implicit move, or a `move x` operand) is not dropped. ast_to_fir.py's RETURN_STATEMENT
+        # conversion emits `post_return_drop_names` in order once the value is built; a bare
+        # `return;` has nothing to evaluate, so its drops simply precede it.
         if node.node_type == NodeTypes.RETURN_STATEMENT:
             wrap = ASTNode(NodeTypes.SCOPE, node.token, "scope", [], node.index)
             expr = node.children[0] if node.children else None
-            used_in_return = _collect_identifier_names(expr) if expr is not None else set()
-            transferred = _return_transferred_identifiers(expr) if expr is not None else set()
-            # Names read within the return expression but not actually
-            # transferred out (e.g. a match/for-in scrutinee, a borrowed
-            # call argument, an own-mode `this` receiver read via a field
-            # access) are exempted from the *pre*-drop above -- correctly,
-            # since dropping them before the expression evaluates would be
-            # a use-after-drop -- but nothing else ever drops them either,
-            # which leaks them (FIRV-O3). ast_to_fir.py's RETURN_STATEMENT
-            # conversion inserts a Drop for each of these *after* it
-            # finishes building the return value but *before* emitting the
-            # Return, which is the one ordering that is safe for both
-            # concerns at once.
-            post_drop_names = sorted(
-                nm
-                for frame in scope_stack
-                for nm, vt, ia in frame
-                if nm in used_in_return and nm not in transferred
-            )
-            if post_drop_names:
-                setattr(node, "post_return_drop_names", post_drop_names)
-            for frame in scope_stack:
-                for nm, vt, ia in frame:
-                    if nm not in used_in_return:
-                        wrap.children.append(_make_drop_call(nm, vt, ia))
+            if expr is not None:
+                transferred = _return_transferred_identifiers(expr)
+                post_drop_names = [
+                    call.children[0].name
+                    for call in _drops_for_frames(scope_stack)
+                    if call.children[0].name not in transferred
+                ]
+                if post_drop_names:
+                    setattr(node, "post_return_drop_names", post_drop_names)
+            else:
+                wrap.children.extend(_drops_for_frames(scope_stack))
             wrap.children.append(node)
             # NOTE: do NOT clear the scope_stack frames here (see the
             # identical note on Break/Continue below). scope_stack frames
@@ -722,8 +621,7 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 wrap.children.extend(_drops_for_frames(frames_to_drain))
             elif scope_stack:
                 # Fallback: no recorded loop boundary — drain innermost scope only
-                for nm, vt, ia in scope_stack[-1]:
-                    wrap.children.append(_make_drop_call(nm, vt, ia))
+                wrap.children.extend(_drops_for_frames([scope_stack[-1]]))
             wrap.children.append(node)
             # NOTE: do NOT clear the scope_stack frames here. Break/continue only
             # exits one iteration/the loop — other iterations (or the fallthrough path
@@ -801,9 +699,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     new_root_children = []
     for child in ast.children:
         new_root_children.append(process_node(child))
-    # Drop top-level owned vars at end of program
-    trailing_drops = [_make_drop_call(nm, vt, ia) for nm, vt, ia in scope_stack[-1]]
-    # Apply last-use optimization to top-level scope as well
-    ast.children = _reorganize_drops(new_root_children, trailing_drops)
+    # Drop top-level owned vars at the end of the program, in reverse declaration order
+    # (value.drop.10).
+    ast.children = new_root_children + _drops_for_frames([scope_stack[-1]])
 
     return ast

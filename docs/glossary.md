@@ -11,7 +11,7 @@ This glossary contains definitions of terms commonly used in the firescript docu
 | Move | Transfer of ownership; original binding becomes invalid. |
 | Borrow (`&T`, `&mut T`) | Non-owning view (read-only, or mutable with `&mut`) whose lifetime is limited to an expression or call boundary. |
 | Copy (`a = b`, `x.copy()`) | Duplication of a value that is not move-only: an independent deep copy. |
-| Drop | Deterministic destruction at an inserted point (last use or scope exit). |
+| Drop | Deterministic destruction at the end of the value's scope (or on an early exit from it). |
 | Module | A piece of firescript code that is imported or included in another firescript file. |
 | Package | A module or collection of modules that is installed via the package manager. |
 | Library | A module or collection of modules that is provided with the firescript installation. |

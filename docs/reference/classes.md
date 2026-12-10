@@ -49,7 +49,7 @@ class HandleBundle {
 
 hb: HandleBundle = makeHandles(); // this would be invalid since you need to provide owned File and Socket
 process(hb);  // borrows, if process declares `&hb: HandleBundle` (borrows are declared on the parameter; the call site has no `&`)
-// last use of hb here -> compiler may drop immediately after
+// hb is dropped at the end of its scope (not after its last use)
 ```
 
 ### Takeaways

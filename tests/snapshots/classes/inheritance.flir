@@ -130,9 +130,9 @@ func @Student__Student(name: ptr<i8>, age: i32, school: ptr<i8>) -> ptr<Student>
     %16 = slotload.ptr<i8> __cpstr2
     %17 = slotload.ptr<Student> this
     store.ptr<i8> %17, 16, %16
-    %18 = slotload.ptr<i8> name
+    %18 = slotload.ptr<i8> school
     call.void @impl_fs_rt_free(%18)
-    %19 = slotload.ptr<i8> school
+    %19 = slotload.ptr<i8> name
     call.void @impl_fs_rt_free(%19)
     %20 = slotload.ptr<Student> this
     ret %20
@@ -256,9 +256,9 @@ func @B__B(id: ptr<i8>, bid: ptr<i8>) -> ptr<B> {
     %14 = slotload.ptr<i8> __cpstr2
     %15 = slotload.ptr<B> this
     store.ptr<i8> %15, 8, %14
-    %16 = slotload.ptr<i8> id
+    %16 = slotload.ptr<i8> bid
     call.void @impl_fs_rt_free(%16)
-    %17 = slotload.ptr<i8> bid
+    %17 = slotload.ptr<i8> id
     call.void @impl_fs_rt_free(%17)
     %18 = slotload.ptr<B> this
     ret %18
@@ -377,11 +377,11 @@ func @C__C(id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>) -> ptr<C> {
     %20 = slotload.ptr<i8> __cpstr3
     %21 = slotload.ptr<C> this
     store.ptr<i8> %21, 16, %20
-    %22 = slotload.ptr<i8> id
+    %22 = slotload.ptr<i8> cid
     call.void @impl_fs_rt_free(%22)
     %23 = slotload.ptr<i8> bid
     call.void @impl_fs_rt_free(%23)
-    %24 = slotload.ptr<i8> cid
+    %24 = slotload.ptr<i8> id
     call.void @impl_fs_rt_free(%24)
     %25 = slotload.ptr<C> this
     ret %25
@@ -541,13 +541,13 @@ func @D__D(id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>, did: ptr<i8>) -> ptr<D> {
     %26 = slotload.ptr<i8> __cpstr4
     %27 = slotload.ptr<D> this
     store.ptr<i8> %27, 24, %26
-    %28 = slotload.ptr<i8> id
+    %28 = slotload.ptr<i8> did
     call.void @impl_fs_rt_free(%28)
-    %29 = slotload.ptr<i8> bid
+    %29 = slotload.ptr<i8> cid
     call.void @impl_fs_rt_free(%29)
-    %30 = slotload.ptr<i8> cid
+    %30 = slotload.ptr<i8> bid
     call.void @impl_fs_rt_free(%30)
-    %31 = slotload.ptr<i8> did
+    %31 = slotload.ptr<i8> id
     call.void @impl_fs_rt_free(%31)
     %32 = slotload.ptr<D> this
     ret %32
@@ -656,121 +656,139 @@ func @fs_main() -> void {
     %8 = slotload.ptr<Student> s
     %9 = load.i32 %8, 8
     call.void @println__int32(%9)
-    %10 = slotload.ptr<Student> s
-    call.void @Student__destroy(%10)
-    %11 = strconst "a"
-    %12 = strconst "b"
-    %13 = strconst "c"
-    %14 = strconst "d"
-    %15 = call.ptr<D> @D__D(%11, %12, %13, %14)
+    %10 = strconst "a"
+    %11 = strconst "b"
+    %12 = strconst "c"
+    %13 = strconst "d"
+    %14 = call.ptr<D> @D__D(%10, %11, %12, %13)
     slot d: ptr<D>
-    slotstore d, %15
-    %16 = slotload.ptr<D> d
-    %17 = call.ptr<i8> @D__chain(%16)
-    call.void @println__string(%17)
-    %18 = slotload.ptr<D> d
-    %19 = load.ptr<i8> %18, 0
-    call.void @println__string(%19)
-    %20 = slotload.ptr<D> d
-    %21 = load.ptr<i8> %20, 8
-    call.void @println__string(%21)
-    %22 = slotload.ptr<D> d
-    %23 = load.ptr<i8> %22, 16
-    call.void @println__string(%23)
-    %24 = slotload.ptr<D> d
-    %25 = load.ptr<i8> %24, 24
-    call.void @println__string(%25)
-    %26 = slotload.ptr<D> d
-    %27 = call.ptr<i8> @D__root(%26)
-    call.void @println__string(%27)
-    %28 = slotload.ptr<D> d
-    %29 = call.ptr<i8> @D__onlyB(%28)
-    call.void @println__string(%29)
-    %30 = slotload.ptr<D> d
-    %31 = call.ptr<i8> @D__onlyC(%30)
-    call.void @println__string(%31)
-    %32 = slotload.ptr<D> d
-    call.void @D__destroy(%32)
-    ret
-}
-
-func @Student__destroy(self: ptr<Student>) -> void {
-  L0:
-    %0 = slotload.ptr<Student> self
-    %1 = load.ptr<i8> %0, 0
-    %2 = nullconst
-    %3 = ne.ptr %1, %2
-    br %3, L1, L2
-
-  L1:
-    call.void @impl_fs_rt_free(%1)
-    jmp L2
-
-  L2:
-    %4 = slotload.ptr<Student> self
-    %5 = load.ptr<i8> %4, 16
-    %6 = nullconst
-    %7 = ne.ptr %5, %6
-    br %7, L3, L4
-
-  L3:
-    call.void @impl_fs_rt_free(%5)
-    jmp L4
-
-  L4:
-    %8 = slotload.ptr<Student> self
-    call.void @impl_fs_rt_free(%8)
+    slotstore d, %14
+    %15 = slotload.ptr<D> d
+    %16 = call.ptr<i8> @D__chain(%15)
+    call.void @println__string(%16)
+    %17 = slotload.ptr<D> d
+    %18 = load.ptr<i8> %17, 0
+    call.void @println__string(%18)
+    %19 = slotload.ptr<D> d
+    %20 = load.ptr<i8> %19, 8
+    call.void @println__string(%20)
+    %21 = slotload.ptr<D> d
+    %22 = load.ptr<i8> %21, 16
+    call.void @println__string(%22)
+    %23 = slotload.ptr<D> d
+    %24 = load.ptr<i8> %23, 24
+    call.void @println__string(%24)
+    %25 = slotload.ptr<D> d
+    %26 = call.ptr<i8> @D__root(%25)
+    call.void @println__string(%26)
+    %27 = slotload.ptr<D> d
+    %28 = call.ptr<i8> @D__onlyB(%27)
+    call.void @println__string(%28)
+    %29 = slotload.ptr<D> d
+    %30 = call.ptr<i8> @D__onlyC(%29)
+    call.void @println__string(%30)
+    %31 = slotload.ptr<D> d
+    call.void @D__destroy(%31)
+    %32 = slotload.ptr<Student> s
+    call.void @Student__destroy(%32)
     ret
 }
 
 func @D__destroy(self: ptr<D>) -> void {
   L0:
     %0 = slotload.ptr<D> self
-    %1 = load.ptr<i8> %0, 0
-    %2 = nullconst
-    %3 = ne.ptr %1, %2
-    br %3, L1, L2
+    %1 = nullconst
+    %2 = ne.ptr %0, %1
+    br %2, L1, L2
 
   L1:
-    call.void @impl_fs_rt_free(%1)
-    jmp L2
+    %3 = slotload.ptr<D> self
+    %4 = load.ptr<i8> %3, 0
+    %5 = nullconst
+    %6 = ne.ptr %4, %5
+    br %6, L3, L4
 
   L2:
-    %4 = slotload.ptr<D> self
-    %5 = load.ptr<i8> %4, 8
-    %6 = nullconst
-    %7 = ne.ptr %5, %6
-    br %7, L3, L4
+    ret
 
   L3:
-    call.void @impl_fs_rt_free(%5)
+    call.void @impl_fs_rt_free(%4)
     jmp L4
 
   L4:
-    %8 = slotload.ptr<D> self
-    %9 = load.ptr<i8> %8, 16
-    %10 = nullconst
-    %11 = ne.ptr %9, %10
-    br %11, L5, L6
+    %7 = slotload.ptr<D> self
+    %8 = load.ptr<i8> %7, 8
+    %9 = nullconst
+    %10 = ne.ptr %8, %9
+    br %10, L5, L6
 
   L5:
-    call.void @impl_fs_rt_free(%9)
+    call.void @impl_fs_rt_free(%8)
     jmp L6
 
   L6:
-    %12 = slotload.ptr<D> self
-    %13 = load.ptr<i8> %12, 24
-    %14 = nullconst
-    %15 = ne.ptr %13, %14
-    br %15, L7, L8
+    %11 = slotload.ptr<D> self
+    %12 = load.ptr<i8> %11, 16
+    %13 = nullconst
+    %14 = ne.ptr %12, %13
+    br %14, L7, L8
 
   L7:
-    call.void @impl_fs_rt_free(%13)
+    call.void @impl_fs_rt_free(%12)
     jmp L8
 
   L8:
-    %16 = slotload.ptr<D> self
+    %15 = slotload.ptr<D> self
+    %16 = load.ptr<i8> %15, 24
+    %17 = nullconst
+    %18 = ne.ptr %16, %17
+    br %18, L9, L10
+
+  L9:
     call.void @impl_fs_rt_free(%16)
+    jmp L10
+
+  L10:
+    %19 = slotload.ptr<D> self
+    call.void @impl_fs_rt_free(%19)
+    ret
+}
+
+func @Student__destroy(self: ptr<Student>) -> void {
+  L0:
+    %0 = slotload.ptr<Student> self
+    %1 = nullconst
+    %2 = ne.ptr %0, %1
+    br %2, L1, L2
+
+  L1:
+    %3 = slotload.ptr<Student> self
+    %4 = load.ptr<i8> %3, 0
+    %5 = nullconst
+    %6 = ne.ptr %4, %5
+    br %6, L3, L4
+
+  L2:
+    ret
+
+  L3:
+    call.void @impl_fs_rt_free(%4)
+    jmp L4
+
+  L4:
+    %7 = slotload.ptr<Student> self
+    %8 = load.ptr<i8> %7, 16
+    %9 = nullconst
+    %10 = ne.ptr %8, %9
+    br %10, L5, L6
+
+  L5:
+    call.void @impl_fs_rt_free(%8)
+    jmp L6
+
+  L6:
+    %11 = slotload.ptr<Student> self
+    call.void @impl_fs_rt_free(%11)
     ret
 }
 

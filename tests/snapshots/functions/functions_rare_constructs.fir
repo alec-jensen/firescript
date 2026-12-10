@@ -59,10 +59,10 @@ function @sumArray(values: int32[]) -> int32 {
     jmp L1
 
   L3:
-    %14 = loadvar.int32[] values
-    drop %14
-    %15 = loadvar.int32 total
-    ret %15
+    %14 = loadvar.int32 total
+    %15 = loadvar.int32[] values
+    drop %15
+    ret %14
 }
 
 function @main() -> void {
@@ -103,10 +103,10 @@ function @main() -> void {
     jmp L4
 
   L3:
-    %21 = loadvar.int32[3] named
-    drop %21
-    %22 = loadvar.int32 sum2
-    call @println(%22 borrow)
+    %21 = loadvar.int32 sum2
+    call @println(%21 borrow)
+    %22 = loadvar.int32[3] named
+    drop %22
     ret
 
   L4:

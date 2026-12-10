@@ -111,9 +111,9 @@ function @Student.Student(name: string, age: int32, school: string) -> Student {
     %9 = copy %8
     %10 = loadvar.Student this
     storefield %10, "school", %9
-    %11 = loadvar.string name
+    %11 = loadvar.string school
     drop %11
-    %12 = loadvar.string school
+    %12 = loadvar.string name
     drop %12
     %13 = loadvar.Student this
     ret %13
@@ -185,9 +185,9 @@ function @B.B(id: string, bid: string) -> B {
     %7 = copy %6
     %8 = loadvar.B this
     storefield %8, "bid", %7
-    %9 = loadvar.string id
+    %9 = loadvar.string bid
     drop %9
-    %10 = loadvar.string bid
+    %10 = loadvar.string id
     drop %10
     %11 = loadvar.B this
     ret %11
@@ -244,11 +244,11 @@ function @C.C(id: string, bid: string, cid: string) -> C {
     %10 = copy %9
     %11 = loadvar.C this
     storefield %11, "cid", %10
-    %12 = loadvar.string id
+    %12 = loadvar.string cid
     drop %12
     %13 = loadvar.string bid
     drop %13
-    %14 = loadvar.string cid
+    %14 = loadvar.string id
     drop %14
     %15 = loadvar.C this
     ret %15
@@ -322,13 +322,13 @@ function @D.D(id: string, bid: string, cid: string, did: string) -> D {
     %13 = copy %12
     %14 = loadvar.D this
     storefield %14, "did", %13
-    %15 = loadvar.string id
+    %15 = loadvar.string did
     drop %15
-    %16 = loadvar.string bid
+    %16 = loadvar.string cid
     drop %16
-    %17 = loadvar.string cid
+    %17 = loadvar.string bid
     drop %17
-    %18 = loadvar.string did
+    %18 = loadvar.string id
     drop %18
     %19 = loadvar.D this
     ret %19
@@ -400,39 +400,39 @@ function @main() -> void {
     %8 = loadvar.Student s
     %9 = loadfield.int32 %8, "age"
     call @println(%9 borrow)
-    %10 = loadvar.Student s
-    drop %10
-    %11 = strconst "a"
-    %12 = strconst "b"
-    %13 = strconst "c"
-    %14 = strconst "d"
-    %15 = call.D @D.D(%11 own, %12 own, %13 own, %14 own)
-    local d: D = %15
-    %16 = loadvar.D d
-    %17 = mcall.string %16, "chain"()
-    call @println(%17 borrow)
-    %18 = loadvar.D d
-    %19 = loadfield.string %18, "id"
-    call @println(%19 borrow)
-    %20 = loadvar.D d
-    %21 = loadfield.string %20, "bid"
-    call @println(%21 borrow)
-    %22 = loadvar.D d
-    %23 = loadfield.string %22, "cid"
-    call @println(%23 borrow)
-    %24 = loadvar.D d
-    %25 = loadfield.string %24, "did"
-    call @println(%25 borrow)
-    %26 = loadvar.D d
-    %27 = mcall.string %26, "root"()
-    call @println(%27 borrow)
-    %28 = loadvar.D d
-    %29 = mcall.string %28, "onlyB"()
-    call @println(%29 borrow)
-    %30 = loadvar.D d
-    %31 = mcall.string %30, "onlyC"()
-    call @println(%31 borrow)
-    %32 = loadvar.D d
+    %10 = strconst "a"
+    %11 = strconst "b"
+    %12 = strconst "c"
+    %13 = strconst "d"
+    %14 = call.D @D.D(%10 own, %11 own, %12 own, %13 own)
+    local d: D = %14
+    %15 = loadvar.D d
+    %16 = mcall.string %15, "chain"()
+    call @println(%16 borrow)
+    %17 = loadvar.D d
+    %18 = loadfield.string %17, "id"
+    call @println(%18 borrow)
+    %19 = loadvar.D d
+    %20 = loadfield.string %19, "bid"
+    call @println(%20 borrow)
+    %21 = loadvar.D d
+    %22 = loadfield.string %21, "cid"
+    call @println(%22 borrow)
+    %23 = loadvar.D d
+    %24 = loadfield.string %23, "did"
+    call @println(%24 borrow)
+    %25 = loadvar.D d
+    %26 = mcall.string %25, "root"()
+    call @println(%26 borrow)
+    %27 = loadvar.D d
+    %28 = mcall.string %27, "onlyB"()
+    call @println(%28 borrow)
+    %29 = loadvar.D d
+    %30 = mcall.string %29, "onlyC"()
+    call @println(%30 borrow)
+    %31 = loadvar.D d
+    drop %31
+    %32 = loadvar.Student s
     drop %32
     ret
 }

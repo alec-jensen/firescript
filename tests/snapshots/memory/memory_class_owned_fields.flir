@@ -78,18 +78,27 @@ func @fs_main() -> void {
 func @Person__destroy(self: ptr<Person>) -> void {
   L0:
     %0 = slotload.ptr<Person> self
-    %1 = load.ptr<i8> %0, 0
-    %2 = nullconst
-    %3 = ne.ptr %1, %2
-    br %3, L1, L2
+    %1 = nullconst
+    %2 = ne.ptr %0, %1
+    br %2, L1, L2
 
   L1:
-    call.void @impl_fs_rt_free(%1)
-    jmp L2
+    %3 = slotload.ptr<Person> self
+    %4 = load.ptr<i8> %3, 0
+    %5 = nullconst
+    %6 = ne.ptr %4, %5
+    br %6, L3, L4
 
   L2:
-    %4 = slotload.ptr<Person> self
+    ret
+
+  L3:
     call.void @impl_fs_rt_free(%4)
+    jmp L4
+
+  L4:
+    %7 = slotload.ptr<Person> self
+    call.void @impl_fs_rt_free(%7)
     ret
 }
 

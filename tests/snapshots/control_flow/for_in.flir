@@ -221,9 +221,9 @@ func @fs_main() -> void {
   L17:
     %113 = slotload.ptr __arr_num__3
     call.void @impl_fs_rt_free(%113)
-    %114 = slotload.ptr numbers
-    call.void @impl_fs_rt_free(%114)
-    %115 = const.i32 0
+    %114 = const.i32 0
+    %115 = slotload.ptr numbers
+    call.void @impl_fs_rt_free(%115)
     ret
 
   L18:

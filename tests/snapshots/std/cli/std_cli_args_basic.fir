@@ -150,19 +150,19 @@ function @_group_has_short(token: &string, short_name: &string) -> bool {
     ret %16
 
   L6:
-    %17 = loadvar.string ch
-    drop %17
-    %18 = loadvar.int32 i
-    %19 = const.int32 1
-    %20 = binop "+", %18, %19
-    storevar i, %20
+    %17 = loadvar.int32 i
+    %18 = const.int32 1
+    %19 = binop "+", %17, %18
+    storevar i, %19
+    %20 = loadvar.string ch
+    drop %20
     jmp L3
 
   L7:
-    %21 = loadvar.string ch
-    drop %21
-    %22 = bconst true
-    ret %22
+    %21 = bconst true
+    %22 = loadvar.string ch
+    drop %22
+    ret %21
 }
 
 function @has_flag(name: string) -> bool {
@@ -195,14 +195,14 @@ function @has_flag(name: string) -> bool {
     br %14, L5, L4
 
   L3:
-    %15 = loadvar.string name
-    drop %15
-    %16 = loadvar.string short_flag
+    %15 = bconst false
+    %16 = loadvar.string long_flag
     drop %16
-    %17 = loadvar.string long_flag
+    %17 = loadvar.string short_flag
     drop %17
-    %18 = bconst false
-    ret %18
+    %18 = loadvar.string name
+    drop %18
+    ret %15
 
   L4:
     %19 = loadvar.string arg
@@ -211,16 +211,16 @@ function @has_flag(name: string) -> bool {
     br %21, L7, L6
 
   L5:
-    %22 = loadvar.string name
-    drop %22
-    %23 = loadvar.string short_flag
+    %22 = bconst false
+    %23 = loadvar.string arg
     drop %23
     %24 = loadvar.string long_flag
     drop %24
-    %25 = loadvar.string arg
+    %25 = loadvar.string short_flag
     drop %25
-    %26 = bconst false
-    ret %26
+    %26 = loadvar.string name
+    drop %26
+    ret %22
 
   L6:
     %27 = loadvar.string arg
@@ -229,16 +229,16 @@ function @has_flag(name: string) -> bool {
     br %29, L9, L8
 
   L7:
-    %30 = loadvar.string name
-    drop %30
-    %31 = loadvar.string short_flag
+    %30 = bconst true
+    %31 = loadvar.string arg
     drop %31
     %32 = loadvar.string long_flag
     drop %32
-    %33 = loadvar.string arg
+    %33 = loadvar.string short_flag
     drop %33
-    %34 = bconst true
-    ret %34
+    %34 = loadvar.string name
+    drop %34
+    ret %30
 
   L8:
     %35 = loadvar.string arg
@@ -246,24 +246,24 @@ function @has_flag(name: string) -> bool {
     br %36, L11, L10
 
   L9:
-    %37 = loadvar.string name
-    drop %37
-    %38 = loadvar.string short_flag
+    %37 = bconst true
+    %38 = loadvar.string arg
     drop %38
     %39 = loadvar.string long_flag
     drop %39
-    %40 = loadvar.string arg
+    %40 = loadvar.string short_flag
     drop %40
-    %41 = bconst true
-    ret %41
+    %41 = loadvar.string name
+    drop %41
+    ret %37
 
   L10:
-    %42 = loadvar.string arg
-    drop %42
-    %43 = loadvar.int32 i
-    %44 = const.int32 1
-    %45 = binop "+", %43, %44
-    storevar i, %45
+    %42 = loadvar.int32 i
+    %43 = const.int32 1
+    %44 = binop "+", %42, %43
+    storevar i, %44
+    %45 = loadvar.string arg
+    drop %45
     jmp L1
 
   L11:
@@ -276,16 +276,16 @@ function @has_flag(name: string) -> bool {
     jmp L10
 
   L13:
-    %49 = loadvar.string name
-    drop %49
-    %50 = loadvar.string short_flag
+    %49 = bconst true
+    %50 = loadvar.string arg
     drop %50
     %51 = loadvar.string long_flag
     drop %51
-    %52 = loadvar.string arg
+    %52 = loadvar.string short_flag
     drop %52
-    %53 = bconst true
-    ret %53
+    %53 = loadvar.string name
+    drop %53
+    ret %49
 }
 
 function @has_flag_alias(long_name: string, short_name: string) -> bool {
@@ -318,16 +318,16 @@ function @has_flag_alias(long_name: string, short_name: string) -> bool {
     br %14, L5, L4
 
   L3:
-    %15 = loadvar.string long_name
-    drop %15
-    %16 = loadvar.string short_name
+    %15 = bconst false
+    %16 = loadvar.string long_flag
     drop %16
     %17 = loadvar.string short_flag
     drop %17
-    %18 = loadvar.string long_flag
+    %18 = loadvar.string short_name
     drop %18
-    %19 = bconst false
-    ret %19
+    %19 = loadvar.string long_name
+    drop %19
+    ret %15
 
   L4:
     %20 = loadvar.string arg
@@ -336,18 +336,18 @@ function @has_flag_alias(long_name: string, short_name: string) -> bool {
     br %22, L7, L6
 
   L5:
-    %23 = loadvar.string long_name
-    drop %23
-    %24 = loadvar.string short_name
+    %23 = bconst false
+    %24 = loadvar.string arg
     drop %24
-    %25 = loadvar.string short_flag
+    %25 = loadvar.string long_flag
     drop %25
-    %26 = loadvar.string long_flag
+    %26 = loadvar.string short_flag
     drop %26
-    %27 = loadvar.string arg
+    %27 = loadvar.string short_name
     drop %27
-    %28 = bconst false
-    ret %28
+    %28 = loadvar.string long_name
+    drop %28
+    ret %23
 
   L6:
     %29 = loadvar.string arg
@@ -356,18 +356,18 @@ function @has_flag_alias(long_name: string, short_name: string) -> bool {
     br %31, L9, L8
 
   L7:
-    %32 = loadvar.string long_name
-    drop %32
-    %33 = loadvar.string short_name
+    %32 = bconst true
+    %33 = loadvar.string arg
     drop %33
-    %34 = loadvar.string short_flag
+    %34 = loadvar.string long_flag
     drop %34
-    %35 = loadvar.string long_flag
+    %35 = loadvar.string short_flag
     drop %35
-    %36 = loadvar.string arg
+    %36 = loadvar.string short_name
     drop %36
-    %37 = bconst true
-    ret %37
+    %37 = loadvar.string long_name
+    drop %37
+    ret %32
 
   L8:
     %38 = loadvar.string arg
@@ -375,26 +375,26 @@ function @has_flag_alias(long_name: string, short_name: string) -> bool {
     br %39, L11, L10
 
   L9:
-    %40 = loadvar.string long_name
-    drop %40
-    %41 = loadvar.string short_name
+    %40 = bconst true
+    %41 = loadvar.string arg
     drop %41
-    %42 = loadvar.string short_flag
+    %42 = loadvar.string long_flag
     drop %42
-    %43 = loadvar.string long_flag
+    %43 = loadvar.string short_flag
     drop %43
-    %44 = loadvar.string arg
+    %44 = loadvar.string short_name
     drop %44
-    %45 = bconst true
-    ret %45
+    %45 = loadvar.string long_name
+    drop %45
+    ret %40
 
   L10:
-    %46 = loadvar.string arg
-    drop %46
-    %47 = loadvar.int32 i
-    %48 = const.int32 1
-    %49 = binop "+", %47, %48
-    storevar i, %49
+    %46 = loadvar.int32 i
+    %47 = const.int32 1
+    %48 = binop "+", %46, %47
+    storevar i, %48
+    %49 = loadvar.string arg
+    drop %49
     jmp L1
 
   L11:
@@ -407,18 +407,18 @@ function @has_flag_alias(long_name: string, short_name: string) -> bool {
     jmp L10
 
   L13:
-    %53 = loadvar.string long_name
-    drop %53
-    %54 = loadvar.string short_name
+    %53 = bconst true
+    %54 = loadvar.string arg
     drop %54
-    %55 = loadvar.string short_flag
+    %55 = loadvar.string long_flag
     drop %55
-    %56 = loadvar.string long_flag
+    %56 = loadvar.string short_flag
     drop %56
-    %57 = loadvar.string arg
+    %57 = loadvar.string short_name
     drop %57
-    %58 = bconst true
-    ret %58
+    %58 = loadvar.string long_name
+    drop %58
+    ret %53
 }
 
 function @_looks_like_option_token(value: &string) -> bool {
@@ -507,18 +507,18 @@ function @option_value(name: string, fallback: string) -> string {
     br %20, L5, L4
 
   L3:
-    %21 = loadvar.string name
-    drop %21
-    %22 = loadvar.string short_flag
+    %21 = loadvar.string fallback
+    %22 = loadvar.string long_eq
     drop %22
-    %23 = loadvar.string long_flag
+    %23 = loadvar.string short_eq
     drop %23
-    %24 = loadvar.string short_eq
+    %24 = loadvar.string long_flag
     drop %24
-    %25 = loadvar.string long_eq
+    %25 = loadvar.string short_flag
     drop %25
-    %26 = loadvar.string fallback
-    ret %26
+    %26 = loadvar.string name
+    drop %26
+    ret %21
 
   L4:
     %27 = loadvar.string arg
@@ -527,20 +527,20 @@ function @option_value(name: string, fallback: string) -> string {
     br %29, L7, L6
 
   L5:
-    %30 = loadvar.string name
-    drop %30
-    %31 = loadvar.string short_flag
+    %30 = loadvar.string fallback
+    %31 = loadvar.string arg
     drop %31
-    %32 = loadvar.string long_flag
+    %32 = loadvar.string long_eq
     drop %32
     %33 = loadvar.string short_eq
     drop %33
-    %34 = loadvar.string long_eq
+    %34 = loadvar.string long_flag
     drop %34
-    %35 = loadvar.string arg
+    %35 = loadvar.string short_flag
     drop %35
-    %36 = loadvar.string fallback
-    ret %36
+    %36 = loadvar.string name
+    drop %36
+    ret %30
 
   L6:
     %37 = loadvar.string arg
@@ -583,22 +583,22 @@ function @option_value(name: string, fallback: string) -> string {
     jmp L8
 
   L11:
-    %57 = loadvar.string name
-    drop %57
-    %58 = loadvar.string fallback
+    %57 = loadvar.string next_value
+    %58 = loadvar.string arg
     drop %58
-    %59 = loadvar.string short_flag
+    %59 = loadvar.string long_eq
     drop %59
-    %60 = loadvar.string long_flag
+    %60 = loadvar.string short_eq
     drop %60
-    %61 = loadvar.string short_eq
+    %61 = loadvar.string long_flag
     drop %61
-    %62 = loadvar.string long_eq
+    %62 = loadvar.string short_flag
     drop %62
-    %63 = loadvar.string arg
+    %63 = loadvar.string fallback
     drop %63
-    %64 = loadvar.string next_value
-    ret %64
+    %64 = loadvar.string name
+    drop %64
+    ret %57
 
   L12:
     %65 = loadvar.string arg
@@ -641,22 +641,22 @@ function @option_value(name: string, fallback: string) -> string {
     jmp L14
 
   L17:
-    %85 = loadvar.string name
-    drop %85
-    %86 = loadvar.string fallback
+    %85 = loadvar.string next_value__2
+    %86 = loadvar.string arg
     drop %86
-    %87 = loadvar.string short_flag
+    %87 = loadvar.string long_eq
     drop %87
-    %88 = loadvar.string long_flag
+    %88 = loadvar.string short_eq
     drop %88
-    %89 = loadvar.string short_eq
+    %89 = loadvar.string long_flag
     drop %89
-    %90 = loadvar.string long_eq
+    %90 = loadvar.string short_flag
     drop %90
-    %91 = loadvar.string arg
+    %91 = loadvar.string fallback
     drop %91
-    %92 = loadvar.string next_value__2
-    ret %92
+    %92 = loadvar.string name
+    drop %92
+    ret %85
 
   L18:
     %93 = loadvar.string arg
@@ -670,28 +670,28 @@ function @option_value(name: string, fallback: string) -> string {
     local result: string = %97
     %98 = loadvar.string arg
     drop %98
-    %99 = loadvar.string name
-    drop %99
-    %100 = loadvar.string fallback
+    %99 = loadvar.string result
+    %100 = loadvar.string long_eq
     drop %100
-    %101 = loadvar.string short_flag
+    %101 = loadvar.string short_eq
     drop %101
     %102 = loadvar.string long_flag
     drop %102
-    %103 = loadvar.string short_eq
+    %103 = loadvar.string short_flag
     drop %103
-    %104 = loadvar.string long_eq
+    %104 = loadvar.string fallback
     drop %104
-    %105 = loadvar.string result
-    ret %105
+    %105 = loadvar.string name
+    drop %105
+    ret %99
 
   L20:
-    %106 = loadvar.string arg
-    drop %106
-    %107 = loadvar.int32 i
-    %108 = const.int32 1
-    %109 = binop "+", %107, %108
-    storevar i, %109
+    %106 = loadvar.int32 i
+    %107 = const.int32 1
+    %108 = binop "+", %106, %107
+    storevar i, %108
+    %109 = loadvar.string arg
+    drop %109
     jmp L1
 
   L21:
@@ -700,20 +700,20 @@ function @option_value(name: string, fallback: string) -> string {
     local result__2: string = %111
     %112 = loadvar.string arg
     drop %112
-    %113 = loadvar.string name
-    drop %113
-    %114 = loadvar.string fallback
+    %113 = loadvar.string result__2
+    %114 = loadvar.string long_eq
     drop %114
-    %115 = loadvar.string short_flag
+    %115 = loadvar.string short_eq
     drop %115
     %116 = loadvar.string long_flag
     drop %116
-    %117 = loadvar.string short_eq
+    %117 = loadvar.string short_flag
     drop %117
-    %118 = loadvar.string long_eq
+    %118 = loadvar.string fallback
     drop %118
-    %119 = loadvar.string result__2
-    ret %119
+    %119 = loadvar.string name
+    drop %119
+    ret %113
 }
 
 function @option_value_alias(long_name: string, short_name: string, fallback: string) -> string {
@@ -754,20 +754,20 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     br %20, L5, L4
 
   L3:
-    %21 = loadvar.string long_name
-    drop %21
-    %22 = loadvar.string short_name
+    %21 = loadvar.string fallback
+    %22 = loadvar.string long_eq
     drop %22
-    %23 = loadvar.string short_flag
+    %23 = loadvar.string short_eq
     drop %23
     %24 = loadvar.string long_flag
     drop %24
-    %25 = loadvar.string short_eq
+    %25 = loadvar.string short_flag
     drop %25
-    %26 = loadvar.string long_eq
+    %26 = loadvar.string short_name
     drop %26
-    %27 = loadvar.string fallback
-    ret %27
+    %27 = loadvar.string long_name
+    drop %27
+    ret %21
 
   L4:
     %28 = loadvar.string arg
@@ -776,22 +776,22 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     br %30, L7, L6
 
   L5:
-    %31 = loadvar.string long_name
-    drop %31
-    %32 = loadvar.string short_name
+    %31 = loadvar.string fallback
+    %32 = loadvar.string arg
     drop %32
-    %33 = loadvar.string short_flag
+    %33 = loadvar.string long_eq
     drop %33
-    %34 = loadvar.string long_flag
+    %34 = loadvar.string short_eq
     drop %34
-    %35 = loadvar.string short_eq
+    %35 = loadvar.string long_flag
     drop %35
-    %36 = loadvar.string long_eq
+    %36 = loadvar.string short_flag
     drop %36
-    %37 = loadvar.string arg
+    %37 = loadvar.string short_name
     drop %37
-    %38 = loadvar.string fallback
-    ret %38
+    %38 = loadvar.string long_name
+    drop %38
+    ret %31
 
   L6:
     %39 = loadvar.string arg
@@ -834,24 +834,24 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     jmp L8
 
   L11:
-    %59 = loadvar.string long_name
-    drop %59
-    %60 = loadvar.string short_name
+    %59 = loadvar.string next_value
+    %60 = loadvar.string arg
     drop %60
-    %61 = loadvar.string fallback
+    %61 = loadvar.string long_eq
     drop %61
-    %62 = loadvar.string short_flag
+    %62 = loadvar.string short_eq
     drop %62
     %63 = loadvar.string long_flag
     drop %63
-    %64 = loadvar.string short_eq
+    %64 = loadvar.string short_flag
     drop %64
-    %65 = loadvar.string long_eq
+    %65 = loadvar.string fallback
     drop %65
-    %66 = loadvar.string arg
+    %66 = loadvar.string short_name
     drop %66
-    %67 = loadvar.string next_value
-    ret %67
+    %67 = loadvar.string long_name
+    drop %67
+    ret %59
 
   L12:
     %68 = loadvar.string arg
@@ -894,24 +894,24 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     jmp L14
 
   L17:
-    %88 = loadvar.string long_name
-    drop %88
-    %89 = loadvar.string short_name
+    %88 = loadvar.string next_value__2
+    %89 = loadvar.string arg
     drop %89
-    %90 = loadvar.string fallback
+    %90 = loadvar.string long_eq
     drop %90
-    %91 = loadvar.string short_flag
+    %91 = loadvar.string short_eq
     drop %91
     %92 = loadvar.string long_flag
     drop %92
-    %93 = loadvar.string short_eq
+    %93 = loadvar.string short_flag
     drop %93
-    %94 = loadvar.string long_eq
+    %94 = loadvar.string fallback
     drop %94
-    %95 = loadvar.string arg
+    %95 = loadvar.string short_name
     drop %95
-    %96 = loadvar.string next_value__2
-    ret %96
+    %96 = loadvar.string long_name
+    drop %96
+    ret %88
 
   L18:
     %97 = loadvar.string arg
@@ -925,22 +925,22 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     local result: string = %101
     %102 = loadvar.string arg
     drop %102
-    %103 = loadvar.string long_name
-    drop %103
-    %104 = loadvar.string short_name
+    %103 = loadvar.string result
+    %104 = loadvar.string long_eq
     drop %104
-    %105 = loadvar.string fallback
+    %105 = loadvar.string short_eq
     drop %105
-    %106 = loadvar.string short_flag
+    %106 = loadvar.string long_flag
     drop %106
-    %107 = loadvar.string long_flag
+    %107 = loadvar.string short_flag
     drop %107
-    %108 = loadvar.string short_eq
+    %108 = loadvar.string fallback
     drop %108
-    %109 = loadvar.string long_eq
+    %109 = loadvar.string short_name
     drop %109
-    %110 = loadvar.string result
-    ret %110
+    %110 = loadvar.string long_name
+    drop %110
+    ret %103
 
   L20:
     %111 = loadvar.string short_name
@@ -955,30 +955,30 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     local result__2: string = %116
     %117 = loadvar.string arg
     drop %117
-    %118 = loadvar.string long_name
-    drop %118
-    %119 = loadvar.string short_name
+    %118 = loadvar.string result__2
+    %119 = loadvar.string long_eq
     drop %119
-    %120 = loadvar.string fallback
+    %120 = loadvar.string short_eq
     drop %120
-    %121 = loadvar.string short_flag
+    %121 = loadvar.string long_flag
     drop %121
-    %122 = loadvar.string long_flag
+    %122 = loadvar.string short_flag
     drop %122
-    %123 = loadvar.string short_eq
+    %123 = loadvar.string fallback
     drop %123
-    %124 = loadvar.string long_eq
+    %124 = loadvar.string short_name
     drop %124
-    %125 = loadvar.string result__2
-    ret %125
+    %125 = loadvar.string long_name
+    drop %125
+    ret %118
 
   L22:
-    %126 = loadvar.string arg
-    drop %126
-    %127 = loadvar.int32 i
-    %128 = const.int32 1
-    %129 = binop "+", %127, %128
-    storevar i, %129
+    %126 = loadvar.int32 i
+    %127 = const.int32 1
+    %128 = binop "+", %126, %127
+    storevar i, %128
+    %129 = loadvar.string arg
+    drop %129
     jmp L1
 
   L23:
@@ -1009,22 +1009,22 @@ function @option_value_alias(long_name: string, short_name: string, fallback: st
     local result__3: string = %141
     %142 = loadvar.string arg
     drop %142
-    %143 = loadvar.string long_name
-    drop %143
-    %144 = loadvar.string short_name
+    %143 = loadvar.string result__3
+    %144 = loadvar.string long_eq
     drop %144
-    %145 = loadvar.string fallback
+    %145 = loadvar.string short_eq
     drop %145
-    %146 = loadvar.string short_flag
+    %146 = loadvar.string long_flag
     drop %146
-    %147 = loadvar.string long_flag
+    %147 = loadvar.string short_flag
     drop %147
-    %148 = loadvar.string short_eq
+    %148 = loadvar.string fallback
     drop %148
-    %149 = loadvar.string long_eq
+    %149 = loadvar.string short_name
     drop %149
-    %150 = loadvar.string result__3
-    ret %150
+    %150 = loadvar.string long_name
+    drop %150
+    ret %143
 }
 
 function @positional(index: int32, fallback: string) -> string {
@@ -1049,11 +1049,11 @@ function @positional(index: int32, fallback: string) -> string {
     ret %9
 
   L3:
-    %10 = loadvar.string fallback
-    drop %10
-    %11 = loadvar.int32 raw_index
-    %12 = call.string @argv_at(%11 own)
-    ret %12
+    %10 = loadvar.int32 raw_index
+    %11 = call.string @argv_at(%10 own)
+    %12 = loadvar.string fallback
+    drop %12
+    ret %11
 
   L4:
     %13 = loadvar.string fallback
@@ -1234,10 +1234,10 @@ function @positional_value(index: int32, fallback: string) -> string {
     jmp L3
 
   L23:
-    %82 = loadvar.string fallback
-    drop %82
-    %83 = loadvar.string arg
-    ret %83
+    %82 = loadvar.string arg
+    %83 = loadvar.string fallback
+    drop %83
+    ret %82
 
   L24:
     %84 = loadvar.int32 n
@@ -1309,23 +1309,23 @@ function @positional_value(index: int32, fallback: string) -> string {
     jmp L3
 
   L32:
-    %117 = loadvar.string arg
-    drop %117
-    %118 = loadvar.int32 logical_pos
-    %119 = const.int32 1
-    %120 = binop "+", %118, %119
-    storevar logical_pos, %120
-    %121 = loadvar.int32 i
-    %122 = const.int32 1
-    %123 = binop "+", %121, %122
-    storevar i, %123
+    %117 = loadvar.int32 logical_pos
+    %118 = const.int32 1
+    %119 = binop "+", %117, %118
+    storevar logical_pos, %119
+    %120 = loadvar.int32 i
+    %121 = const.int32 1
+    %122 = binop "+", %120, %121
+    storevar i, %122
+    %123 = loadvar.string arg
+    drop %123
     jmp L3
 
   L33:
-    %124 = loadvar.string fallback
-    drop %124
-    %125 = loadvar.string arg
-    ret %125
+    %124 = loadvar.string arg
+    %125 = loadvar.string fallback
+    drop %125
+    ret %124
 }
 
 function @main() -> void {

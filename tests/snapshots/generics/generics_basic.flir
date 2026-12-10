@@ -90,14 +90,14 @@ func @max__int32(a: i32, b: i32) -> i32 {
     br %2, L2, L1
 
   L1:
-    %3 = slotload.i32 a
-    %4 = slotload.i32 b
-    ret %4
+    %3 = slotload.i32 b
+    %4 = slotload.i32 a
+    ret %3
 
   L2:
-    %5 = slotload.i32 b
-    %6 = slotload.i32 a
-    ret %6
+    %5 = slotload.i32 a
+    %6 = slotload.i32 b
+    ret %5
 }
 
 func @println__int32(value: i32) -> void {
@@ -128,14 +128,14 @@ func @min__int32(a: i32, b: i32) -> i32 {
     br %2, L2, L1
 
   L1:
-    %3 = slotload.i32 a
-    %4 = slotload.i32 b
-    ret %4
+    %3 = slotload.i32 b
+    %4 = slotload.i32 a
+    ret %3
 
   L2:
-    %5 = slotload.i32 b
-    %6 = slotload.i32 a
-    ret %6
+    %5 = slotload.i32 a
+    %6 = slotload.i32 b
+    ret %5
 }
 
 func @max__int64(a: i64, b: i64) -> i64 {
@@ -146,14 +146,14 @@ func @max__int64(a: i64, b: i64) -> i64 {
     br %2, L2, L1
 
   L1:
-    %3 = slotload.i64 a
-    %4 = slotload.i64 b
-    ret %4
+    %3 = slotload.i64 b
+    %4 = slotload.i64 a
+    ret %3
 
   L2:
-    %5 = slotload.i64 b
-    %6 = slotload.i64 a
-    ret %6
+    %5 = slotload.i64 a
+    %6 = slotload.i64 b
+    ret %5
 }
 
 func @println__int64(value: i64) -> void {
@@ -184,14 +184,14 @@ func @max__float32(a: f32, b: f32) -> f32 {
     br %2, L2, L1
 
   L1:
-    %3 = slotload.f32 a
-    %4 = slotload.f32 b
-    ret %4
+    %3 = slotload.f32 b
+    %4 = slotload.f32 a
+    ret %3
 
   L2:
-    %5 = slotload.f32 b
-    %6 = slotload.f32 a
-    ret %6
+    %5 = slotload.f32 a
+    %6 = slotload.f32 b
+    ret %5
 }
 
 func @println__float32(value: f32) -> void {
@@ -222,29 +222,29 @@ func @abs__int32(x: i32, zero: i32) -> i32 {
     br %2, L2, L1
 
   L1:
-    %3 = slotload.i32 zero
-    %4 = slotload.i32 x
-    ret %4
+    %3 = slotload.i32 x
+    %4 = slotload.i32 zero
+    ret %3
 
   L2:
-    %5 = slotload.i32 zero
-    %6 = slotload.i32 x
-    %7 = const.i32 -2147483648
-    %8 = eq.i32 %6, %7
-    br %8, L3, L4
+    %5 = slotload.i32 x
+    %6 = const.i32 -2147483648
+    %7 = eq.i32 %5, %6
+    br %7, L3, L4
 
   L3:
-    %9 = const.i32 1
-    %10 = strconst "negation on int32"
+    %8 = const.i32 1
+    %9 = strconst "negation on int32"
+    %10 = const.i64 0
     %11 = const.i64 0
-    %12 = const.i64 0
-    call.void @impl_fs_rt_trap(%9, %10, %11, %12)
+    call.void @impl_fs_rt_trap(%8, %9, %10, %11)
     unreachable
 
   L4:
-    %13 = neg.i32 %6
+    %12 = neg.i32 %5
+    %13 = slotload.i32 zero
     %14 = slotload.i32 x
-    ret %13
+    ret %12
 }
 
 func @abs__int64(x: i64, zero: i64) -> i64 {
@@ -255,29 +255,29 @@ func @abs__int64(x: i64, zero: i64) -> i64 {
     br %2, L2, L1
 
   L1:
-    %3 = slotload.i64 zero
-    %4 = slotload.i64 x
-    ret %4
+    %3 = slotload.i64 x
+    %4 = slotload.i64 zero
+    ret %3
 
   L2:
-    %5 = slotload.i64 zero
-    %6 = slotload.i64 x
-    %7 = const.i64 -9223372036854775808
-    %8 = eq.i64 %6, %7
-    br %8, L3, L4
+    %5 = slotload.i64 x
+    %6 = const.i64 -9223372036854775808
+    %7 = eq.i64 %5, %6
+    br %7, L3, L4
 
   L3:
-    %9 = const.i32 1
-    %10 = strconst "negation on int64"
+    %8 = const.i32 1
+    %9 = strconst "negation on int64"
+    %10 = const.i64 0
     %11 = const.i64 0
-    %12 = const.i64 0
-    call.void @impl_fs_rt_trap(%9, %10, %11, %12)
+    call.void @impl_fs_rt_trap(%8, %9, %10, %11)
     unreachable
 
   L4:
-    %13 = neg.i64 %6
+    %12 = neg.i64 %5
+    %13 = slotload.i64 zero
     %14 = slotload.i64 x
-    ret %13
+    ret %12
 }
 
 func @impl_fs_rt_i32_to_str(v: i32) -> ptr<i8> {

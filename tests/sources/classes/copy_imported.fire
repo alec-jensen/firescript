@@ -32,13 +32,13 @@ other
 77
 changed
 Guard.copy
-Guard.drop
 101
-Guard.drop
 Guard.copy
-Guard.drop
 105
 note
-Guard.drop
 done
+Guard.drop
+Guard.drop
+Guard.drop
+Guard.drop
 */

@@ -1,0 +1,53 @@
+// Locals of a generator body are dropped at the end of their scope like any other: a loop body's
+// guard at the end of each iteration (after resuming past the `yield`), and every live guard on
+// `return` or when the body runs to its end. (A generator abandoned at a `yield` does not drop the
+// locals still live there yet; see docs/reference/memory_management.md.)
+import @firescript/std.io.println;
+
+unique class Guard
+{
+    public name: string;
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.name);
+    }
+}
+
+fn counter(n: int32) -> generator<int32>
+{
+    outer: Guard = Guard("gen outer");
+    i: int32 = 0;
+    while (i < n) {
+        inner: Guard = Guard("gen inner " + (i as string));
+        yield i;
+        i = i + 1;
+        if (i == 2) {
+            return;
+        }
+    }
+    println("gen end");
+}
+
+for (v: int32 in counter(5)) {
+    println(v);
+}
+println("after full");
+for (v: int32 in counter(1)) {
+    println(v);
+}
+println("done");
+
+/* EXPECT
+0
+drop gen inner 0
+1
+drop gen inner 1
+drop gen outer
+after full
+0
+drop gen inner 0
+gen end
+drop gen outer
+done
+*/

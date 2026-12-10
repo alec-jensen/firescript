@@ -151,9 +151,9 @@ func @Pair__Pair(a: ptr<i8>, b: ptr<i8>) -> ptr<Pair> {
     %12 = slotload.ptr<i8> __cpstr2
     %13 = slotload.ptr<Pair> this
     store.ptr<i8> %13, 8, %12
-    %14 = slotload.ptr<i8> a
+    %14 = slotload.ptr<i8> b
     call.void @impl_fs_rt_free(%14)
-    %15 = slotload.ptr<i8> b
+    %15 = slotload.ptr<i8> a
     call.void @impl_fs_rt_free(%15)
     %16 = slotload.ptr<Pair> this
     ret %16
@@ -274,29 +274,38 @@ func @fs_main() -> void {
 func @Pair__destroy(self: ptr<Pair>) -> void {
   L0:
     %0 = slotload.ptr<Pair> self
-    %1 = load.ptr<i8> %0, 0
-    %2 = nullconst
-    %3 = ne.ptr %1, %2
-    br %3, L1, L2
+    %1 = nullconst
+    %2 = ne.ptr %0, %1
+    br %2, L1, L2
 
   L1:
-    call.void @impl_fs_rt_free(%1)
-    jmp L2
+    %3 = slotload.ptr<Pair> self
+    %4 = load.ptr<i8> %3, 0
+    %5 = nullconst
+    %6 = ne.ptr %4, %5
+    br %6, L3, L4
 
   L2:
-    %4 = slotload.ptr<Pair> self
-    %5 = load.ptr<i8> %4, 8
-    %6 = nullconst
-    %7 = ne.ptr %5, %6
-    br %7, L3, L4
+    ret
 
   L3:
-    call.void @impl_fs_rt_free(%5)
+    call.void @impl_fs_rt_free(%4)
     jmp L4
 
   L4:
-    %8 = slotload.ptr<Pair> self
+    %7 = slotload.ptr<Pair> self
+    %8 = load.ptr<i8> %7, 8
+    %9 = nullconst
+    %10 = ne.ptr %8, %9
+    br %10, L5, L6
+
+  L5:
     call.void @impl_fs_rt_free(%8)
+    jmp L6
+
+  L6:
+    %11 = slotload.ptr<Pair> self
+    call.void @impl_fs_rt_free(%11)
     ret
 }
 

@@ -53,11 +53,11 @@ println(e.title);
 println(p.x);
 
 /* EXPECT
-doc dropped
 7
-handle dropped
 3
 abc
-doc dropped
 5
+doc dropped
+doc dropped
+handle dropped
 */

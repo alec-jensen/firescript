@@ -182,9 +182,9 @@ function @main() -> void {
   L17:
     %77 = loadvar.int32[5] __arr_num__3
     drop %77
-    %78 = loadvar.int32[5] numbers
-    drop %78
-    %79 = const.int32 0
+    %78 = const.int32 0
+    %79 = loadvar.int32[5] numbers
+    drop %79
     ret
 
   L18:
