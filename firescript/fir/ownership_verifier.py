@@ -267,7 +267,7 @@ class _OwnershipChecker:
 
         if isinstance(inst, StoreVarInst):
             self._consume(inst.operands[0], state, block, index, inst)
-            if inst.name in self.owned_local_names:
+            if inst.name in self.owned_local_names or inst.name in self.own_params:
                 state[inst.name] = OwnState.OWNED
             return
 

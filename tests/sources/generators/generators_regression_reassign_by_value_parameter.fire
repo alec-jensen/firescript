@@ -1,0 +1,70 @@
+// Regression: a by-value parameter can be reassigned, in a generator and in an ordinary
+// function. The old value is dropped before the new one is stored, and the new one is dropped
+// once at the end. Before the fix the ownership verifier treated the parameter as still moved
+// after the store, so `s = s + "!";` failed with an internal FIR verification error (FIRV-O1).
+import @firescript/std.io.println;
+
+drops: int32 = 0;
+
+unique class Doc
+{
+    public title: string;
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+        println("drop " + this.title);
+    }
+}
+
+fn bang(s: string) -> generator<string>
+{
+    s = s + "!";
+    yield s;
+    s = s + "?";
+    yield s;
+}
+
+fn ask(s: string) -> string
+{
+    s = s + "?";
+    return s;
+}
+
+fn renamed(d: Doc) -> generator<string>
+{
+    d = Doc("new");
+    yield d.title;
+}
+
+fn renamedFn(d: Doc) -> string
+{
+    d = Doc("fn new");
+    return d.title;
+}
+
+for (w: string in bang("hi")) {
+    println(w);
+}
+println(ask("q"));
+
+for (t: string in renamed(Doc("old"))) {
+    println(t);
+}
+println(drops);
+println(renamedFn(Doc("fn old")));
+println(drops);
+
+/* EXPECT
+hi!
+hi!?
+q?
+drop old
+new
+drop new
+2
+drop fn old
+drop fn new
+fn new
+4
+*/
