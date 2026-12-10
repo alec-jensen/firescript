@@ -42,35 +42,60 @@ struct D { size: 32, align: 8, kind: class
   did: ptr<i8> @ 24
 }
 
-func @Person__Person(name: ptr<i8>, age: i32) -> ptr<Person> {
+func @Person__Person(__sret: ptr, name: ptr<i8>, age: i32) -> ptr<Person> {
   L0:
-    %0 = const.i64 16
-    %1 = call.ptr<Person> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<Person>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> name
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %Person
+    %0 = slotaddr __obj1
+    %1 = const.i64 16
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %Person
+    slot this__p: ptr<Person>
+    %3 = slotaddr this
+    %4 = const.u64 16
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> name
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = slotload.ptr<Person> this
-    store.ptr<i8> %7, 0, %6
-    %8 = slotload.i32 age
-    %9 = slotload.ptr<Person> this
-    store.i32 %9, 8, %8
-    %10 = slotload.ptr<i8> name
-    call.void @impl_fs_rt_free(%10)
-    %11 = slotload.ptr<Person> this
-    ret %11
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.ptr<Person> this__p
+    store.ptr<i8> %11, 0, %10
+    %12 = slotload.i32 age
+    %13 = slotload.ptr<Person> this__p
+    store.i32 %13, 8, %12
+    %14 = slotload.ptr<i8> name
+    call.void @impl_fs_rt_free(%14)
+    %15 = slotload.ptr<Person> this__p
+    slot __nn3: ptr<Person>
+    %16 = nullconst
+    slotstore __nn3, %16
+    %17 = nullconst
+    %18 = ne.ptr %15, %17
+    br %18, L3, L4
+
+  L3:
+    %19 = slotload.ptr __sret
+    %20 = const.u64 16
+    call.void @fs_rt_mem_copy(%19, %15, %20)
+    %21 = slotload.ptr __sret
+    slotstore __nn3, %21
+    jmp L4
+
+  L4:
+    %22 = slotload.ptr<Person> __nn3
+    ret %22
 }
 
 func @Person__describe(this: ptr<Person>) -> ptr<i8> {
@@ -86,56 +111,82 @@ func @Person__describe(this: ptr<Person>) -> ptr<i8> {
     ret %7
 }
 
-func @Student__Student(name: ptr<i8>, age: i32, school: ptr<i8>) -> ptr<Student> {
+func @Student__Student(__sret: ptr, name: ptr<i8>, age: i32, school: ptr<i8>) -> ptr<Student> {
   L0:
-    %0 = const.i64 24
-    %1 = call.ptr<Student> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<Student>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> name
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %Student
+    %0 = slotaddr __obj1
+    %1 = const.i64 24
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %Student
+    slot this__p: ptr<Student>
+    %3 = slotaddr this
+    %4 = const.u64 24
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> name
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = slotload.i32 age
-    %8 = call.ptr<Person> @Person__Person(%6, %7)
-    %9 = slotload.ptr<Student> this
-    %10 = load.ptr<i8> %8, 0
-    store.ptr<i8> %9, 0, %10
-    %11 = load.i32 %8, 8
-    store.i32 %9, 8, %11
-    call.void @impl_fs_rt_free(%8)
-    %12 = slotload.ptr<i8> school
-    slot __cpstr2: ptr<i8>
-    slotstore __cpstr2, %12
-    %13 = nullconst
-    %14 = ne.ptr %12, %13
-    br %14, L3, L4
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.i32 age
+    slot __obj3: %Person
+    %12 = slotaddr __obj3
+    %13 = call.ptr<Person> @Person__Person(%12, %10, %11)
+    %14 = slotload.ptr<Student> this__p
+    %15 = load.ptr<i8> %13, 0
+    store.ptr<i8> %14, 0, %15
+    %16 = load.i32 %13, 8
+    store.i32 %14, 8, %16
+    %17 = slotload.ptr<i8> school
+    slot __cpstr4: ptr<i8>
+    slotstore __cpstr4, %17
+    %18 = nullconst
+    %19 = ne.ptr %17, %18
+    br %19, L3, L4
 
   L3:
-    %15 = call.ptr<i8> @impl_fs_rt_str_dup(%12)
-    slotstore __cpstr2, %15
+    %20 = call.ptr<i8> @impl_fs_rt_str_dup(%17)
+    slotstore __cpstr4, %20
     jmp L4
 
   L4:
-    %16 = slotload.ptr<i8> __cpstr2
-    %17 = slotload.ptr<Student> this
-    store.ptr<i8> %17, 16, %16
-    %18 = slotload.ptr<i8> school
-    call.void @impl_fs_rt_free(%18)
-    %19 = slotload.ptr<i8> name
-    call.void @impl_fs_rt_free(%19)
-    %20 = slotload.ptr<Student> this
-    ret %20
+    %21 = slotload.ptr<i8> __cpstr4
+    %22 = slotload.ptr<Student> this__p
+    store.ptr<i8> %22, 16, %21
+    %23 = slotload.ptr<i8> school
+    call.void @impl_fs_rt_free(%23)
+    %24 = slotload.ptr<i8> name
+    call.void @impl_fs_rt_free(%24)
+    %25 = slotload.ptr<Student> this__p
+    slot __nn5: ptr<Student>
+    %26 = nullconst
+    slotstore __nn5, %26
+    %27 = nullconst
+    %28 = ne.ptr %25, %27
+    br %28, L5, L6
+
+  L5:
+    %29 = slotload.ptr __sret
+    %30 = const.u64 24
+    call.void @fs_rt_mem_copy(%29, %25, %30)
+    %31 = slotload.ptr __sret
+    slotstore __nn5, %31
+    jmp L6
+
+  L6:
+    %32 = slotload.ptr<Student> __nn5
+    ret %32
 }
 
 func @Student__describe(this: ptr<Student>) -> ptr<i8> {
@@ -156,32 +207,57 @@ func @Student__describe(this: ptr<Student>) -> ptr<i8> {
     ret %12
 }
 
-func @A__A(id: ptr<i8>) -> ptr<A> {
+func @A__A(__sret: ptr, id: ptr<i8>) -> ptr<A> {
   L0:
-    %0 = const.i64 8
-    %1 = call.ptr<A> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<A>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> id
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %A
+    %0 = slotaddr __obj1
+    %1 = const.i64 8
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %A
+    slot this__p: ptr<A>
+    %3 = slotaddr this
+    %4 = const.u64 8
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> id
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = slotload.ptr<A> this
-    store.ptr<i8> %7, 0, %6
-    %8 = slotload.ptr<i8> id
-    call.void @impl_fs_rt_free(%8)
-    %9 = slotload.ptr<A> this
-    ret %9
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.ptr<A> this__p
+    store.ptr<i8> %11, 0, %10
+    %12 = slotload.ptr<i8> id
+    call.void @impl_fs_rt_free(%12)
+    %13 = slotload.ptr<A> this__p
+    slot __nn3: ptr<A>
+    %14 = nullconst
+    slotstore __nn3, %14
+    %15 = nullconst
+    %16 = ne.ptr %13, %15
+    br %16, L3, L4
+
+  L3:
+    %17 = slotload.ptr __sret
+    %18 = const.u64 8
+    call.void @fs_rt_mem_copy(%17, %13, %18)
+    %19 = slotload.ptr __sret
+    slotstore __nn3, %19
+    jmp L4
+
+  L4:
+    %20 = slotload.ptr<A> __nn3
+    ret %20
 }
 
 func @A__root(this: ptr<A>) -> ptr<i8> {
@@ -215,53 +291,79 @@ func @A__chain(this: ptr<A>) -> ptr<i8> {
     ret %5
 }
 
-func @B__B(id: ptr<i8>, bid: ptr<i8>) -> ptr<B> {
+func @B__B(__sret: ptr, id: ptr<i8>, bid: ptr<i8>) -> ptr<B> {
   L0:
-    %0 = const.i64 16
-    %1 = call.ptr<B> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<B>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> id
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %B
+    %0 = slotaddr __obj1
+    %1 = const.i64 16
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %B
+    slot this__p: ptr<B>
+    %3 = slotaddr this
+    %4 = const.u64 16
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> id
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = call.ptr<A> @A__A(%6)
-    %8 = slotload.ptr<B> this
-    %9 = load.ptr<i8> %7, 0
-    store.ptr<i8> %8, 0, %9
-    call.void @impl_fs_rt_free(%7)
-    %10 = slotload.ptr<i8> bid
-    slot __cpstr2: ptr<i8>
-    slotstore __cpstr2, %10
-    %11 = nullconst
-    %12 = ne.ptr %10, %11
-    br %12, L3, L4
+    %10 = slotload.ptr<i8> __cpstr2
+    slot __obj3: %A
+    %11 = slotaddr __obj3
+    %12 = call.ptr<A> @A__A(%11, %10)
+    %13 = slotload.ptr<B> this__p
+    %14 = load.ptr<i8> %12, 0
+    store.ptr<i8> %13, 0, %14
+    %15 = slotload.ptr<i8> bid
+    slot __cpstr4: ptr<i8>
+    slotstore __cpstr4, %15
+    %16 = nullconst
+    %17 = ne.ptr %15, %16
+    br %17, L3, L4
 
   L3:
-    %13 = call.ptr<i8> @impl_fs_rt_str_dup(%10)
-    slotstore __cpstr2, %13
+    %18 = call.ptr<i8> @impl_fs_rt_str_dup(%15)
+    slotstore __cpstr4, %18
     jmp L4
 
   L4:
-    %14 = slotload.ptr<i8> __cpstr2
-    %15 = slotload.ptr<B> this
-    store.ptr<i8> %15, 8, %14
-    %16 = slotload.ptr<i8> bid
-    call.void @impl_fs_rt_free(%16)
-    %17 = slotload.ptr<i8> id
-    call.void @impl_fs_rt_free(%17)
-    %18 = slotload.ptr<B> this
-    ret %18
+    %19 = slotload.ptr<i8> __cpstr4
+    %20 = slotload.ptr<B> this__p
+    store.ptr<i8> %20, 8, %19
+    %21 = slotload.ptr<i8> bid
+    call.void @impl_fs_rt_free(%21)
+    %22 = slotload.ptr<i8> id
+    call.void @impl_fs_rt_free(%22)
+    %23 = slotload.ptr<B> this__p
+    slot __nn5: ptr<B>
+    %24 = nullconst
+    slotstore __nn5, %24
+    %25 = nullconst
+    %26 = ne.ptr %23, %25
+    br %26, L5, L6
+
+  L5:
+    %27 = slotload.ptr __sret
+    %28 = const.u64 16
+    call.void @fs_rt_mem_copy(%27, %23, %28)
+    %29 = slotload.ptr __sret
+    slotstore __nn5, %29
+    jmp L6
+
+  L6:
+    %30 = slotload.ptr<B> __nn5
+    ret %30
 }
 
 func @B__onlyB(this: ptr<B>) -> ptr<i8> {
@@ -320,71 +422,97 @@ func @B__root(this: ptr<B>) -> ptr<i8> {
     ret %5
 }
 
-func @C__C(id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>) -> ptr<C> {
+func @C__C(__sret: ptr, id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>) -> ptr<C> {
   L0:
-    %0 = const.i64 24
-    %1 = call.ptr<C> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<C>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> id
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %C
+    %0 = slotaddr __obj1
+    %1 = const.i64 24
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %C
+    slot this__p: ptr<C>
+    %3 = slotaddr this
+    %4 = const.u64 24
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> id
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = slotload.ptr<i8> bid
-    slot __cpstr2: ptr<i8>
-    slotstore __cpstr2, %7
-    %8 = nullconst
-    %9 = ne.ptr %7, %8
-    br %9, L3, L4
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.ptr<i8> bid
+    slot __cpstr3: ptr<i8>
+    slotstore __cpstr3, %11
+    %12 = nullconst
+    %13 = ne.ptr %11, %12
+    br %13, L3, L4
 
   L3:
-    %10 = call.ptr<i8> @impl_fs_rt_str_dup(%7)
-    slotstore __cpstr2, %10
+    %14 = call.ptr<i8> @impl_fs_rt_str_dup(%11)
+    slotstore __cpstr3, %14
     jmp L4
 
   L4:
-    %11 = slotload.ptr<i8> __cpstr2
-    %12 = call.ptr<B> @B__B(%6, %11)
-    %13 = slotload.ptr<C> this
-    %14 = load.ptr<i8> %12, 0
-    store.ptr<i8> %13, 0, %14
-    %15 = load.ptr<i8> %12, 8
-    store.ptr<i8> %13, 8, %15
-    call.void @impl_fs_rt_free(%12)
-    %16 = slotload.ptr<i8> cid
-    slot __cpstr3: ptr<i8>
-    slotstore __cpstr3, %16
-    %17 = nullconst
-    %18 = ne.ptr %16, %17
-    br %18, L5, L6
+    %15 = slotload.ptr<i8> __cpstr3
+    slot __obj4: %B
+    %16 = slotaddr __obj4
+    %17 = call.ptr<B> @B__B(%16, %10, %15)
+    %18 = slotload.ptr<C> this__p
+    %19 = load.ptr<i8> %17, 0
+    store.ptr<i8> %18, 0, %19
+    %20 = load.ptr<i8> %17, 8
+    store.ptr<i8> %18, 8, %20
+    %21 = slotload.ptr<i8> cid
+    slot __cpstr5: ptr<i8>
+    slotstore __cpstr5, %21
+    %22 = nullconst
+    %23 = ne.ptr %21, %22
+    br %23, L5, L6
 
   L5:
-    %19 = call.ptr<i8> @impl_fs_rt_str_dup(%16)
-    slotstore __cpstr3, %19
+    %24 = call.ptr<i8> @impl_fs_rt_str_dup(%21)
+    slotstore __cpstr5, %24
     jmp L6
 
   L6:
-    %20 = slotload.ptr<i8> __cpstr3
-    %21 = slotload.ptr<C> this
-    store.ptr<i8> %21, 16, %20
-    %22 = slotload.ptr<i8> cid
-    call.void @impl_fs_rt_free(%22)
-    %23 = slotload.ptr<i8> bid
-    call.void @impl_fs_rt_free(%23)
-    %24 = slotload.ptr<i8> id
-    call.void @impl_fs_rt_free(%24)
-    %25 = slotload.ptr<C> this
-    ret %25
+    %25 = slotload.ptr<i8> __cpstr5
+    %26 = slotload.ptr<C> this__p
+    store.ptr<i8> %26, 16, %25
+    %27 = slotload.ptr<i8> cid
+    call.void @impl_fs_rt_free(%27)
+    %28 = slotload.ptr<i8> bid
+    call.void @impl_fs_rt_free(%28)
+    %29 = slotload.ptr<i8> id
+    call.void @impl_fs_rt_free(%29)
+    %30 = slotload.ptr<C> this__p
+    slot __nn6: ptr<C>
+    %31 = nullconst
+    slotstore __nn6, %31
+    %32 = nullconst
+    %33 = ne.ptr %30, %32
+    br %33, L7, L8
+
+  L7:
+    %34 = slotload.ptr __sret
+    %35 = const.u64 24
+    call.void @fs_rt_mem_copy(%34, %30, %35)
+    %36 = slotload.ptr __sret
+    slotstore __nn6, %36
+    jmp L8
+
+  L8:
+    %37 = slotload.ptr<C> __nn6
+    ret %37
 }
 
 func @C__onlyC(this: ptr<C>) -> ptr<i8> {
@@ -468,89 +596,115 @@ func @C__root(this: ptr<C>) -> ptr<i8> {
     ret %5
 }
 
-func @D__D(id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>, did: ptr<i8>) -> ptr<D> {
+func @D__D(__sret: ptr, id: ptr<i8>, bid: ptr<i8>, cid: ptr<i8>, did: ptr<i8>) -> ptr<D> {
   L0:
-    %0 = const.i64 32
-    %1 = call.ptr<D> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<D>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> id
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %D
+    %0 = slotaddr __obj1
+    %1 = const.i64 32
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %D
+    slot this__p: ptr<D>
+    %3 = slotaddr this
+    %4 = const.u64 32
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> id
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = slotload.ptr<i8> bid
-    slot __cpstr2: ptr<i8>
-    slotstore __cpstr2, %7
-    %8 = nullconst
-    %9 = ne.ptr %7, %8
-    br %9, L3, L4
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.ptr<i8> bid
+    slot __cpstr3: ptr<i8>
+    slotstore __cpstr3, %11
+    %12 = nullconst
+    %13 = ne.ptr %11, %12
+    br %13, L3, L4
 
   L3:
-    %10 = call.ptr<i8> @impl_fs_rt_str_dup(%7)
-    slotstore __cpstr2, %10
+    %14 = call.ptr<i8> @impl_fs_rt_str_dup(%11)
+    slotstore __cpstr3, %14
     jmp L4
 
   L4:
-    %11 = slotload.ptr<i8> __cpstr2
-    %12 = slotload.ptr<i8> cid
-    slot __cpstr3: ptr<i8>
-    slotstore __cpstr3, %12
-    %13 = nullconst
-    %14 = ne.ptr %12, %13
-    br %14, L5, L6
+    %15 = slotload.ptr<i8> __cpstr3
+    %16 = slotload.ptr<i8> cid
+    slot __cpstr4: ptr<i8>
+    slotstore __cpstr4, %16
+    %17 = nullconst
+    %18 = ne.ptr %16, %17
+    br %18, L5, L6
 
   L5:
-    %15 = call.ptr<i8> @impl_fs_rt_str_dup(%12)
-    slotstore __cpstr3, %15
+    %19 = call.ptr<i8> @impl_fs_rt_str_dup(%16)
+    slotstore __cpstr4, %19
     jmp L6
 
   L6:
-    %16 = slotload.ptr<i8> __cpstr3
-    %17 = call.ptr<C> @C__C(%6, %11, %16)
-    %18 = slotload.ptr<D> this
-    %19 = load.ptr<i8> %17, 0
-    store.ptr<i8> %18, 0, %19
-    %20 = load.ptr<i8> %17, 8
-    store.ptr<i8> %18, 8, %20
-    %21 = load.ptr<i8> %17, 16
-    store.ptr<i8> %18, 16, %21
-    call.void @impl_fs_rt_free(%17)
-    %22 = slotload.ptr<i8> did
-    slot __cpstr4: ptr<i8>
-    slotstore __cpstr4, %22
-    %23 = nullconst
-    %24 = ne.ptr %22, %23
-    br %24, L7, L8
+    %20 = slotload.ptr<i8> __cpstr4
+    slot __obj5: %C
+    %21 = slotaddr __obj5
+    %22 = call.ptr<C> @C__C(%21, %10, %15, %20)
+    %23 = slotload.ptr<D> this__p
+    %24 = load.ptr<i8> %22, 0
+    store.ptr<i8> %23, 0, %24
+    %25 = load.ptr<i8> %22, 8
+    store.ptr<i8> %23, 8, %25
+    %26 = load.ptr<i8> %22, 16
+    store.ptr<i8> %23, 16, %26
+    %27 = slotload.ptr<i8> did
+    slot __cpstr6: ptr<i8>
+    slotstore __cpstr6, %27
+    %28 = nullconst
+    %29 = ne.ptr %27, %28
+    br %29, L7, L8
 
   L7:
-    %25 = call.ptr<i8> @impl_fs_rt_str_dup(%22)
-    slotstore __cpstr4, %25
+    %30 = call.ptr<i8> @impl_fs_rt_str_dup(%27)
+    slotstore __cpstr6, %30
     jmp L8
 
   L8:
-    %26 = slotload.ptr<i8> __cpstr4
-    %27 = slotload.ptr<D> this
-    store.ptr<i8> %27, 24, %26
-    %28 = slotload.ptr<i8> did
-    call.void @impl_fs_rt_free(%28)
-    %29 = slotload.ptr<i8> cid
-    call.void @impl_fs_rt_free(%29)
-    %30 = slotload.ptr<i8> bid
-    call.void @impl_fs_rt_free(%30)
-    %31 = slotload.ptr<i8> id
-    call.void @impl_fs_rt_free(%31)
-    %32 = slotload.ptr<D> this
-    ret %32
+    %31 = slotload.ptr<i8> __cpstr6
+    %32 = slotload.ptr<D> this__p
+    store.ptr<i8> %32, 24, %31
+    %33 = slotload.ptr<i8> did
+    call.void @impl_fs_rt_free(%33)
+    %34 = slotload.ptr<i8> cid
+    call.void @impl_fs_rt_free(%34)
+    %35 = slotload.ptr<i8> bid
+    call.void @impl_fs_rt_free(%35)
+    %36 = slotload.ptr<i8> id
+    call.void @impl_fs_rt_free(%36)
+    %37 = slotload.ptr<D> this__p
+    slot __nn7: ptr<D>
+    %38 = nullconst
+    slotstore __nn7, %38
+    %39 = nullconst
+    %40 = ne.ptr %37, %39
+    br %40, L9, L10
+
+  L9:
+    %41 = slotload.ptr __sret
+    %42 = const.u64 32
+    call.void @fs_rt_mem_copy(%41, %37, %42)
+    %43 = slotload.ptr __sret
+    slotstore __nn7, %43
+    jmp L10
+
+  L10:
+    %44 = slotload.ptr<D> __nn7
+    ret %44
 }
 
 func @D__chain(this: ptr<D>) -> ptr<i8> {
@@ -644,57 +798,97 @@ func @fs_main() -> void {
     %0 = strconst "Jane"
     %1 = const.i32 18
     %2 = strconst "School"
-    %3 = call.ptr<Student> @Student__Student(%0, %1, %2)
-    slot s: ptr<Student>
-    slotstore s, %3
-    %4 = slotload.ptr<Student> s
-    %5 = call.ptr<i8> @Student__describe(%4)
-    call.void @println__string(%5)
-    %6 = slotload.ptr<Student> s
-    %7 = load.ptr<i8> %6, 0
-    call.void @println__string(%7)
-    %8 = slotload.ptr<Student> s
-    %9 = load.i32 %8, 8
-    call.void @println__int32(%9)
-    %10 = strconst "a"
-    %11 = strconst "b"
-    %12 = strconst "c"
-    %13 = strconst "d"
-    %14 = call.ptr<D> @D__D(%10, %11, %12, %13)
-    slot d: ptr<D>
-    slotstore d, %14
-    %15 = slotload.ptr<D> d
-    %16 = call.ptr<i8> @D__chain(%15)
-    call.void @println__string(%16)
-    %17 = slotload.ptr<D> d
-    %18 = load.ptr<i8> %17, 0
-    call.void @println__string(%18)
-    %19 = slotload.ptr<D> d
-    %20 = load.ptr<i8> %19, 8
-    call.void @println__string(%20)
-    %21 = slotload.ptr<D> d
-    %22 = load.ptr<i8> %21, 16
-    call.void @println__string(%22)
-    %23 = slotload.ptr<D> d
-    %24 = load.ptr<i8> %23, 24
-    call.void @println__string(%24)
-    %25 = slotload.ptr<D> d
-    %26 = call.ptr<i8> @D__root(%25)
-    call.void @println__string(%26)
-    %27 = slotload.ptr<D> d
-    %28 = call.ptr<i8> @D__onlyB(%27)
-    call.void @println__string(%28)
-    %29 = slotload.ptr<D> d
-    %30 = call.ptr<i8> @D__onlyC(%29)
-    call.void @println__string(%30)
-    %31 = slotload.ptr<D> d
-    call.void @D__destroy(%31)
-    %32 = slotload.ptr<Student> s
-    call.void @Student__destroy(%32)
+    slot __obj1: %Student
+    %3 = slotaddr __obj1
+    %4 = call.ptr<Student> @Student__Student(%3, %0, %1, %2)
+    slot s: %Student
+    slot s__p: ptr<Student>
+    slot __nn2: ptr<Student>
+    %5 = nullconst
+    slotstore __nn2, %5
+    %6 = nullconst
+    %7 = ne.ptr %4, %6
+    br %7, L1, L2
+
+  L1:
+    %8 = slotaddr s
+    %9 = const.u64 24
+    call.void @fs_rt_mem_copy(%8, %4, %9)
+    %10 = slotaddr s
+    slotstore __nn2, %10
+    jmp L2
+
+  L2:
+    %11 = slotload.ptr<Student> __nn2
+    slotstore s__p, %11
+    %12 = slotload.ptr<Student> s__p
+    %13 = call.ptr<i8> @Student__describe(%12)
+    call.void @println__string(%13)
+    %14 = slotload.ptr<Student> s__p
+    %15 = load.ptr<i8> %14, 0
+    call.void @println__string(%15)
+    %16 = slotload.ptr<Student> s__p
+    %17 = load.i32 %16, 8
+    call.void @println__int32(%17)
+    %18 = strconst "a"
+    %19 = strconst "b"
+    %20 = strconst "c"
+    %21 = strconst "d"
+    slot __obj3: %D
+    %22 = slotaddr __obj3
+    %23 = call.ptr<D> @D__D(%22, %18, %19, %20, %21)
+    slot d: %D
+    slot d__p: ptr<D>
+    slot __nn4: ptr<D>
+    %24 = nullconst
+    slotstore __nn4, %24
+    %25 = nullconst
+    %26 = ne.ptr %23, %25
+    br %26, L3, L4
+
+  L3:
+    %27 = slotaddr d
+    %28 = const.u64 32
+    call.void @fs_rt_mem_copy(%27, %23, %28)
+    %29 = slotaddr d
+    slotstore __nn4, %29
+    jmp L4
+
+  L4:
+    %30 = slotload.ptr<D> __nn4
+    slotstore d__p, %30
+    %31 = slotload.ptr<D> d__p
+    %32 = call.ptr<i8> @D__chain(%31)
+    call.void @println__string(%32)
+    %33 = slotload.ptr<D> d__p
+    %34 = load.ptr<i8> %33, 0
+    call.void @println__string(%34)
+    %35 = slotload.ptr<D> d__p
+    %36 = load.ptr<i8> %35, 8
+    call.void @println__string(%36)
+    %37 = slotload.ptr<D> d__p
+    %38 = load.ptr<i8> %37, 16
+    call.void @println__string(%38)
+    %39 = slotload.ptr<D> d__p
+    %40 = load.ptr<i8> %39, 24
+    call.void @println__string(%40)
+    %41 = slotload.ptr<D> d__p
+    %42 = call.ptr<i8> @D__root(%41)
+    call.void @println__string(%42)
+    %43 = slotload.ptr<D> d__p
+    %44 = call.ptr<i8> @D__onlyB(%43)
+    call.void @println__string(%44)
+    %45 = slotload.ptr<D> d__p
+    %46 = call.ptr<i8> @D__onlyC(%45)
+    call.void @println__string(%46)
+    %47 = slotload.ptr<D> d__p
+    call.void @D__drop_in_place(%47)
+    %48 = slotload.ptr<Student> s__p
+    call.void @Student__drop_in_place(%48)
     ret
 }
 
-func @D__destroy(self: ptr<D>) -> void {
+func @D__drop_in_place(self: ptr<D>) -> void {
   L0:
     %0 = slotload.ptr<D> self
     %1 = nullconst
@@ -749,12 +943,10 @@ func @D__destroy(self: ptr<D>) -> void {
     jmp L10
 
   L10:
-    %19 = slotload.ptr<D> self
-    call.void @impl_fs_rt_free(%19)
     ret
 }
 
-func @Student__destroy(self: ptr<Student>) -> void {
+func @Student__drop_in_place(self: ptr<Student>) -> void {
   L0:
     %0 = slotload.ptr<Student> self
     %1 = nullconst
@@ -787,23 +979,66 @@ func @Student__destroy(self: ptr<Student>) -> void {
     jmp L6
 
   L6:
-    %11 = slotload.ptr<Student> self
-    call.void @impl_fs_rt_free(%11)
     ret
 }
 
-func @impl_fs_rt_alloc_zeroed(n: i64) -> ptr<i8> {
+func @impl_fs_rt_zero_memory(p: ptr<i8>, n: i64) -> void {
   L0:
-    %0 = slotload.i64 n
-    %1 = cvt.i64_to_u64 %0
-    %2 = call.u64 @rt_raw_alloc(%1)
-    slot p: u64
-    slotstore p, %2
-    %3 = slotload.u64 p
-    call.void @rt_reg_add(%3)
-    %4 = slotload.u64 p
-    %5 = cvt.u64_to_ptr %4
-    ret %5
+    %0 = slotload.ptr<i8> p
+    %1 = cvt.ptr_to_u64 %0
+    slot addr: u64
+    slotstore addr, %1
+    %2 = const.u64 0
+    slot i: u64
+    slotstore i, %2
+    jmp L1
+
+  L1:
+    %3 = slotload.u64 i
+    %4 = slotload.i64 n
+    %5 = cvt.i64_to_u64 %4
+    %6 = lt.u64 %3, %5
+    br %6, L2, L3
+
+  L2:
+    %7 = slotload.u64 addr
+    %8 = slotload.u64 i
+    %9 = ovf_add.u64 %7, %8
+    br %9, L4, L5
+
+  L3:
+    ret
+
+  L4:
+    %10 = const.i32 1
+    %11 = strconst "addition on uint64"
+    %12 = const.i64 0
+    %13 = const.i64 0
+    call.void @impl_fs_rt_trap(%10, %11, %12, %13)
+    unreachable
+
+  L5:
+    %14 = add.u64 %7, %8
+    %15 = const.u8 0
+    %16 = cvt.u64_to_ptr %14
+    store.u8 %16, 0, %15
+    %17 = slotload.u64 i
+    %18 = const.u64 1
+    %19 = ovf_add.u64 %17, %18
+    br %19, L6, L7
+
+  L6:
+    %20 = const.i32 1
+    %21 = strconst "addition on uint64"
+    %22 = const.i64 0
+    %23 = const.i64 0
+    call.void @impl_fs_rt_trap(%20, %21, %22, %23)
+    unreachable
+
+  L7:
+    %24 = add.u64 %17, %18
+    slotstore i, %24
+    jmp L1
 }
 
 func @impl_fs_rt_str_dup(s: ptr<i8>) -> ptr<i8> {
@@ -1083,6 +1318,111 @@ func @println__int32(value: i32) -> void {
     %7 = slotload.ptr<i8> text
     call.void @impl_fs_rt_free(%7)
     ret
+}
+
+func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
+  L0:
+    %0 = strconst "firescript runtime error: "
+    %1 = cvt.ptr_to_u64 %0
+    call.void @rt_trap_write_stderr(%1)
+    %2 = slotload.i32 kind
+    call.void @rt_trap_write_kind(%2)
+    %3 = strconst ": "
+    %4 = cvt.ptr_to_u64 %3
+    call.void @rt_trap_write_stderr(%4)
+    %5 = slotload.i32 kind
+    %6 = const.i32 3
+    %7 = eq.i32 %5, %6
+    br %7, L2, L3
+
+  L1:
+    %8 = strconst "\n"
+    %9 = cvt.ptr_to_u64 %8
+    call.void @rt_trap_write_stderr(%9)
+    call.void @rt_trap_exit()
+    ret
+
+  L2:
+    %10 = strconst "index "
+    %11 = cvt.ptr_to_u64 %10
+    call.void @rt_trap_write_stderr(%11)
+    %12 = slotload.i64 a
+    call.void @rt_trap_write_i64(%12)
+    %13 = strconst ", length "
+    %14 = cvt.ptr_to_u64 %13
+    call.void @rt_trap_write_stderr(%14)
+    %15 = slotload.i64 b
+    call.void @rt_trap_write_i64(%15)
+    jmp L1
+
+  L3:
+    %16 = slotload.ptr<i8> detail
+    %17 = cvt.ptr_to_u64 %16
+    call.void @rt_trap_write_stderr(%17)
+    jmp L1
+}
+
+func @rt_str_len_addr(addr: u64) -> u64 {
+  L0:
+    %0 = slotload.u64 addr
+    %1 = const.u64 0
+    %2 = eq.u64 %0, %1
+    br %2, L2, L1
+
+  L1:
+    %3 = const.u64 0
+    slot len: u64
+    slotstore len, %3
+    jmp L3
+
+  L2:
+    %4 = const.u64 0
+    ret %4
+
+  L3:
+    %5 = slotload.u64 addr
+    %6 = slotload.u64 len
+    %7 = ovf_add.u64 %5, %6
+    br %7, L6, L7
+
+  L4:
+    %8 = slotload.u64 len
+    %9 = const.u64 1
+    %10 = ovf_add.u64 %8, %9
+    br %10, L8, L9
+
+  L5:
+    %11 = slotload.u64 len
+    ret %11
+
+  L6:
+    %12 = const.i32 1
+    %13 = strconst "addition on uint64"
+    %14 = const.i64 0
+    %15 = const.i64 0
+    call.void @impl_fs_rt_trap(%12, %13, %14, %15)
+    unreachable
+
+  L7:
+    %16 = add.u64 %5, %6
+    %17 = cvt.u64_to_ptr %16
+    %18 = load.u8 %17, 0
+    %19 = const.u8 0
+    %20 = ne.u8 %18, %19
+    br %20, L4, L5
+
+  L8:
+    %21 = const.i32 1
+    %22 = strconst "addition on uint64"
+    %23 = const.i64 0
+    %24 = const.i64 0
+    call.void @impl_fs_rt_trap(%21, %22, %23, %24)
+    unreachable
+
+  L9:
+    %25 = add.u64 %8, %9
+    slotstore len, %25
+    jmp L3
 }
 
 func @rt_raw_alloc(n: u64) -> u64 {
@@ -1404,111 +1744,6 @@ func @rt_reg_add(p: u64) -> void {
     %141 = mod.u64 %133, %134
     slotstore slot, %141
     jmp L7
-}
-
-func @rt_str_len_addr(addr: u64) -> u64 {
-  L0:
-    %0 = slotload.u64 addr
-    %1 = const.u64 0
-    %2 = eq.u64 %0, %1
-    br %2, L2, L1
-
-  L1:
-    %3 = const.u64 0
-    slot len: u64
-    slotstore len, %3
-    jmp L3
-
-  L2:
-    %4 = const.u64 0
-    ret %4
-
-  L3:
-    %5 = slotload.u64 addr
-    %6 = slotload.u64 len
-    %7 = ovf_add.u64 %5, %6
-    br %7, L6, L7
-
-  L4:
-    %8 = slotload.u64 len
-    %9 = const.u64 1
-    %10 = ovf_add.u64 %8, %9
-    br %10, L8, L9
-
-  L5:
-    %11 = slotload.u64 len
-    ret %11
-
-  L6:
-    %12 = const.i32 1
-    %13 = strconst "addition on uint64"
-    %14 = const.i64 0
-    %15 = const.i64 0
-    call.void @impl_fs_rt_trap(%12, %13, %14, %15)
-    unreachable
-
-  L7:
-    %16 = add.u64 %5, %6
-    %17 = cvt.u64_to_ptr %16
-    %18 = load.u8 %17, 0
-    %19 = const.u8 0
-    %20 = ne.u8 %18, %19
-    br %20, L4, L5
-
-  L8:
-    %21 = const.i32 1
-    %22 = strconst "addition on uint64"
-    %23 = const.i64 0
-    %24 = const.i64 0
-    call.void @impl_fs_rt_trap(%21, %22, %23, %24)
-    unreachable
-
-  L9:
-    %25 = add.u64 %8, %9
-    slotstore len, %25
-    jmp L3
-}
-
-func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
-  L0:
-    %0 = strconst "firescript runtime error: "
-    %1 = cvt.ptr_to_u64 %0
-    call.void @rt_trap_write_stderr(%1)
-    %2 = slotload.i32 kind
-    call.void @rt_trap_write_kind(%2)
-    %3 = strconst ": "
-    %4 = cvt.ptr_to_u64 %3
-    call.void @rt_trap_write_stderr(%4)
-    %5 = slotload.i32 kind
-    %6 = const.i32 3
-    %7 = eq.i32 %5, %6
-    br %7, L2, L3
-
-  L1:
-    %8 = strconst "\n"
-    %9 = cvt.ptr_to_u64 %8
-    call.void @rt_trap_write_stderr(%9)
-    call.void @rt_trap_exit()
-    ret
-
-  L2:
-    %10 = strconst "index "
-    %11 = cvt.ptr_to_u64 %10
-    call.void @rt_trap_write_stderr(%11)
-    %12 = slotload.i64 a
-    call.void @rt_trap_write_i64(%12)
-    %13 = strconst ", length "
-    %14 = cvt.ptr_to_u64 %13
-    call.void @rt_trap_write_stderr(%14)
-    %15 = slotload.i64 b
-    call.void @rt_trap_write_i64(%15)
-    jmp L1
-
-  L3:
-    %16 = slotload.ptr<i8> detail
-    %17 = cvt.ptr_to_u64 %16
-    call.void @rt_trap_write_stderr(%17)
-    jmp L1
 }
 
 func @rt_reg_remove(p: u64) -> bool {
@@ -1875,6 +2110,142 @@ func @impl_fs_rt_stdout(s: ptr<i8>) -> void {
     %25 = add.u64 %18, %19
     %26 = const.u64 0
     %27 = call.i32 @WriteFile(%14, %15, %17, %25, %26)
+    ret
+}
+
+func @rt_trap_write_stderr(addr: u64) -> void {
+  L0:
+    %0 = slotload.u64 addr
+    %1 = call.u64 @rt_str_len_addr(%0)
+    slot len: u64
+    slotstore len, %1
+    %2 = slotload.u64 len
+    %3 = const.u64 0
+    %4 = eq.u64 %2, %3
+    br %4, L2, L1
+
+  L1:
+    %5 = const.i32 12
+    %6 = const.i32 -12
+    %7 = call.u64 @GetStdHandle(%6)
+    slot handle: u64
+    slotstore handle, %7
+    %8 = call.u64 @rt_state()
+    slot state: u64
+    slotstore state, %8
+    %9 = slotload.u64 handle
+    %10 = slotload.u64 addr
+    %11 = slotload.u64 len
+    %12 = cvt.u64_to_u32 %11
+    %13 = slotload.u64 state
+    %14 = const.u64 32
+    %15 = ovf_add.u64 %13, %14
+    br %15, L3, L4
+
+  L2:
+    ret
+
+  L3:
+    %16 = const.i32 1
+    %17 = strconst "addition on uint64"
+    %18 = const.i64 0
+    %19 = const.i64 0
+    call.void @impl_fs_rt_trap(%16, %17, %18, %19)
+    unreachable
+
+  L4:
+    %20 = add.u64 %13, %14
+    %21 = const.u64 0
+    %22 = call.i32 @WriteFile(%9, %10, %12, %20, %21)
+    ret
+}
+
+func @rt_trap_write_kind(kind: i32) -> void {
+  L0:
+    %0 = slotload.i32 kind
+    %1 = const.i32 1
+    %2 = eq.i32 %0, %1
+    br %2, L2, L3
+
+  L1:
+    ret
+
+  L2:
+    %3 = strconst "IntegerOverflow"
+    %4 = cvt.ptr_to_u64 %3
+    call.void @rt_trap_write_stderr(%4)
+    jmp L1
+
+  L3:
+    %5 = slotload.i32 kind
+    %6 = const.i32 2
+    %7 = eq.i32 %5, %6
+    br %7, L5, L6
+
+  L4:
+    jmp L1
+
+  L5:
+    %8 = strconst "DivisionByZero"
+    %9 = cvt.ptr_to_u64 %8
+    call.void @rt_trap_write_stderr(%9)
+    jmp L4
+
+  L6:
+    %10 = slotload.i32 kind
+    %11 = const.i32 3
+    %12 = eq.i32 %10, %11
+    br %12, L8, L9
+
+  L7:
+    jmp L4
+
+  L8:
+    %13 = strconst "IndexOutOfBounds"
+    %14 = cvt.ptr_to_u64 %13
+    call.void @rt_trap_write_stderr(%14)
+    jmp L7
+
+  L9:
+    %15 = slotload.i32 kind
+    %16 = const.i32 4
+    %17 = eq.i32 %15, %16
+    br %17, L11, L12
+
+  L10:
+    jmp L7
+
+  L11:
+    %18 = strconst "InvalidConversion"
+    %19 = cvt.ptr_to_u64 %18
+    call.void @rt_trap_write_stderr(%19)
+    jmp L10
+
+  L12:
+    %20 = strconst "InvalidArgument"
+    %21 = cvt.ptr_to_u64 %20
+    call.void @rt_trap_write_stderr(%21)
+    jmp L10
+}
+
+func @rt_trap_exit() -> void {
+  L0:
+    %0 = call.u32 @rt_trap_exit_code()
+    call.void @ExitProcess(%0)
+    ret
+}
+
+func @rt_trap_write_i64(v: i64) -> void {
+  L0:
+    %0 = slotload.i64 v
+    %1 = call.ptr<i8> @impl_fs_rt_i64_to_str(%0)
+    slot s: ptr<i8>
+    slotstore s, %1
+    %2 = slotload.ptr<i8> s
+    %3 = cvt.ptr_to_u64 %2
+    call.void @rt_trap_write_stderr(%3)
+    %4 = slotload.ptr<i8> s
+    call.void @impl_fs_rt_free(%4)
     ret
 }
 
@@ -2275,142 +2646,6 @@ func @rt_reg_grow() -> void {
     %155 = cvt.u64_to_ptr %153
     store.u64 %155, 0, %154
     jmp L8
-}
-
-func @rt_trap_write_stderr(addr: u64) -> void {
-  L0:
-    %0 = slotload.u64 addr
-    %1 = call.u64 @rt_str_len_addr(%0)
-    slot len: u64
-    slotstore len, %1
-    %2 = slotload.u64 len
-    %3 = const.u64 0
-    %4 = eq.u64 %2, %3
-    br %4, L2, L1
-
-  L1:
-    %5 = const.i32 12
-    %6 = const.i32 -12
-    %7 = call.u64 @GetStdHandle(%6)
-    slot handle: u64
-    slotstore handle, %7
-    %8 = call.u64 @rt_state()
-    slot state: u64
-    slotstore state, %8
-    %9 = slotload.u64 handle
-    %10 = slotload.u64 addr
-    %11 = slotload.u64 len
-    %12 = cvt.u64_to_u32 %11
-    %13 = slotload.u64 state
-    %14 = const.u64 32
-    %15 = ovf_add.u64 %13, %14
-    br %15, L3, L4
-
-  L2:
-    ret
-
-  L3:
-    %16 = const.i32 1
-    %17 = strconst "addition on uint64"
-    %18 = const.i64 0
-    %19 = const.i64 0
-    call.void @impl_fs_rt_trap(%16, %17, %18, %19)
-    unreachable
-
-  L4:
-    %20 = add.u64 %13, %14
-    %21 = const.u64 0
-    %22 = call.i32 @WriteFile(%9, %10, %12, %20, %21)
-    ret
-}
-
-func @rt_trap_write_kind(kind: i32) -> void {
-  L0:
-    %0 = slotload.i32 kind
-    %1 = const.i32 1
-    %2 = eq.i32 %0, %1
-    br %2, L2, L3
-
-  L1:
-    ret
-
-  L2:
-    %3 = strconst "IntegerOverflow"
-    %4 = cvt.ptr_to_u64 %3
-    call.void @rt_trap_write_stderr(%4)
-    jmp L1
-
-  L3:
-    %5 = slotload.i32 kind
-    %6 = const.i32 2
-    %7 = eq.i32 %5, %6
-    br %7, L5, L6
-
-  L4:
-    jmp L1
-
-  L5:
-    %8 = strconst "DivisionByZero"
-    %9 = cvt.ptr_to_u64 %8
-    call.void @rt_trap_write_stderr(%9)
-    jmp L4
-
-  L6:
-    %10 = slotload.i32 kind
-    %11 = const.i32 3
-    %12 = eq.i32 %10, %11
-    br %12, L8, L9
-
-  L7:
-    jmp L4
-
-  L8:
-    %13 = strconst "IndexOutOfBounds"
-    %14 = cvt.ptr_to_u64 %13
-    call.void @rt_trap_write_stderr(%14)
-    jmp L7
-
-  L9:
-    %15 = slotload.i32 kind
-    %16 = const.i32 4
-    %17 = eq.i32 %15, %16
-    br %17, L11, L12
-
-  L10:
-    jmp L7
-
-  L11:
-    %18 = strconst "InvalidConversion"
-    %19 = cvt.ptr_to_u64 %18
-    call.void @rt_trap_write_stderr(%19)
-    jmp L10
-
-  L12:
-    %20 = strconst "InvalidArgument"
-    %21 = cvt.ptr_to_u64 %20
-    call.void @rt_trap_write_stderr(%21)
-    jmp L10
-}
-
-func @rt_trap_exit() -> void {
-  L0:
-    %0 = call.u32 @rt_trap_exit_code()
-    call.void @ExitProcess(%0)
-    ret
-}
-
-func @rt_trap_write_i64(v: i64) -> void {
-  L0:
-    %0 = slotload.i64 v
-    %1 = call.ptr<i8> @impl_fs_rt_i64_to_str(%0)
-    slot s: ptr<i8>
-    slotstore s, %1
-    %2 = slotload.ptr<i8> s
-    %3 = cvt.ptr_to_u64 %2
-    call.void @rt_trap_write_stderr(%3)
-    %4 = slotload.ptr<i8> s
-    call.void @impl_fs_rt_free(%4)
-    ret
 }
 
 func @rt_u64_to_str_impl(v: u64, negative: bool) -> ptr<i8> {

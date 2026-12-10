@@ -24,6 +24,7 @@ from errors import (
     GenericCopyOfMoveOnlyError,
     DropHookCallError,
     DropHookNeedsUniqueError,
+    RecursiveClassError,
     SemanticError,
     UniqueWithCopyHookError,
 )
@@ -79,6 +80,38 @@ class OwnershipHooksMixin:
                     ),
                     copy_hook.index, sf,
                 )
+        self._check_recursive_classes(kinds)
+
+    def _check_recursive_classes(self, kinds: OwnershipKinds) -> None:
+        """A class is stored inline, so it cannot contain itself (FS-DECL-0053): reported at
+        the class's own field that starts the cycle (or the class, for a cycle through its
+        base class)."""
+        for cname, cdef in self.class_defs.items():
+            path = kinds.recursive_path(cname)
+            if not path:
+                continue
+            first_field = path[0][1]
+            via = " -> ".join(f"{c}.{f}" if f != "<base>" else f"{c} (base class)" for c, f in path)
+            at = cdef
+            for m in cdef.children:
+                if (
+                    m.node_type == NodeTypes.CLASS_FIELD
+                    and m.name == first_field
+                    and getattr(m, "declaring_class", cname) == cname
+                ):
+                    at = m
+                    break
+            sf = getattr(cdef, "source_file", None)
+            self._conf_report(
+                RecursiveClassError(
+                    detail=(
+                        f"Class '{cname}' contains itself ({via} -> {cname}); a class value is stored "
+                        f"inline, so it cannot contain itself (hold it in an array or a collection instead)"
+                    ),
+                    source_file=sf,
+                ),
+                getattr(at, "index", None), sf,
+            )
 
     def _check_drop_hook_call(self, node, member: Optional[object], name: str) -> None:
         """Report an explicit call of a class's drop hook (`x.drop()`); the language alone

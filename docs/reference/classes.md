@@ -375,7 +375,7 @@ println(p.first);   // 42
 println(p.second);  // hello
 ```
 
-Each instantiation is judged on its own: `Pair<int32, int32>` holds only primitives and is stored inline, `Pair<int32, string>` is heap-allocated. `@firescript/std.types` provides ready-made `Pair<T, U>` and `Option<T>` types (see [Standard Library — Types](std/types.md)).
+Each instantiation is judged on its own: `Pair<int32, int32>` holds only primitives and is plain data, `Pair<int32, string>` is not (as a local, parameter or return value it is still stored inline; see [Storage](#class-storage-implemented)). `@firescript/std.types` provides ready-made `Pair<T, U>` and `Option<T>` types (see [Standard Library — Types](std/types.md)).
 
 ## Plain-data classes [IMPLEMENTED]
 
@@ -383,7 +383,7 @@ A class whose fields (inherited ones included) are all primitives or plain-data 
 defines no `copy` or `drop` hook and is not `unique`, is *plain data*: it is stored inline and
 copied bitwise, and nothing is dropped. No annotation is needed (the former `copyable class`
 modifier was removed and is now an error). A class used as a nullable type (`Point?`, or
-`Option<Point>`) is heap-allocated for now.
+`Option<Point>`) is not plain data, whatever its fields.
 
 ```firescript
 class Point {
@@ -399,13 +399,34 @@ class Point {
 
 `Point` values copy bitwise; methods with `&mut this` and `&mut` parameters change the original.
 
+## Class storage [IMPLEMENTED]
+
+A class value used as a local variable, a by-value parameter or a return value is stored inline, in a
+stack slot, whatever its fields: passing it by value hands the callee the caller's slot, returning it
+writes it straight into the caller's slot, and a copy, a move and a drop work in place, so none of
+these allocates the object on the heap. A nullable local, parameter or return value (`Doc?`) keeps a
+presence flag next to the inline value. A class value held in a field, an array or `ArrayList`
+element, an enum payload, a module-level variable or a generator is still a pointer to a heap object
+of its own; storing it inline there is [PLANNED].
+
+A class cannot contain itself, directly or through other classes, a nullable field (`next: Node?`,
+`Option<Node>`) or its base class: that is the compile error `FS-DECL-0053`. A class may hold an
+array or an `ArrayList` of itself (`children: Node[]`); `Box<T>` is [PLANNED].
+
+```firescript
+class Node {
+    value: int32;
+    next: Node?;   // error FS-DECL-0053: Node contains itself
+}
+```
+
 ## `unique` Classes and the `copy` / `drop` Hooks [IN DEVELOPMENT]
 
 Declaring, checking, a `drop` hook running when a value is dropped, and an explicit `x.copy()` are
 [IMPLEMENTED], and so is the derived copy or `copy` hook used by *implicit* copies of a bare local or
 parameter (`a = b`, by-value arguments, `yield a`; a `unique` or otherwise move-only value there is `FS-VAL-0001`,
 write `move`); reading a field, element or enum payload by value copies it as well (`FS-VAL-0001` for a move-only
-one), see [memory management](memory_management.md#5c-assignment-copies-implemented). A `unique` class is move-only and heap-allocated.
+one), see [memory management](memory_management.md#5c-assignment-copies-implemented). A `unique` class is move-only.
 
 ```firescript
 unique class File {          // move-only; inherited by subclasses
@@ -586,6 +607,8 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Method overriding
 - [IMPLEMENTED] Generic classes
 - [IMPLEMENTED] Plain-data classes stored inline (derived from the fields, no modifier)
+- [IMPLEMENTED] Every class value stored inline as a local, by-value parameter or return value (fields, elements, payloads and module-level variables [PLANNED])
+- [IMPLEMENTED] A class containing itself is `FS-DECL-0053`
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
 - [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; bounds on generic functions and classes are [IMPLEMENTED]; use as a type and `Hashable` are [PLANNED]; the built-in `Equatable` is [IMPLEMENTED])

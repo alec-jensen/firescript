@@ -1,0 +1,81 @@
+// A nullable class local, parameter and return value (`Tag?`) holds its value inline with a
+// presence flag instead of a null heap pointer: null and non-null values flow through a local,
+// a by-value parameter and a by-value return, and only the values that exist are dropped, once.
+import @firescript/std.io.println;
+
+class Tag
+{
+    public name: string;
+
+    public fn Tag(&mut this, name: string)
+    {
+        this.name = name;
+    }
+
+    fn copy(&this) -> Tag
+    {
+        return Tag(this.name + "'");
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.name);
+    }
+}
+
+fn find(found: bool, name: string) -> Tag?
+{
+    if (found) {
+        return Tag(name);
+    }
+    return null;
+}
+
+fn show(t: Tag?) -> void
+{
+    if (t == null) {
+        println("no tag");
+    } else {
+        println("tag present");
+    }
+}
+
+fn orDefault(t: Tag?) -> Tag?
+{
+    if (t == null) {
+        return Tag("default");
+    }
+    return t;
+}
+
+fn main() -> void
+{
+    t1: Tag? = find(true, "x");
+    t2: Tag? = find(false, "y");
+    show(t1);
+    show(t2);
+    show(null);
+    t3: Tag? = orDefault(move t2);
+    show(t3);
+    t4: Tag? = orDefault(move t1);
+    show(t4);
+    t5: Tag? = null;
+    t5 = Tag("late");
+    t3 = null;
+    println("end of main");
+}
+
+/* EXPECT
+tag present
+drop x'
+no tag
+no tag
+tag present
+drop default'
+tag present
+drop x'
+drop default
+end of main
+drop late
+drop x
+*/

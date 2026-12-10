@@ -531,12 +531,57 @@ fixed on the way (module-level drops exposed it): a class `__destroy` ran on a n
 destruction of inline locals can hang off the same points; the per-branch moved-binding drop is still a whole-value
 drop; module-level variables are now dropped (a nullable-class global that was never initialized is a null drop).
 
-##### T-IF-05b-7a: Inline class layout: locals, parameters, returns (M, riskiest) — `todo`
+##### T-IF-05b-7a: Inline class layout: locals, parameters, returns (M, riskiest) — `done (uncommitted)`
 
 Depends on: T-IF-05b-6. Start with an audit of std and tests for recursive classes and class-typed
 `T?`/`null` (see decisions above). Class locals and parameters live in slots; by-value parameters
 and returns go through a hidden pointer.
 **Done:** the suite passes; a heap-allocation-count test shows no per-object allocation for locals.
+**Notes for later tasks:** Audit (start of task): no recursive class anywhere in std, tests or docs (a
+field-type scan through generic instantiations and base classes found none); class-typed `T?`/`null` uses are
+std `Option<T?>`/`Result<T?, E?>` (instantiated with `string`/primitives in tests, never with a class),
+`generics/generic_self_referential_static_factory.fire` (`Box<T?>`), `nullable/nullable_regression_null_class_drop.fire`
+(`Box?`/`Guard?` locals and globals) and the FS-TYPE-0012 bound tests. Recursive classes are now FS-DECL-0053
+(`RecursiveClassError`, `OwnershipKinds.recursive_path`, reported by `_check_recursive_classes` in
+`ownership_hooks.py` at the class's own field that starts the cycle, or the class for one through an inherited field;
+a cycle through a nullable field, `Option<C>`, a generic class's fields, other classes or the base class counts; an
+array or `ArrayList` does not). Design (`flir/lowering.py`, "Inline class values"): a not-trivially-copyable class
+keeps the lowered type `ptr<S>`, but the pointer now points at a stack slot for every local, by-value parameter
+and return value: `Allocate`, `CopyInst` (`_copy_value`: `__copy_into_<S>` into a fresh slot, null stays null) and a
+call's class result (`_emit_user_call`: caller slot passed as hidden first parameter `__sret`, call tagged
+`metadata["sret"]`, which the heap verifier treats as not fresh) each produce a temporary slot; a class local is the
+struct slot `<name>` plus `<name>__p` (its address, or null for "no value"/a null `C?` -- this is the flag;
+`ctx.class_locals`, `var_load`/`var_store`/`_class_local_store`, storing moves the bytes with `fs_rt_mem_copy`); a
+by-value parameter is the caller's slot, owned by the callee; a return moves into `__sret` and returns it (null for
+a null `C?`). Drops of inline values call `<S>__drop_in_place` (hooks and field drops, no free); `<S>__destroy` is
+now null guard + drop_in_place + free and is used only for heap objects. Boundaries (`_fir_heap_origin` decides by
+the FIR operand: LoadField/IndexArray/ExtractPayloadField, a module-level variable, a generator frame variable or
+parameter, a `borrowed_view` local are heap; everything else is inline): storing into a field, array element (also
+array literals), enum payload, module-level variable, generator frame variable, `yield` out-slot or by-value generator
+argument goes through `_to_heap` (an inline value moves into a fresh heap object; a heap value is handed over
+as is, which the `super(...)` field splice relies on); `move` of a module-level or generator-frame variable and
+`GenValue` of a class unbox (`_unbox`: move into a slot, shell `fs_rt_free` tagged `shallow_free`); `free_shallow` of
+an inline `super(...)` temporary is skipped. Drop flags were not needed: the per-branch drop scheme of T-IF-05b-6
+works unchanged with in-place drops. Kept, for T-IF-05b-7b: the whole-program nullable-use rule
+(`OwnershipKinds.nullable_classes`, `TypeDef.nullable_used`) still makes a class used as `C?`/`Option<C>` not
+trivially copyable, i.e. the pointer representation (no longer heap for locals/params/returns), because a plain-data
+struct value has no presence flag and a `C?` field is still a nullable heap pointer; 7b should give embedded `C?`
+fields a flag and can then drop the rule. Kept: `SyscallResult` stays forced inline/bitwise (`INTERNAL_INLINE_CLASSES`),
+since the `syscall_*` intrinsics return the struct by value from the backend runtime, not through `__sret`. Bug fixed
+on the way (needed for the nullable return test): `return null;` from a `-> C?` function and `x = null;` on a `C?`
+local typed the null as `string?` and failed FIR verification (FIRV-T4/L2); `ast_to_fir` now passes the declared
+type as the null's expected type (`nullable/nullable_class_inline.fire`). For 7b: field stores box (an extra
+allocation per stored value) and `Allocate` boxes class-typed field arguments; embedding fields replaces `_to_heap`
+for fields, `LoadField` of a class becomes an interior address (no longer "heap origin"), field drops become
+drop_in_place at an offset, and `__copy_into_` must copy embedded class fields through their own copy_into rather
+than `__copy_<T>`. Found, not fixed: a comment line between a class header and its `{` is a parse error
+(`class A from B` / `// note` / `{`); generator arguments are not implicitly copied (a by-value class argument is
+moved into the frame bitwise while the caller still owns it; pre-existing aliasing, now a bitwise duplicate).
+Existing expectations changed: none (EXPECT blocks); FLIR snapshots regenerated after reading the diffs
+(`classes_array_field`, `inheritance`, `memory_class_owned_fields`, `nullable_advanced`, `receiver_mut`,
+`generics_class_basic`, `std_types_test`): constructors and class-returning functions take `__sret` and build in a
+slot instead of `fs_rt_alloc_zeroed`, locals become `<name>`/`<name>__p` slot pairs with `fs_rt_mem_copy` moves and
+null guards, `__destroy` splits into `__drop_in_place` + free, field stores box, renumbering. `tests/python/flir/test_owns_elements_destructor.py` now looks for the element loop in `<S>__drop_in_place` (the list in it is a local, so no `__destroy` is generated).
 
 ##### T-IF-05b-7b: Inline class layout: fields (M) — `todo`
 

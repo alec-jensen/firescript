@@ -386,6 +386,12 @@ class SelfInterfaceTypeError(CompileTimeError):
     message_template = "{detail}"
 
 
+class RecursiveClassError(CompileTimeError):
+    code = "FS-DECL-0053"
+    category = ErrorCategory.SEMANTIC
+    message_template = "{detail}"
+
+
 class UnsatisfiedBoundError(CompileTimeError):
     code = "FS-TYPE-0012"
     category = ErrorCategory.SEMANTIC

@@ -1706,7 +1706,14 @@ class ASTToFIRConverter:
                 and node.children[0].children[0].name == node.children[1].name
             ):
                 assign = node.children[1]
+                target = self._lookup(assign.name)
+                prev_expected = self._expected_type_str
+                # A bare `x = null;` takes x's own type (not the "string" fallback).
+                self._expected_type_str = (
+                    self._expected_type_if_null(assign.children[0], target[0]) if target is not None else None
+                )
                 value = self._implicit_copy(assign.children[0], self._require_value(assign.children[0]))
+                self._expected_type_str = prev_expected
                 old = self._convert_expression(node.children[0].children[0])
                 self.builder.drop(old)
                 if self._lookup(assign.name) is None:
@@ -1799,7 +1806,10 @@ class ASTToFIRConverter:
                 self._expected_type_str = (
                     self._expected_type_if_null(return_expr, nullable_scalar_return_base)
                     if is_nullable_scalar_return
-                    else None
+                    else self._expected_type_if_null(
+                        return_expr,
+                        func.return_type.render() if func is not None and func.return_type is not None else None,
+                    )
                 )
                 value = self._convert_expression(return_expr)
                 self._expected_type_str = prev_expected
@@ -1957,7 +1967,7 @@ class ASTToFIRConverter:
         # instead of the context-less "string" fallback -- same reason as
         # RETURN_STATEMENT's identical idiom above.
         self._expected_type_str = (
-            self._expected_type_if_null(rhs, existing[0]) if is_nullable_scalar else None
+            self._expected_type_if_null(rhs, existing[0]) if existing is not None else None
         )
         value = self._convert_expression(rhs) if rhs is not None else None
         self._expected_type_str = prev_expected
@@ -1997,7 +2007,7 @@ class ASTToFIRConverter:
         # "string" fallback -- same reason as RETURN_STATEMENT's and
         # _convert_variable_assignment's identical idiom.
         self._expected_type_str = None
-        if is_nullable_scalar:
+        if lhs_symbol is not None:
             self._expected_type_str = self._expected_type_if_null(rhs, lhs_symbol[0])
         elif is_nullable_scalar_field:
             field_type = next(

@@ -864,7 +864,7 @@ result2: float32 = add(1.5f32, 2.5f32);  // ✅ T inferred as float32
 
 #### Generic Classes
 
-Generic classes create data structures that work with any type. Each instantiation is copied and stored according to its type arguments (`Box<int32>` is plain data and inline, `Box<string>` is heap-allocated):
+Generic classes create data structures that work with any type. Each instantiation is copied and stored according to its type arguments (`Box<int32>` is plain data and inline everywhere, `Box<string>` is inline as a local, parameter or return value and heap-allocated in a field or element):
 
 ```firescript
 class Box<T> {

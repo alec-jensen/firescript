@@ -1,0 +1,54 @@
+// A class value is stored inline (its fields embedded in it), so a class cannot contain itself
+// (FS-DECL-0053): not directly, not through a nullable field, not through another class, the
+// fields of a generic class (`Option<Node>` holds a `Node?`), or its base class. An array or a
+// collection of itself is fine: its elements sit behind their own allocation.
+import @firescript/std.types.Option;
+import @firescript/std.collections.ArrayList;
+
+class Node
+{
+    value: int32;
+    next: Node?;  //~ ERROR FS-DECL-0053
+}
+
+class Left
+{
+    right: Right;  //~ ERROR FS-DECL-0053
+}
+
+class Right
+{
+    left: Left?;  //~ ERROR FS-DECL-0053
+}
+
+class Chain
+{
+    rest: Option<Chain>;  //~ ERROR FS-DECL-0053
+}
+
+class Holder<T>
+{
+    item: T;
+}
+
+class Nest
+{
+    inner: Holder<Nest>;  //~ ERROR FS-DECL-0053
+}
+
+class Shape
+{
+    part: Square?;  //~ ERROR FS-DECL-0053
+}
+
+class Square from Shape
+{
+    //~^^ ERROR FS-DECL-0053
+    side: int32;
+}
+
+class Tree
+{
+    children: Tree[];
+    more: ArrayList<Tree>;
+}

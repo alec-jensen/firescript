@@ -1,0 +1,40 @@
+// Inline class values of an imported generic class (std `Pair<string, int32>`, which has a string
+// field) and of a class passed through a generic function: each instantiation gets its own
+// layout, and values made, passed, returned and copied keep their own strings.
+import @firescript/std.io.println;
+import @firescript/std.types.Pair;
+
+fn label(p: Pair<string, int32>) -> string
+{
+    return p.first + "=" + (p.second as string);
+}
+
+fn bump(p: Pair<string, int32>) -> Pair<string, int32>
+{
+    return Pair<string, int32>(p.first + "!", p.second + 1);
+}
+
+fn keep<T>(value: T) -> T
+{
+    return value;
+}
+
+fn main() -> void
+{
+    a: Pair<string, int32> = Pair<string, int32>("a", 1);
+    b: Pair<string, int32> = bump(a);
+    c: Pair<string, int32> = keep(b);
+    c.first = "c";
+    println(label(a));
+    println(label(b));
+    println(label(c));
+    d: Pair<string, int32> = keep(move c);
+    println(label(d));
+}
+
+/* EXPECT
+a=1
+a!=2
+c=2
+c=2
+*/

@@ -1,0 +1,8 @@
+//@ helper
+// Provider for recursive_class_imported.fire: an exported class that contains itself. The
+// importing file reports it (after the merge), at its own location here.
+export class Link
+{
+    id: int32;
+    next: Link?;
+}

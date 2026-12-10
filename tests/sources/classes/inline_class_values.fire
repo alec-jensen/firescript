@@ -1,0 +1,158 @@
+// A class value used as a local, a parameter or a return value is stored inline (in a stack
+// slot), whether or not it is trivially copyable: here a class with a string field and an
+// `ArrayList` field is made and returned by value, borrowed with `&` and `&mut`, copied,
+// passed by value, moved and reassigned. Its `drop` hook shows that every value is dropped
+// exactly once, at the end of its scope; its `copy` hook shows each copy.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+class Doc
+{
+    public title: string;
+    public tags: ArrayList<string>;
+
+    public fn Doc(&mut this, title: string)
+    {
+        this.title = title;
+        this.tags = ArrayList<string>();
+    }
+
+    fn copy(&this) -> Doc
+    {
+        d: Doc = Doc(this.title + "'");
+        i: int32 = 0;
+        while (i < this.tags.size()) {
+            d.tags.add(this.tags.get(i));
+            i = i + 1;
+        }
+        println("copy " + this.title);
+        return d;
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.title + " [" + (this.tags.size() as string) + "]");
+    }
+}
+
+// No hooks: only a list field, dropped (freed) without a trace.
+class Bag
+{
+    public items: ArrayList<int32>;
+}
+
+fn make(title: string, tag: string) -> Doc
+{
+    d: Doc = Doc(title);
+    d.tags.add(tag);
+    return d;
+}
+
+fn describe(&d: Doc) -> string
+{
+    return d.title + " [" + (d.tags.size() as string) + "]";
+}
+
+fn retitle(&mut d: Doc, title: string) -> void
+{
+    d.title = title;
+    d.tags.add("retitled");
+}
+
+fn consume(d: Doc) -> void
+{
+    println("consume " + describe(d));
+}
+
+fn pick(first: bool, a: Doc, b: Doc) -> Doc
+{
+    if (first) {
+        return a;
+    }
+    return b;
+}
+
+fn fill(n: int32) -> Bag
+{
+    bag: Bag = Bag(ArrayList<int32>());
+    i: int32 = 0;
+    while (i < n) {
+        bag.items.add(i * 10);
+        i = i + 1;
+    }
+    return bag;
+}
+
+fn total(bag: Bag) -> int32
+{
+    sum: int32 = 0;
+    i: int32 = 0;
+    while (i < bag.items.size()) {
+        sum = sum + bag.items.get(i);
+        i = i + 1;
+    }
+    return sum;
+}
+
+fn main() -> void
+{
+    a: Doc = make("a", "t1");
+    println(describe(a));
+    retitle(a, "a2");
+    println(describe(a));
+
+    b: Doc = a;
+    b.tags.add("b-only");
+    println(describe(a));
+    println(describe(b));
+
+    consume(b);
+    consume(move b);
+
+    c: Doc = pick(false, make("p1", "x"), make("p2", "y"));
+    println(describe(c));
+    c = make("c2", "z");
+    println(describe(c));
+
+    i: int32 = 0;
+    while (i < 2) {
+        loopDoc: Doc = make("loop" + (i as string), "l");
+        println(describe(loopDoc));
+        i = i + 1;
+    }
+
+    bag: Bag = fill(3);
+    copyBag: Bag = bag;
+    copyBag.items.add(5);
+    println(total(bag));
+    println(total(copyBag));
+    println(total(move bag));
+    println("end of main");
+}
+
+/* EXPECT
+a [1]
+a2 [2]
+copy a2
+a2 [2]
+a2' [3]
+copy a2'
+consume a2'' [3]
+drop a2'' [3]
+consume a2' [3]
+drop a2' [3]
+drop p1 [1]
+p2 [1]
+drop p2 [1]
+c2 [1]
+loop0 [1]
+drop loop0 [1]
+loop1 [1]
+drop loop1 [1]
+30
+35
+30
+end of main
+drop c2 [1]
+drop a2 [2]
+*/

@@ -1,6 +1,6 @@
 # Types & Variables
 
-**Note:** The generic placeholder `T` and declarations without an initializer are not supported by the compiler. Primitive types (`intN`, `floatN`, `bool`, `char`) and classes made only of them are stored in place; `string`, arrays, enums and other classes are heap-allocated. Assignment copies a value (`move x` hands it over).
+**Note:** The generic placeholder `T` and declarations without an initializer are not supported by the compiler. Primitive types (`intN`, `floatN`, `bool`, `char`) and classes made only of them are stored in place; other class values are stored in place as local variables too (but behind a heap pointer in fields and elements); `string`, arrays and enums are heap-allocated. Assignment copies a value (`move x` hands it over).
 
 ## Types
 

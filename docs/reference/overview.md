@@ -18,7 +18,7 @@ The firescript compiler is under active development. Current status:
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Value types | [IMPLEMENTED] | Primitives and classes made only of primitives are plain data (inline, copied bitwise); `string`, arrays, enums and other classes are heap-allocated; copying and storage are derived, never declared |
+| Value types | [IMPLEMENTED] | Primitives and classes made only of primitives are plain data (inline, copied bitwise); other class values are stored inline as locals, parameters and return values but behind a heap pointer in fields, elements and payloads; `string`, arrays and enums are heap-allocated; copying and storage are derived, never declared |
 | Memory Model | [IMPLEMENTED] | Ownership, moves, borrows, and deterministic drop insertion are enforced by the compiler. See [Memory Management](memory_management.md). |
 | Control Flow | [IMPLEMENTED] | `if`/`else if`/`else`, `while`, C-style `for`, `for-in` (arrays, strings, generators), `break`/`continue`. Range loops via `@firescript/std.ranges`. |
 | Functions | [IMPLEMENTED] | Parameters, return values, recursion, generic functions, generators |

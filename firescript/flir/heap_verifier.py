@@ -195,6 +195,10 @@ class _HeapChecker:
             return False
         if inst.result_type is None or inst.result_type.kind != "ptr":
             return False
+        if inst.metadata.get("sret"):
+            # A by-value class result: the callee returns the caller's own destination slot
+            # (flir/lowering.py, "Inline class values"), not an allocation.
+            return False
         sig = runtime_signature(_runtime_name(inst.callee))
         if sig is not None:
             return sig.effect == MemoryEffect.RETURNS_FRESH

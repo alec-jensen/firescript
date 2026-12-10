@@ -113,50 +113,75 @@ func @Counter__value(this: %Counter) -> i32 {
     ret %2
 }
 
-func @Pair__Pair(a: ptr<i8>, b: ptr<i8>) -> ptr<Pair> {
+func @Pair__Pair(__sret: ptr, a: ptr<i8>, b: ptr<i8>) -> ptr<Pair> {
   L0:
-    %0 = const.i64 16
-    %1 = call.ptr<Pair> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<Pair>
-    slotstore this, %1
-    %2 = slotload.ptr<i8> a
-    slot __cpstr1: ptr<i8>
-    slotstore __cpstr1, %2
-    %3 = nullconst
-    %4 = ne.ptr %2, %3
-    br %4, L1, L2
+    slot __obj1: %Pair
+    %0 = slotaddr __obj1
+    %1 = const.i64 16
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotaddr __obj1
+    slot this: %Pair
+    slot this__p: ptr<Pair>
+    %3 = slotaddr this
+    %4 = const.u64 16
+    call.void @fs_rt_mem_copy(%3, %2, %4)
+    %5 = slotaddr this
+    slotstore this__p, %5
+    %6 = slotload.ptr<i8> a
+    slot __cpstr2: ptr<i8>
+    slotstore __cpstr2, %6
+    %7 = nullconst
+    %8 = ne.ptr %6, %7
+    br %8, L1, L2
 
   L1:
-    %5 = call.ptr<i8> @impl_fs_rt_str_dup(%2)
-    slotstore __cpstr1, %5
+    %9 = call.ptr<i8> @impl_fs_rt_str_dup(%6)
+    slotstore __cpstr2, %9
     jmp L2
 
   L2:
-    %6 = slotload.ptr<i8> __cpstr1
-    %7 = slotload.ptr<Pair> this
-    store.ptr<i8> %7, 0, %6
-    %8 = slotload.ptr<i8> b
-    slot __cpstr2: ptr<i8>
-    slotstore __cpstr2, %8
-    %9 = nullconst
-    %10 = ne.ptr %8, %9
-    br %10, L3, L4
+    %10 = slotload.ptr<i8> __cpstr2
+    %11 = slotload.ptr<Pair> this__p
+    store.ptr<i8> %11, 0, %10
+    %12 = slotload.ptr<i8> b
+    slot __cpstr3: ptr<i8>
+    slotstore __cpstr3, %12
+    %13 = nullconst
+    %14 = ne.ptr %12, %13
+    br %14, L3, L4
 
   L3:
-    %11 = call.ptr<i8> @impl_fs_rt_str_dup(%8)
-    slotstore __cpstr2, %11
+    %15 = call.ptr<i8> @impl_fs_rt_str_dup(%12)
+    slotstore __cpstr3, %15
     jmp L4
 
   L4:
-    %12 = slotload.ptr<i8> __cpstr2
-    %13 = slotload.ptr<Pair> this
-    store.ptr<i8> %13, 8, %12
-    %14 = slotload.ptr<i8> b
-    call.void @impl_fs_rt_free(%14)
-    %15 = slotload.ptr<i8> a
-    call.void @impl_fs_rt_free(%15)
-    %16 = slotload.ptr<Pair> this
-    ret %16
+    %16 = slotload.ptr<i8> __cpstr3
+    %17 = slotload.ptr<Pair> this__p
+    store.ptr<i8> %17, 8, %16
+    %18 = slotload.ptr<i8> b
+    call.void @impl_fs_rt_free(%18)
+    %19 = slotload.ptr<i8> a
+    call.void @impl_fs_rt_free(%19)
+    %20 = slotload.ptr<Pair> this__p
+    slot __nn4: ptr<Pair>
+    %21 = nullconst
+    slotstore __nn4, %21
+    %22 = nullconst
+    %23 = ne.ptr %20, %22
+    br %23, L5, L6
+
+  L5:
+    %24 = slotload.ptr __sret
+    %25 = const.u64 16
+    call.void @fs_rt_mem_copy(%24, %20, %25)
+    %26 = slotload.ptr __sret
+    slotstore __nn4, %26
+    jmp L6
+
+  L6:
+    %27 = slotload.ptr<Pair> __nn4
+    ret %27
 }
 
 func @Pair__swap(this: ptr<Pair>) -> void {
@@ -255,23 +280,43 @@ func @fs_main() -> void {
     call.void @println__int32(%14)
     %15 = strconst "hello"
     %16 = strconst "world"
-    %17 = call.ptr<Pair> @Pair__Pair(%15, %16)
-    slot p: ptr<Pair>
-    slotstore p, %17
-    %18 = slotload.ptr<Pair> p
-    %19 = call.ptr<i8> @Pair__describe(%18)
-    call.void @println__string(%19)
-    %20 = slotload.ptr<Pair> p
-    call.void @Pair__swap(%20)
-    %21 = slotload.ptr<Pair> p
-    %22 = call.ptr<i8> @Pair__describe(%21)
-    call.void @println__string(%22)
-    %23 = slotload.ptr<Pair> p
-    call.void @Pair__destroy(%23)
+    slot __obj1: %Pair
+    %17 = slotaddr __obj1
+    %18 = call.ptr<Pair> @Pair__Pair(%17, %15, %16)
+    slot p: %Pair
+    slot p__p: ptr<Pair>
+    slot __nn2: ptr<Pair>
+    %19 = nullconst
+    slotstore __nn2, %19
+    %20 = nullconst
+    %21 = ne.ptr %18, %20
+    br %21, L1, L2
+
+  L1:
+    %22 = slotaddr p
+    %23 = const.u64 16
+    call.void @fs_rt_mem_copy(%22, %18, %23)
+    %24 = slotaddr p
+    slotstore __nn2, %24
+    jmp L2
+
+  L2:
+    %25 = slotload.ptr<Pair> __nn2
+    slotstore p__p, %25
+    %26 = slotload.ptr<Pair> p__p
+    %27 = call.ptr<i8> @Pair__describe(%26)
+    call.void @println__string(%27)
+    %28 = slotload.ptr<Pair> p__p
+    call.void @Pair__swap(%28)
+    %29 = slotload.ptr<Pair> p__p
+    %30 = call.ptr<i8> @Pair__describe(%29)
+    call.void @println__string(%30)
+    %31 = slotload.ptr<Pair> p__p
+    call.void @Pair__drop_in_place(%31)
     ret
 }
 
-func @Pair__destroy(self: ptr<Pair>) -> void {
+func @Pair__drop_in_place(self: ptr<Pair>) -> void {
   L0:
     %0 = slotload.ptr<Pair> self
     %1 = nullconst
@@ -304,8 +349,6 @@ func @Pair__destroy(self: ptr<Pair>) -> void {
     jmp L6
 
   L6:
-    %11 = slotload.ptr<Pair> self
-    call.void @impl_fs_rt_free(%11)
     ret
 }
 
@@ -408,20 +451,6 @@ func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
     %17 = cvt.ptr_to_u64 %16
     call.void @rt_trap_write_stderr(%17)
     jmp L1
-}
-
-func @impl_fs_rt_alloc_zeroed(n: i64) -> ptr<i8> {
-  L0:
-    %0 = slotload.i64 n
-    %1 = cvt.i64_to_u64 %0
-    %2 = call.u64 @rt_raw_alloc(%1)
-    slot p: u64
-    slotstore p, %2
-    %3 = slotload.u64 p
-    call.void @rt_reg_add(%3)
-    %4 = slotload.u64 p
-    %5 = cvt.u64_to_ptr %4
-    ret %5
 }
 
 func @impl_fs_rt_str_dup(s: ptr<i8>) -> ptr<i8> {
@@ -831,6 +860,69 @@ func @rt_trap_write_i64(v: i64) -> void {
     ret
 }
 
+func @rt_str_len_addr(addr: u64) -> u64 {
+  L0:
+    %0 = slotload.u64 addr
+    %1 = const.u64 0
+    %2 = eq.u64 %0, %1
+    br %2, L2, L1
+
+  L1:
+    %3 = const.u64 0
+    slot len: u64
+    slotstore len, %3
+    jmp L3
+
+  L2:
+    %4 = const.u64 0
+    ret %4
+
+  L3:
+    %5 = slotload.u64 addr
+    %6 = slotload.u64 len
+    %7 = ovf_add.u64 %5, %6
+    br %7, L6, L7
+
+  L4:
+    %8 = slotload.u64 len
+    %9 = const.u64 1
+    %10 = ovf_add.u64 %8, %9
+    br %10, L8, L9
+
+  L5:
+    %11 = slotload.u64 len
+    ret %11
+
+  L6:
+    %12 = const.i32 1
+    %13 = strconst "addition on uint64"
+    %14 = const.i64 0
+    %15 = const.i64 0
+    call.void @impl_fs_rt_trap(%12, %13, %14, %15)
+    unreachable
+
+  L7:
+    %16 = add.u64 %5, %6
+    %17 = cvt.u64_to_ptr %16
+    %18 = load.u8 %17, 0
+    %19 = const.u8 0
+    %20 = ne.u8 %18, %19
+    br %20, L4, L5
+
+  L8:
+    %21 = const.i32 1
+    %22 = strconst "addition on uint64"
+    %23 = const.i64 0
+    %24 = const.i64 0
+    call.void @impl_fs_rt_trap(%21, %22, %23, %24)
+    unreachable
+
+  L9:
+    %25 = add.u64 %8, %9
+    slotstore len, %25
+    jmp L3
+}
+
 func @rt_raw_alloc(n: u64) -> u64 {
   L0:
     %0 = slotload.u64 n
@@ -1150,69 +1242,6 @@ func @rt_reg_add(p: u64) -> void {
     %141 = mod.u64 %133, %134
     slotstore slot, %141
     jmp L7
-}
-
-func @rt_str_len_addr(addr: u64) -> u64 {
-  L0:
-    %0 = slotload.u64 addr
-    %1 = const.u64 0
-    %2 = eq.u64 %0, %1
-    br %2, L2, L1
-
-  L1:
-    %3 = const.u64 0
-    slot len: u64
-    slotstore len, %3
-    jmp L3
-
-  L2:
-    %4 = const.u64 0
-    ret %4
-
-  L3:
-    %5 = slotload.u64 addr
-    %6 = slotload.u64 len
-    %7 = ovf_add.u64 %5, %6
-    br %7, L6, L7
-
-  L4:
-    %8 = slotload.u64 len
-    %9 = const.u64 1
-    %10 = ovf_add.u64 %8, %9
-    br %10, L8, L9
-
-  L5:
-    %11 = slotload.u64 len
-    ret %11
-
-  L6:
-    %12 = const.i32 1
-    %13 = strconst "addition on uint64"
-    %14 = const.i64 0
-    %15 = const.i64 0
-    call.void @impl_fs_rt_trap(%12, %13, %14, %15)
-    unreachable
-
-  L7:
-    %16 = add.u64 %5, %6
-    %17 = cvt.u64_to_ptr %16
-    %18 = load.u8 %17, 0
-    %19 = const.u8 0
-    %20 = ne.u8 %18, %19
-    br %20, L4, L5
-
-  L8:
-    %21 = const.i32 1
-    %22 = strconst "addition on uint64"
-    %23 = const.i64 0
-    %24 = const.i64 0
-    call.void @impl_fs_rt_trap(%21, %22, %23, %24)
-    unreachable
-
-  L9:
-    %25 = add.u64 %8, %9
-    slotstore len, %25
-    jmp L3
 }
 
 func @rt_reg_remove(p: u64) -> bool {

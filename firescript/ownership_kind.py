@@ -103,9 +103,11 @@ class OwnershipKinds:
         self.class_defs = class_defs
         self.enum_variants = enum_variants or {}
         # Classes that are used as a nullable type somewhere (`C?`, or as the argument of a
-        # generic whose parameter is used nullable, like `Option<C>`). A null is a null pointer,
-        # so such a class stays heap-allocated for now (never trivially copyable) until nullable
-        # inline values get a flag field (T-IF-05b-7a).
+        # generic whose parameter is used nullable, like `Option<C>`). Such a class is never
+        # trivially copyable, so lowering gives it the pointer representation: as a local,
+        # parameter or return value that is an inline slot plus a presence flag (null = absent),
+        # but a `C?` field still holds a heap pointer or null until fields are embedded with a
+        # flag (T-IF-05b-7b).
         self.nullable_classes: Set[str] = set(nullable_classes or ())
         self._cache: Dict[str, OwnershipKind] = {}
         self._visiting: Set[str] = set()
@@ -143,6 +145,54 @@ class OwnershipKinds:
 
     def is_move_only(self, type_text: str) -> bool:
         return not self.kind_of(type_text).copyable
+
+    def recursive_path(self, class_name: str) -> Optional[List[Tuple[str, str]]]:
+        """How a class contains itself, if it does: the (class, field) steps from `class_name`
+        back to it, else None. A class is stored inline (its fields embedded in it), so a class
+        cannot contain itself through its fields, a nullable field (`C?`, `Option<C>`), the
+        fields of a generic instantiation, or its base class. An array (`C[]`), an `ArrayList`
+        buffer or an enum payload sits behind its own allocation and does not count."""
+        start = self.class_defs.get(class_name)
+        if start is None:
+            return None
+        found: List[Optional[List[Tuple[str, str]]]] = [None]
+
+        def visit(name: str, args: List[str], path: List[Tuple[str, str]], on_path: Set[str]) -> None:
+            if found[0] is not None:
+                return
+            cdef = self.class_defs.get(name)
+            if cdef is None:
+                return
+            subst = dict(zip(list(getattr(cdef, "type_params", []) or []), args))
+            edges: List[Tuple[str, str]] = []
+            for f in cdef.children:
+                if f.node_type == NodeTypes.CLASS_FIELD and not getattr(f, "is_array", False):
+                    edges.append((f.name, substitute_type(f.var_type or "", subst)))
+            base = _base_name(getattr(cdef, "base_class", None) or "")
+            if base and base != name:
+                edges.append(("<base>", base))
+            for label, text in edges:
+                text = text.strip()
+                while text.endswith("?"):
+                    text = text[:-1].strip()
+                if not text or text.endswith("[]"):
+                    continue
+                target = _base_name(text)
+                if target not in self.class_defs:
+                    continue
+                step = path + [(name, label)]
+                if target == class_name:
+                    found[0] = step
+                    return
+                if target in on_path:
+                    continue  # another class's own cycle: reported for that class
+                targs = split_type_args(text[len(target) + 1:-1]) if "<" in text and text.endswith(">") else []
+                visit(target, targs, step, on_path | {target})
+                if found[0] is not None:
+                    return
+
+        visit(class_name, list(getattr(start, "type_params", []) or []), [], {class_name})
+        return found[0]
 
     def is_unique_class(self, class_name: str) -> bool:
         """Whether the class is declared `unique` or inherits from a `unique` class."""

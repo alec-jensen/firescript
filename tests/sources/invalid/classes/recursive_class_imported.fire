@@ -1,0 +1,7 @@
+// The recursive-class rule (FS-DECL-0053) applies to a class imported from another module: it is
+// reported at the field in the provider; the harness matches diagnostics by line only, so the
+// annotation below sits on the same line as `next: Link?;` in recursive_class_provider.fire.
+import recursive_class_provider.Link;
+
+
+//~ ERROR FS-DECL-0053

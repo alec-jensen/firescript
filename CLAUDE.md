@@ -197,6 +197,8 @@ The table below reflects the **current implementation status** of major language
 | `@firescript/std.types` — `Result` | [IMPLEMENTED] |
 | `copyable class` modifier, `CopyablePair` / `CopyableOption` / `CopyableResult` | Removed (copying and inline storage are derived: a class of only primitives is inline) |
 | Borrowing any type (`&x: int32`, `&mut` of primitives and inline classes reaches the caller) | [IMPLEMENTED] |
+| Inline class storage for locals, by-value parameters and return values (stack slot, hidden result pointer; nullable `C?` as presence flag + inline value) | [IMPLEMENTED]; fields, elements, payloads, module-level variables, generator frames [PLANNED] |
+| A class containing itself (directly, `C?`, `Option<C>`, other classes, base class) is `FS-DECL-0053` | [IMPLEMENTED] (`Box<T>` [PLANNED]) |
 | `@firescript/std.text` (`StringBuilder`, `split`) | [IMPLEMENTED] |
 | `@firescript/std.fs` (`File`, `FileResult`) | [IMPLEMENTED] |
 | `@firescript/std.regex` | [IMPLEMENTED] |
