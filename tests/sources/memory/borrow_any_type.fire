@@ -1,0 +1,97 @@
+// Borrowing works for every type: a primitive, an array, an inline class (only primitive
+// fields), a heap class (a string field) and an inline generic instance. A `&mut` borrow
+// changes the caller's value; a `&` borrow only reads it.
+import @firescript/std.io.println;
+import @firescript/std.types.Pair;
+
+class Counter {
+    public n: int32;
+
+    public fn inc(&mut this) -> void {
+        this.n = this.n + 1;
+    }
+}
+
+class Named {
+    public name: string;
+    public n: int32;
+}
+
+fn readInt(&x: int32) -> int32 {
+    return x * 2;
+}
+
+fn addTo(&mut x: int32, d: int32) -> void {
+    x = x + d;
+}
+
+fn sum(&a: int32[]) -> int32 {
+    total: int32 = 0;
+    for (v: int32 in a) {
+        total = total + v;
+    }
+    return total;
+}
+
+fn setFirst(&mut a: int32[], v: int32) -> void {
+    a[0] = v;
+}
+
+fn peek(&c: Counter) -> int32 {
+    return c.n;
+}
+
+fn bump(&mut c: Counter) -> void {
+    c.n = c.n + 10;
+    c.inc();
+}
+
+fn rename(&mut x: Named, s: string) -> void {
+    x.name = s;
+    x.n = x.n + 1;
+}
+
+fn swapPair(&mut p: Pair<int32, int32>) -> void {
+    t: int32 = p.first;
+    p.first = p.second;
+    p.second = t;
+}
+
+q: int32 = 5;
+println(readInt(q));
+addTo(q, 10);
+println(q);
+
+arr: int32[3] = [1, 2, 3];
+println(sum(arr));
+setFirst(arr, 100);
+println(arr[0]);
+
+c: Counter = Counter(1);
+c.inc();
+println(peek(c));
+bump(c);
+println(c.n);
+
+named: Named = Named("a", 0);
+rename(named, "b");
+println(named.name);
+println(named.n);
+
+p: Pair<int32, int32> = Pair<int32, int32>(1, 2);
+swapPair(p);
+println(p.first);
+println(p.second);
+
+/* EXPECT
+10
+15
+6
+100
+2
+13
+b
+1
+2
+1
+*/

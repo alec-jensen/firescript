@@ -1,6 +1,6 @@
 // `Equatable` is built in (no import). `==` and `!=` on a class that implements it call
 // `equals` (`!=` is the negation); the operands are borrowed, so they stay usable, also
-// for a copyable class. A class says `Self` for its own type in the signature.
+// for a class. A class says `Self` for its own type in the signature.
 import @firescript/std.io.println;
 
 class Point implements Equatable
@@ -20,7 +20,7 @@ class Point implements Equatable
     }
 }
 
-copyable class Pixel implements Equatable
+class Pixel implements Equatable
 {
     public r: int32;
     public g: int32;

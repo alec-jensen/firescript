@@ -1,92 +1,91 @@
 # Memory Management
 
-> Status: This is the authoritative specification of firescript's ownership-based memory model. The core model is [IMPLEMENTED]: moves, borrows (`&T`, `&mut this`), use-after-move diagnostics, borrow-escape detection, and deterministic compiler-inserted drops are all enforced by the current compiler. Features still [PLANNED] are marked inline (implicit copies, `move`, closures). Explicit copying is `x.copy()` and drop hooks (`fn drop(&mut this)`) are [IMPLEMENTED]. If another document conflicts with this page, this page takes precedence.
+> Status: This is the authoritative specification of firescript's ownership-based memory model. The core model is [IMPLEMENTED]: copies and moves, borrows (`&T`, `&mut T`, `&mut this`) of every type, use-after-move diagnostics, borrow-escape detection, and deterministic compiler-inserted drops are all enforced by the current compiler. Features still [PLANNED] are marked inline (closures, consuming receivers, borrow returns, inline storage for every class). Explicit copying is `x.copy()` and drop hooks (`fn drop(&mut this)`) are [IMPLEMENTED]. If another document conflicts with this page, this page takes precedence.
 
 ## Overview
 
-firescript uses a deterministic ownership model rather than a tracing garbage collector. Values are categorized as either copyable or owned. Owned values move by default; borrowing (`&T`) provides a temporary, read‑only view *only for Owned types*. Copyable types are always passed and assigned by value (bitwise copy); they cannot be borrowed. The compiler inserts destruction (“drop”) at scope end and along all control-flow exits. Ordinary owned values incur no runtime reference counting.
+firescript uses a deterministic ownership model rather than a tracing garbage collector. Every value can be copied unless its type is *move-only* (a `unique` class, a generator, or a type holding one). Assigning or passing a named value copies it; `move x` hands it over. Borrowing (`&T`, `&mut T`) gives a temporary view of a value of any type without copying it. The compiler inserts destruction ("drop") for values that need it along all control-flow exits. Ordinary values incur no runtime reference counting.
+
+A program never declares how a class is copied or stored [IMPLEMENTED]: what a type can do is derived from what it holds (see [Value kinds](#1-value-kinds)).
 
 This page is layered: first core concepts, then detailed rules. Other documentation pages should link here instead of redefining terminology.
 
 ## Core Concepts (Concept Map)
 
-1. Categorize each value: copyable or owned
-2. Moving an Owned value transfers ownership; the previous binding becomes invalid
-3. Borrowing (`&T`) is only allowed for Owned types; it grants a read-only, non-owning view tied to the original owner’s lifetime
-4. Copyable types are simply copied; “move” is indistinguishable from copy; borrowing does not exist for Copyable types
-5. The compiler performs last-use analysis to place deterministic drop points (Owned types only)
-6. Scope exit drops any remaining owned values
-7. Duplication is explicit: `x.copy()` makes an independent deep copy of a copyable value, owned or not ([IMPLEMENTED]; see [Classes](./classes.md))
+1. A type is plain data (primitives, and classes made only of plain data), needs cleanup (strings, arrays, enums, classes holding one), or is move-only (`unique` classes, generators, and anything holding one); this is derived, never declared
+2. `a = b` and by-value arguments copy; `move x` transfers ownership and the previous binding becomes invalid
+3. Borrowing (`&T` read-only, `&mut T` mutable) works for every type; it does not transfer ownership
+4. Plain data is copied bitwise and never dropped
+5. The compiler performs last-use analysis to place deterministic drop points for values that need cleanup
+6. Scope exit drops any remaining values that need cleanup
+7. Explicit duplication: `x.copy()` makes an independent deep copy of any value that is not move-only ([IMPLEMENTED]; see [Classes](./classes.md))
 
 ## Terminology
 
-Core terms (Copyable, Owned, Move, Borrow, Clone, Drop) are defined centrally in the glossary. This document applies those definitions normatively and adds the constraint:
-
-- Borrow (`&T`) is only defined for Owned types. Attempting to borrow a Copyable type (e.g., `&int`) is a compile error.
+Core terms (Move, Borrow, Copy, Drop) are defined centrally in the glossary. This document applies those definitions normatively.
 
 ## How This Interacts With Other Features
 
-- Scoping: Scope exit triggers drops of any still-owned values (see [Scoping](./scoping.md)).
-- Functions: Owned parameters move; borrowed parameters (`&T`) (Owned types only) do not transfer ownership (see [Functions](./functions.md)).
-- Future Closures: Captures of Owned variables default to move; borrow captures are allowed only if the closure cannot escape.
+- Scoping: Scope exit triggers drops of any values still held (see [Scoping](./scoping.md)).
+- Functions: by-value parameters receive a copy (or a moved value); borrowed parameters (`&T`, `&mut T`) do not transfer ownership (see [Functions](./functions.md)).
+- Future Closures: Captures default to move; borrow captures are allowed only if the closure cannot escape.
 
 ## Detailed Rules
 
-### 1. Value Categories
+### 1. Value kinds
 
-- Copyable: Fixed-size scalars with no destructor (e.g., `intN`, `floatN`, `bool`, `char`). These values are stored on the stack. Copy is bitwise; there is no drop. Borrowing a Copyable type is disallowed (`&int` is invalid).
-- Owned: Heap-backed or resource-managing values (e.g., user-defined objects, closures, arrays, strings). These values are stored on the heap with pointers on the stack. Ownership is unique; assignment/pass/return *moves* ownership. Destruction runs at drop points.
+Each concrete type has three derived properties [IMPLEMENTED]:
 
-Duplicating a value is explicit via `x.copy()` [IMPLEMENTED]: it returns an independent deep copy (a string, array, class, enum or generic instance such as `ArrayList<T>`). A class can define its own copy with a `copy` hook, and a `drop` hook runs when a value is dropped; see [Classes](./classes.md). `a = b` still moves an Owned value.
+- *Plain data*: a copy is a bitwise copy and nothing needs cleaning up. Primitives (`intN`, `uintN`, `floatN`, `bool`, `char`) are plain data, and so is a class all of whose fields (including inherited ones) are plain data, that defines no `copy` or `drop` hook and is not `unique`. A generic class is judged per instantiation: `Pair<int32, bool>` is plain data, `Pair<string, int32>` is not.
+- *Needs cleanup*: strings, arrays, enums, and any class holding one (or defining a `drop` hook). Copying duplicates what the value holds (a string's characters, an array's elements, a class's fields or its `copy` hook); the value is dropped exactly once.
+- *Move-only*: a `unique` class (and its subclasses), a generator, and any array, class or enum holding a move-only value (unless a class defines a `copy` hook). It cannot be copied (`FS-VAL-0001`, "cannot be copied; use move").
+
+Storage today [IMPLEMENTED]: a plain-data class is stored inline (a local, field or array element holds the value itself); any other class, and every enum, string and array, is heap-allocated with a pointer in its place. A class that is used as a nullable type anywhere in the program (`Point?`, or as the argument of a generic whose parameter is nullable, like `Option<Point>`) is heap-allocated too, so `null` stays a null pointer. Storing every class inline is [PLANNED].
+
+Duplicating a value explicitly is `x.copy()` [IMPLEMENTED]: it returns an independent deep copy (a string, array, class, enum or generic instance such as `ArrayList<T>`). A class can define its own copy with a `copy` hook, and a `drop` hook runs when a value is dropped; see [Classes](./classes.md).
 
 ### 2. Regions and Lifetimes
 
 - Each lexical scope defines a region. An owned value lives in the region of its current owner.
 - On scope exit, all owned values remaining in the region are dropped (reverse creation order).
 - The compiler performs last-use analysis and inserts earlier drops when safe.
-- Copyable values have no lifetime actions; they are ignored by drop logic.
+- Plain-data values have no lifetime actions; they are ignored by drop logic.
 
 Moving a value transfers it to the destination region:
-- Passing to a function that takes `T` moves into the callee's region.
+- Passing `move x` to a function that takes `T` moves into the callee's region (a named value without `move` is copied).
 - Returning `T` moves into the caller’s region.
-- Assigning to a variable moves into that variable’s region.
+- Assigning `move x` to a variable moves into that variable’s region.
 
 ### 3. Function Parameters and Returns
 
 Parameters may be:
 
-- `T`: (T is Owned) callee receives ownership; caller loses it unless returned. All parameters default to move semantics.
-- `&T`: (T is Owned) borrowed, read-only; callee cannot retain or return it in a longer-lived form. **Borrowing must be explicit.**
+- `T`: by value; the callee receives its own value (a copy of a named argument, or the moved value with `move x`).
+- `&T`: borrowed, read-only; the callee cannot change it, retain it or return it in a longer-lived form. **Borrowing must be explicit.**
+- `&mut T`: borrowed, mutable; the callee's changes are made to the caller's value.
 
-For Copyable types:
-- There is only pass-by-value (copy). No borrow syntax is permitted. `intN`, `bool`, etc. are always copied; moves do not invalidate the source.
+Any type can be borrowed [IMPLEMENTED]: a primitive (`fn addTo(&mut x: int32, d: int32)`), an array, a class (plain data or not) or a generic instance. A `&mut` borrow of a plain-data value (a primitive or an inline class) passes its address, so assignments in the callee reach the caller's variable, field or array element.
 
 Returns:
-- Returning `T` (Owned) transfers ownership to the caller.
-- Returning `&T` (Owned) only allowed if the referenced value is owned by the caller (non-escaping). Borrow returns of Copyable types are invalid (they cannot be borrowed).
+- Returning `T` transfers ownership to the caller.
+- Returning `&T` [PLANNED] will only be allowed if the referenced value is owned by the caller (non-escaping).
 
 Notes:
 - A by-value parameter `T` receives a **copy** of a value named at the call site [IMPLEMENTED]: `f(x)` copies `x` (the caller keeps and drops its own); `f(move x)` hands `x` over. A value that is not named (a call result, a constructor call) is passed on directly. A move-only type (a `unique` class, or one holding one) cannot be copied, so `f(x)` is `FS-VAL-0001` ("cannot be copied; use move"). If you want to borrow, you **must** use `&T`.
 - There is no implicit borrowing - borrowing must be explicitly requested with the `&` marker.
-- At call sites, passing a named owned value to a function expecting `T` copies it (write `move x` to hand it over); passing to `&T` borrows.
-- Attempting to pass a Copyable value where `&T` is required is a type error (cannot borrow Copyable).
-- **Generic Parameters Exception**: For generic type parameters (e.g., `&T` in a generic function), Copyable values are implicitly copied rather than borrowed. This allows generic functions to accept both Copyable and Owned types. For concrete (non-generic) Owned types, the borrow restriction still applies.
 
-### 4. Borrowing Rules (Owned Types Only)
+### 4. Borrowing Rules
 
-- Borrowing is only defined for Owned types.
-- A borrowed `&OwnedType` is a non-owning, read-only view.
-- A borrow cannot be stored in any owned field or global location that outlives the borrow expression/call.
-- Mutability of Owned values occurs via methods with a `&mut this` receiver (mutable borrow) or a consuming `this` receiver ([PLANNED]).
-- If a function must retain or store a value, it must take ownership (`owned T`) or copy (`x.copy()`) inside the borrow’s scope.
-
-TL;DR: Borrowing passes a read-only pointer.
+- A borrowed `&T` is a non-owning, read-only view; `&mut T` may change the value but not take it over.
+- A borrow cannot be stored in any field or global location that outlives the borrow expression/call (a field or element read from a borrow is copied).
+- Mutation through a method uses a `&mut this` receiver (mutable borrow); a consuming `this` receiver is [PLANNED].
+- If a function must retain or store a value, it must take it by value or copy it (`x.copy()`) inside the borrow’s scope.
 
 ### 5. Closures and Coroutines [PLANNED]
 
-- Capturing by move transfers ownership into the closure’s region (Owned types only).
-- Capturing by borrow is only allowed for non-escaping closures and only for Owned types.
-- Copyable values captured are copied; no borrow form exists. (Copyable capture has no ownership effect.)
+- Capturing by move transfers ownership into the closure’s region.
+- Capturing by borrow is only allowed for non-escaping closures.
+- Plain-data values captured are copied.
 - Escaping closures cannot have borrowed captures.
 
 ### 5b. Explicit move: `move x` [IMPLEMENTED]
@@ -125,13 +124,13 @@ field or element of one is allowed (the copy is owned). A temporary produced by 
 
 ### 6. Destruction and `Drop`
 
-- Owned types may define a `drop(&mut this)` hook; see [classes](classes.md). User code never calls a drop: the language does, and the standard library's internal `__drop` (not callable from user code) is the compiler-inserted form.
+- A class may define a `drop(&mut this)` hook; see [classes](classes.md). User code never calls a drop: the language does, and the standard library's internal `__drop` (not callable from user code) is the compiler-inserted form.
 - Drops occur deterministically:
   - At last use (if provable).
   - At scope exit.
   - Along all control-flow exits (return, break, exception).
 - Moves prevent duplicate drops (previous binding invalidated).
-- Copyable values never have drops.
+- Plain-data values never have drops.
 
 Example (illustrative — user-defined `drop` is planned):
 
@@ -143,14 +142,11 @@ f.writeAll("hello");
 
 ### 7. Method Receivers
 
-Every instance method must declare its receiver explicitly (`&this` or `&mut this`); constructors declare `&mut this`. Omitting it is a compile error, and `this` cannot be assigned. Method receiver kinds apply only to Owned types (Copyable methods implicitly copy the receiver):
+Every instance method must declare its receiver explicitly (`&this` or `&mut this`); constructors declare `&mut this`. Omitting it is a compile error, and `this` cannot be assigned. Receivers work the same for every class, plain data or not:
 
 - **Read-only borrow** `&this` — non-consuming, non-mutating. The method may read fields but the compiler rejects any assignment to `this.field`.
 - **Mutable borrow** `&mut this` — non-consuming, mutating. The method may read and write fields. Use for constructors and state-modifying methods.
 - **Consuming receiver** `this` [PLANNED] — takes ownership; caller's binding is invalid unless the method returns it.
-
-For Copyable types:
-- Methods always receive the value by copy; “consuming” semantics do not apply.
 
 Consuming example ([PLANNED] — consuming receivers are not yet supported):
 
@@ -164,17 +160,17 @@ fn upgrade(this) -> Account {
 acct = acct.upgrade(); // rebind because ownership moved and was returned
 ```
 
-### 8. Control Flow and Last Use (Owned Types)
+### 8. Control Flow and Last Use
 
 - Conditional joins: if both branches use a value, drop inserted after merge; otherwise at last branch that uses it.
 - Loops: Values used across iterations drop after loop. Iteration-temporary owned values drop at iteration end.
-- Copyable values ignored by last-use logic (always trivially copyable).
+- Plain-data values are ignored by last-use logic.
 
 ### 9. Conversions and Sharing
 
-- To create multiple independent owners of an Owned value: `.copy()`.
+- To create multiple independent owners of a value: `a = b` or `.copy()`.
 - Opt-in reference-counted or shared abstractions may be provided (e.g., `Rc<T>`, `Arc<T>`, arenas). These layer explicit runtime or bulk management semantics on top of the ownership core.
-- Copyable values never require sharing constructs.
+- Plain-data values never require sharing constructs.
 
 ### 10. Interop and Backends
 
@@ -182,47 +178,42 @@ acct = acct.upgrade(); // rebind because ownership moved and was returned
 
 ### 11. Diagnostics
 
-- Use-after-move (Owned) is an error: primary note at move, secondary at invalid use.
-- Illegal borrow of a Copyable type (e.g., `&int`) is an error: “Cannot borrow trivially copyable type ‘int’; pass by value.”
+- Use-after-move is an error: primary note at move, secondary at invalid use.
+- Writing the removed `copyable` class modifier is an error that says every class can be copied unless it is `unique` or holds a move-only value.
 - Borrow escape detection flags returning or storing a borrow beyond its allowed lifetime.
 - Deterministic destruction order may be visualized (tooling).
 
-### Declaring a Copyable Class
+### Plain-data classes
 
-A class may be annotated `copyable` to become Copyable if it satisfies:
-1. All fields are Copyable.
-2. No `drop` defined.
-3. Fixed-size representation.
-4. No disallowed interior references.
-
-Example:
+A class is plain data without any annotation when its fields are plain data [IMPLEMENTED]:
 
 ```firescript
-copyable class Vec2 {
-    public x: float32; // float32 is Copyable
+class Vec2 {
+    public x: float32;
     public y: float32;
 }
 ```
 
-`Vec2` values copy bitwise; moves do not invalidate the source.
+`Vec2` values are stored inline and copied bitwise; assigning one copies it and the source stays valid.
 
 ## Examples
 
 The following examples illustrate planned semantics. Some features (e.g., full last-use optimization) may not yet be implemented.
 
-### Example: Move vs Copy (Takeaway: Owned moves; Copyable copies)
+### Example: Copy vs Move [IMPLEMENTED]
 
 ```firescript
-o1: Object = Object(); // owned
-o2: Object = o1;      // move; o1 invalid afterward
-// print(o1);        // error: moved value
+o1: Object = Object();
+o2: Object = o1;        // copy; o1 still valid
+o3: Object = move o1;   // move; o1 invalid afterward
+// print(o1);           // error: moved value
 
 x: int8 = 42;
-y: int8 = x;          // copy (Copyable); x still valid
-print(x);           // OK
+y: int8 = x;            // copy (plain data); x still valid
+print(x);               // OK
 ```
 
-### Example: Copy (Takeaway: explicit duplication for Owned) [IMPLEMENTED]
+### Example: Explicit copy [IMPLEMENTED]
 
 ```firescript
 s1: string = "fire";
@@ -231,7 +222,7 @@ print(s1);
 print(s2);
 ```
 
-### Example: Borrowed Parameter (Owned only)
+### Example: Borrowed Parameter [IMPLEMENTED]
 
 ```firescript
 fn length(&s: string) -> int32 {
@@ -242,40 +233,26 @@ name: string = "firescript";
 n: int32 = length(name); // borrow; name still valid
 ```
 
-### Example: Invalid Borrow of Copyable (Compile Error)
+### Example: Borrowing a primitive [IMPLEMENTED]
 
 ```firescript
-// ERROR: Cannot borrow Copyable type 'int8'; pass by value instead.
-fn printIdBad(&v: int8) -> void {
-    print(v);
+fn addTo(&mut x: int32, d: int32) -> void {
+    x = x + d;
 }
 
-// Correct version:
-id: int8 = 10;
-fn printId(v: int8) -> void {
-    print(v);
-}
-printId(id);    // copies 'id'
-print(id);      // still valid
+n: int32 = 5;
+addTo(n, 10);   // n is now 15
 ```
 
-### Example: Owned Parameter Consumed (Move)
+### Example: Parameter Consumed (Move) [IMPLEMENTED]
 
 ```firescript
-fn addUser(username: string) -> void;  // Plain 'string' means owned/move
+fn addUser(username: string) -> void { /* ... */ }
 
 u: string = "alice";
-addUser(u);   // move; u invalid afterward
-// print(u);  // ERROR: use after move
-```
-
-Or equivalently with explicit `owned`:
-
-```firescript
-fn addUser(owned username: string) -> void;  // Explicit owned
-
-u: string = "alice";
-addUser(u);   // move; u invalid afterward
+addUser(u);        // copy; u still valid
+addUser(move u);   // move; u invalid afterward
+// print(u);       // ERROR: use after move
 ```
 
 ### Example: Returning Borrow (Owned Only, Non-Escaping) [PLANNED]
@@ -301,18 +278,12 @@ acct = acct.activate(); // rebind with returned owned value
 
 ---
 
-## Summary of Borrowing Availability
+## Summary
 
-| Kind | Copyable Types | Owned Types |
-|------|----------|-------------|
-| Borrow (`&T`) | Not allowed (error) | Allowed (read-only, non-owning) |
-| Move | Degenerate (copy) | Transfers ownership; source invalid |
-| Copy (`x.copy()`) | Not needed | Explicit, creates new owner |
-| Drop | Not applicable | Invokes destructor deterministically |
-
-Borrowing is intentionally restricted to Owned types to:
-1. Preserve simplicity (no redundant alias form for scalars).
-2. Keep ownership-focused diagnostics clear.
-3. Avoid needless syntactic noise for trivially cheap copies.
-
-If a future revision broadens Copyable to include large POD aggregates, this restriction may be reconsidered; until then it is normative.
+| Kind | Plain data | Needs cleanup | Move-only |
+|------|------------|---------------|-----------|
+| Borrow (`&T`, `&mut T`) | Allowed | Allowed | Allowed |
+| `a = b`, by-value argument | Bitwise copy | Deep copy | Error (`FS-VAL-0001`); use `move` |
+| `move x` | Allowed | Transfers ownership; source invalid | Transfers ownership; source invalid |
+| Copy (`x.copy()`) | Allowed | Explicit deep copy | Error |
+| Drop | Nothing to do | Destructor runs deterministically | Destructor runs deterministically |

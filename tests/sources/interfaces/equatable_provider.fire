@@ -1,5 +1,5 @@
 //@ helper
-// Provider for equatable_imported.fire: exported classes (owned and copyable) implementing
+// Provider for equatable_imported.fire: exported classes (heap and inline) implementing
 // Equatable, and an exported bounded generic function and class.
 export class Tag implements Equatable
 {
@@ -16,7 +16,7 @@ export class Tag implements Equatable
     }
 }
 
-export copyable class Id implements Equatable
+export class Id implements Equatable
 {
     public value: int32;
 

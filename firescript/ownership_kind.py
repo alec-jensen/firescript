@@ -17,7 +17,8 @@ Rules (value.copy.*, value.unique.*):
 - `string` and arrays (`T[]`) are copyable (when the element is) but not trivially, and need
   a destructor; an array of a move-only element is move-only;
 - `generator<T>` is move-only and needs a destructor;
-- an enum is derived from its variant payload types (move-only if any payload is);
+- an enum is heap-allocated: never trivially copyable, needs a destructor, and move-only if
+  any payload is;
 - a class is move-only if it is `unique` (the flag is inherited by subclasses), or if a field
   or its base class is move-only, unless it defines a copy hook; a class with a copy hook is
   copyable but not trivially; a class needs a destructor if it defines a drop hook, or a
@@ -25,14 +26,16 @@ Rules (value.copy.*, value.unique.*):
 - an unknown name (an unresolved type parameter, a type not in the tables) is reported as
   copyable, not trivial, with a destructor: the conservative answer for callers.
 
-These predicates are not used by the existing Owned/Copyable checks yet; they back the
-hook declaration checks (`ownership_hooks.py`) and the explicit `x.copy()` check
-(`semantic_analyzer.py`, FS-VAL-0001). Code generation (flir/lowering.py) derives the same
-facts from FIR type definitions. The module only reads parsed AST nodes (`class_defs` of the merged AST and the
+These predicates back the hook declaration checks (`ownership_hooks.py`), the implicit and
+explicit copy checks (FS-VAL-0001) and, through `utils.type_utils.is_owned`, every "does this
+value need ownership tracking" question of the preprocessor and semantic analyzer (there is no
+separate Owned/Copyable category). Code generation (flir/lowering.py) derives the same facts
+from FIR type definitions; a class is stored inline exactly when it is trivially copyable. The module only reads parsed AST nodes (`class_defs` of the merged AST and the
 semantic analyzer's `enum_variants` table), so it works for imported classes too.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
@@ -45,6 +48,11 @@ _PRIMITIVES = frozenset(
         "float32", "float64", "float128", "bool", "char", "void",
     }
 )
+
+
+# Compiler-internal classes that are always stored inline and copied bitwise (the by-value result
+# struct of the syscall intrinsics, see std/internal/syscalls.fire).
+INTERNAL_INLINE_CLASSES = frozenset({"SyscallResult"})
 
 
 @dataclass(frozen=True)
@@ -90,9 +98,15 @@ class OwnershipKinds:
         self,
         class_defs: Mapping[str, object],
         enum_variants: Optional[Mapping[str, Mapping[str, List[Tuple[str, str]]]]] = None,
+        nullable_classes: Optional[Set[str]] = None,
     ):
         self.class_defs = class_defs
         self.enum_variants = enum_variants or {}
+        # Classes that are used as a nullable type somewhere (`C?`, or as the argument of a
+        # generic whose parameter is used nullable, like `Option<C>`). A null is a null pointer,
+        # so such a class stays heap-allocated for now (never trivially copyable) until nullable
+        # inline values get a flag field (T-IF-05b-7a).
+        self.nullable_classes: Set[str] = set(nullable_classes or ())
         self._cache: Dict[str, OwnershipKind] = {}
         self._visiting: Set[str] = set()
 
@@ -210,6 +224,8 @@ class OwnershipKinds:
         if text == "string":
             return COPYABLE_WITH_DESTRUCTOR
         base = _base_name(text)
+        if base in INTERNAL_INLINE_CLASSES:
+            return TRIVIAL
         if base == "generator":
             return MOVE_ONLY
         if base in self.enum_variants:
@@ -231,7 +247,9 @@ class OwnershipKinds:
                 copyable = copyable and k.copyable
         if not copyable:
             return MOVE_ONLY if destructor else OwnershipKind(False, False, False)
-        return OwnershipKind(trivial, destructor, True)
+        # An enum value is heap-allocated (its tagged storage is freed on drop), so it is never
+        # trivially copyable, whatever its payloads.
+        return OwnershipKind(False, True, True)
 
     @staticmethod
     def _field_type_text(field) -> str:
@@ -277,4 +295,101 @@ class OwnershipKinds:
             return OwnershipKind(False, destructor, True)
         if not fields_copyable:
             return OwnershipKind(False, destructor, False)
+        if name in self.nullable_classes:
+            trivial = False
         return OwnershipKind(trivial and not destructor, destructor, True)
+
+
+def _walk(node):
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        yield n
+        stack.extend(reversed(getattr(n, "children", None) or []))
+
+
+def _type_base_names(text: str) -> List[str]:
+    """Every class-like name mentioned in a type text (`Pair<Point, int32>[]` -> Pair, Point, int32)."""
+    return re.findall(r"[A-Za-z_]\w*", text or "")
+
+
+def _nullable_classes(ast, class_defs) -> Set[str]:
+    """Classes used as a nullable type, directly (`C?`) or as an argument of a generic class
+    whose type parameter is itself used nullable (`Option<C>`)."""
+    result: Set[str] = set()
+    nullable_params: Dict[str, Set[str]] = {}
+    for name, cdef in class_defs.items():
+        params = set(getattr(cdef, "type_params", []) or [])
+        if not params:
+            continue
+        for n in _walk(cdef):
+            vt = getattr(n, "var_type", None)
+            rt = getattr(n, "return_type", None)
+            if vt in params and getattr(n, "is_nullable", False):
+                nullable_params.setdefault(name, set()).add(vt)
+            if isinstance(rt, str) and rt.endswith("?") and rt[:-1].strip() in params:
+                nullable_params.setdefault(name, set()).add(rt[:-1].strip())
+    for n in _walk(ast):
+        vt = getattr(n, "var_type", None)
+        rt = getattr(n, "return_type", None)
+        if vt and getattr(n, "is_nullable", False) and not getattr(n, "is_array", False):
+            base = vt.split("<", 1)[0].strip()
+            if base in class_defs:
+                result.add(base)
+        if isinstance(rt, str) and rt.endswith("?") and not rt.endswith("[]?"):
+            base = rt[:-1].split("<", 1)[0].strip()
+            if base in class_defs:
+                result.add(base)
+        for text in (vt, rt):
+            if not isinstance(text, str) or "<" not in text:
+                continue
+            for tmpl, params in nullable_params.items():
+                m = re.search(r"\b" + re.escape(tmpl) + r"<", text)
+                if m is None:
+                    continue
+                args = split_type_args(_inner(text, m.end()))
+                order = list(getattr(class_defs[tmpl], "type_params", []) or [])
+                for i, a in enumerate(args):
+                    if i < len(order) and order[i] in params:
+                        for nm in _type_base_names(a):
+                            if nm in class_defs:
+                                result.add(nm)
+    return result
+
+
+def _inner(text: str, start: int) -> str:
+    """The text of a generic argument list that starts at `start` (just after its `<`)."""
+    depth = 1
+    for i in range(start, len(text)):
+        if text[i] == "<":
+            depth += 1
+        elif text[i] == ">":
+            depth -= 1
+            if depth == 0:
+                return text[start:i]
+    return text[start:]
+
+
+def kinds_from_ast(ast) -> OwnershipKinds:
+    """Build the predicates for a (merged) AST: its class and enum definitions."""
+    class_defs: Dict[str, object] = {}
+    enum_variants: Dict[str, Dict[str, List[Tuple[str, str]]]] = {}
+    for child in getattr(ast, "children", []) or []:
+        if child.node_type == NodeTypes.CLASS_DEFINITION:
+            class_defs[child.name] = child
+        elif child.node_type == NodeTypes.ENUM_DEFINITION:
+            enum_variants[child.name] = {
+                member.name: list(getattr(member, "payload_fields", []) or [])
+                for member in child.children
+                if member.node_type == NodeTypes.ENUM_VARIANT
+            }
+    return OwnershipKinds(class_defs, enum_variants, _nullable_classes(ast, class_defs))
+
+
+def install_for_ast(ast) -> OwnershipKinds:
+    """Derive the predicates for `ast` and make `utils.type_utils.is_owned` use them."""
+    from utils.type_utils import install_ownership_kinds
+
+    kinds = kinds_from_ast(ast)
+    install_ownership_kinds(kinds)
+    return kinds

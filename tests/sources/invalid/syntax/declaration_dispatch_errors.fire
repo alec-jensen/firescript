@@ -17,7 +17,7 @@
 // constraint parsing doesn't understand nested generic constraint types
 // and bails out at the inner '<' instead of consuming through to the real
 // closing '>'.
-copyable class Box<T> {
+class Box<T> {
     v: T;
     fn Box(&mut this, v: T) {
         this.v = v;

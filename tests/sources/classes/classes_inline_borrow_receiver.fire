@@ -1,8 +1,7 @@
 import @firescript/std.io.println;
 
-// A Copyable class method may declare the `&this` receiver even though
-// Copyable types cannot be borrowed as ordinary parameters.
-copyable class Point {
+// A method of an inline (all-primitive) class may declare the `&this` receiver.
+class Point {
     x: int32;
 
     public fn Point(&mut this, x: int32) {

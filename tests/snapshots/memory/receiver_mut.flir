@@ -18,70 +18,99 @@ struct Pair { size: 16, align: 8, kind: class
   second: ptr<i8> @ 8
 }
 
-func @Counter__Counter(start: i32) -> ptr<Counter> {
+func @Counter__Counter(start: i32) -> %Counter {
   L0:
-    %0 = const.i64 4
-    %1 = call.ptr<Counter> @impl_fs_rt_alloc_zeroed(%0)
-    slot this: ptr<Counter>
+    slot __agg1: %Counter
+    %0 = slotaddr __agg1
+    %1 = const.i64 4
+    call.void @impl_fs_rt_zero_memory(%0, %1)
+    %2 = slotload.%Counter __agg1
+    slot this: %Counter
+    slotstore this, %2
+    %3 = slotload.i32 start
+    %4 = slotload.%Counter this
+    %5 = slotaddr this
+    store.i32 %5, 0, %3
+    %6 = slotload.%Counter this
+    ret %6
+}
+
+func @Counter__increment(this__ref: ptr) -> void {
+  L1:
+    slot this: %Counter
+    %0 = slotload.ptr this__ref
+    %1 = load.%Counter %0, 0
     slotstore this, %1
-    %2 = slotload.i32 start
-    %3 = slotload.ptr<Counter> this
-    store.i32 %3, 0, %2
-    %4 = slotload.ptr<Counter> this
-    ret %4
-}
+    jmp L0
 
-func @Counter__increment(this: ptr<Counter>) -> void {
   L0:
-    %0 = slotload.ptr<Counter> this
-    %1 = load.i32 %0, 0
-    %2 = const.i32 1
-    %3 = ovf_add.i32 %1, %2
-    br %3, L1, L2
-
-  L1:
-    %4 = const.i32 1
-    %5 = strconst "addition on int32"
-    %6 = const.i64 0
-    %7 = const.i64 0
-    call.void @impl_fs_rt_trap(%4, %5, %6, %7)
-    unreachable
+    %2 = slotload.%Counter this
+    %3 = slotaddr this
+    %4 = load.i32 %3, 0
+    %5 = const.i32 1
+    %6 = ovf_add.i32 %4, %5
+    br %6, L2, L3
 
   L2:
-    %8 = add.i32 %1, %2
-    %9 = slotload.ptr<Counter> this
-    store.i32 %9, 0, %8
+    %7 = const.i32 1
+    %8 = strconst "addition on int32"
+    %9 = const.i64 0
+    %10 = const.i64 0
+    call.void @impl_fs_rt_trap(%7, %8, %9, %10)
+    unreachable
+
+  L3:
+    %11 = add.i32 %4, %5
+    %12 = slotload.%Counter this
+    %13 = slotaddr this
+    store.i32 %13, 0, %11
+    %14 = slotload.ptr this__ref
+    %15 = slotload.%Counter this
+    store.%Counter %14, 0, %15
     ret
 }
 
-func @Counter__add(this: ptr<Counter>, n: i32) -> void {
-  L0:
-    %0 = slotload.ptr<Counter> this
-    %1 = load.i32 %0, 0
-    %2 = slotload.i32 n
-    %3 = ovf_add.i32 %1, %2
-    br %3, L1, L2
-
+func @Counter__add(this__ref: ptr, n: i32) -> void {
   L1:
-    %4 = const.i32 1
-    %5 = strconst "addition on int32"
-    %6 = const.i64 0
-    %7 = const.i64 0
-    call.void @impl_fs_rt_trap(%4, %5, %6, %7)
-    unreachable
+    slot this: %Counter
+    %0 = slotload.ptr this__ref
+    %1 = load.%Counter %0, 0
+    slotstore this, %1
+    jmp L0
+
+  L0:
+    %2 = slotload.%Counter this
+    %3 = slotaddr this
+    %4 = load.i32 %3, 0
+    %5 = slotload.i32 n
+    %6 = ovf_add.i32 %4, %5
+    br %6, L2, L3
 
   L2:
-    %8 = add.i32 %1, %2
-    %9 = slotload.ptr<Counter> this
-    store.i32 %9, 0, %8
+    %7 = const.i32 1
+    %8 = strconst "addition on int32"
+    %9 = const.i64 0
+    %10 = const.i64 0
+    call.void @impl_fs_rt_trap(%7, %8, %9, %10)
+    unreachable
+
+  L3:
+    %11 = add.i32 %4, %5
+    %12 = slotload.%Counter this
+    %13 = slotaddr this
+    store.i32 %13, 0, %11
+    %14 = slotload.ptr this__ref
+    %15 = slotload.%Counter this
+    store.%Counter %14, 0, %15
     ret
 }
 
-func @Counter__value(this: ptr<Counter>) -> i32 {
+func @Counter__value(this: %Counter) -> i32 {
   L0:
-    %0 = slotload.ptr<Counter> this
-    %1 = load.i32 %0, 0
-    ret %1
+    %0 = slotload.%Counter this
+    %1 = slotaddr this
+    %2 = load.i32 %1, 0
+    ret %2
 }
 
 func @Pair__Pair(a: ptr<i8>, b: ptr<i8>) -> ptr<Pair> {
@@ -202,41 +231,43 @@ func @Pair__describe(this: ptr<Pair>) -> ptr<i8> {
 func @fs_main() -> void {
   L0:
     %0 = const.i32 0
-    %1 = call.ptr<Counter> @Counter__Counter(%0)
-    slot c: ptr<Counter>
+    %1 = call.%Counter @Counter__Counter(%0)
+    slot c: %Counter
     slotstore c, %1
-    %2 = slotload.ptr<Counter> c
-    call.void @Counter__increment(%2)
-    %3 = slotload.ptr<Counter> c
+    %2 = slotload.%Counter c
+    %3 = slotaddr c
     call.void @Counter__increment(%3)
-    %4 = slotload.ptr<Counter> c
-    call.void @Counter__increment(%4)
-    %5 = slotload.ptr<Counter> c
-    %6 = call.i32 @Counter__value(%5)
-    call.void @println__int32(%6)
-    %7 = slotload.ptr<Counter> c
-    %8 = const.i32 10
-    call.void @Counter__add(%7, %8)
-    %9 = slotload.ptr<Counter> c
-    %10 = call.i32 @Counter__value(%9)
-    call.void @println__int32(%10)
-    %11 = slotload.ptr<Counter> c
-    call.void @impl_fs_rt_free(%11)
-    %12 = strconst "hello"
-    %13 = strconst "world"
-    %14 = call.ptr<Pair> @Pair__Pair(%12, %13)
+    %4 = slotload.%Counter c
+    %5 = slotaddr c
+    call.void @Counter__increment(%5)
+    %6 = slotload.%Counter c
+    %7 = slotaddr c
+    call.void @Counter__increment(%7)
+    %8 = slotload.%Counter c
+    %9 = call.i32 @Counter__value(%8)
+    call.void @println__int32(%9)
+    %10 = slotload.%Counter c
+    %11 = const.i32 10
+    %12 = slotaddr c
+    call.void @Counter__add(%12, %11)
+    %13 = slotload.%Counter c
+    %14 = call.i32 @Counter__value(%13)
+    call.void @println__int32(%14)
+    %15 = strconst "hello"
+    %16 = strconst "world"
+    %17 = call.ptr<Pair> @Pair__Pair(%15, %16)
     slot p: ptr<Pair>
-    slotstore p, %14
-    %15 = slotload.ptr<Pair> p
-    %16 = call.ptr<i8> @Pair__describe(%15)
-    call.void @println__string(%16)
-    %17 = slotload.ptr<Pair> p
-    call.void @Pair__swap(%17)
+    slotstore p, %17
     %18 = slotload.ptr<Pair> p
     %19 = call.ptr<i8> @Pair__describe(%18)
     call.void @println__string(%19)
     %20 = slotload.ptr<Pair> p
-    call.void @Pair__destroy(%20)
+    call.void @Pair__swap(%20)
+    %21 = slotload.ptr<Pair> p
+    %22 = call.ptr<i8> @Pair__describe(%21)
+    call.void @println__string(%22)
+    %23 = slotload.ptr<Pair> p
+    call.void @Pair__destroy(%23)
     ret
 }
 
@@ -269,18 +300,63 @@ func @Pair__destroy(self: ptr<Pair>) -> void {
     ret
 }
 
-func @impl_fs_rt_alloc_zeroed(n: i64) -> ptr<i8> {
+func @impl_fs_rt_zero_memory(p: ptr<i8>, n: i64) -> void {
   L0:
-    %0 = slotload.i64 n
-    %1 = cvt.i64_to_u64 %0
-    %2 = call.u64 @rt_raw_alloc(%1)
-    slot p: u64
-    slotstore p, %2
-    %3 = slotload.u64 p
-    call.void @rt_reg_add(%3)
-    %4 = slotload.u64 p
-    %5 = cvt.u64_to_ptr %4
-    ret %5
+    %0 = slotload.ptr<i8> p
+    %1 = cvt.ptr_to_u64 %0
+    slot addr: u64
+    slotstore addr, %1
+    %2 = const.u64 0
+    slot i: u64
+    slotstore i, %2
+    jmp L1
+
+  L1:
+    %3 = slotload.u64 i
+    %4 = slotload.i64 n
+    %5 = cvt.i64_to_u64 %4
+    %6 = lt.u64 %3, %5
+    br %6, L2, L3
+
+  L2:
+    %7 = slotload.u64 addr
+    %8 = slotload.u64 i
+    %9 = ovf_add.u64 %7, %8
+    br %9, L4, L5
+
+  L3:
+    ret
+
+  L4:
+    %10 = const.i32 1
+    %11 = strconst "addition on uint64"
+    %12 = const.i64 0
+    %13 = const.i64 0
+    call.void @impl_fs_rt_trap(%10, %11, %12, %13)
+    unreachable
+
+  L5:
+    %14 = add.u64 %7, %8
+    %15 = const.u8 0
+    %16 = cvt.u64_to_ptr %14
+    store.u8 %16, 0, %15
+    %17 = slotload.u64 i
+    %18 = const.u64 1
+    %19 = ovf_add.u64 %17, %18
+    br %19, L6, L7
+
+  L6:
+    %20 = const.i32 1
+    %21 = strconst "addition on uint64"
+    %22 = const.i64 0
+    %23 = const.i64 0
+    call.void @impl_fs_rt_trap(%20, %21, %22, %23)
+    unreachable
+
+  L7:
+    %24 = add.u64 %17, %18
+    slotstore i, %24
+    jmp L1
 }
 
 func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
@@ -323,6 +399,20 @@ func @impl_fs_rt_trap(kind: i32, detail: ptr<i8>, a: i64, b: i64) -> void {
     %17 = cvt.ptr_to_u64 %16
     call.void @rt_trap_write_stderr(%17)
     jmp L1
+}
+
+func @impl_fs_rt_alloc_zeroed(n: i64) -> ptr<i8> {
+  L0:
+    %0 = slotload.i64 n
+    %1 = cvt.i64_to_u64 %0
+    %2 = call.u64 @rt_raw_alloc(%1)
+    slot p: u64
+    slotstore p, %2
+    %3 = slotload.u64 p
+    call.void @rt_reg_add(%3)
+    %4 = slotload.u64 p
+    %5 = cvt.u64_to_ptr %4
+    ret %5
 }
 
 func @impl_fs_rt_str_dup(s: ptr<i8>) -> ptr<i8> {
@@ -593,6 +683,142 @@ func @println__string(value: ptr<i8>) -> void {
     call.void @impl_fs_rt_stdout(%6)
     %7 = slotload.ptr<i8> text
     call.void @impl_fs_rt_free(%7)
+    ret
+}
+
+func @rt_trap_write_stderr(addr: u64) -> void {
+  L0:
+    %0 = slotload.u64 addr
+    %1 = call.u64 @rt_str_len_addr(%0)
+    slot len: u64
+    slotstore len, %1
+    %2 = slotload.u64 len
+    %3 = const.u64 0
+    %4 = eq.u64 %2, %3
+    br %4, L2, L1
+
+  L1:
+    %5 = const.i32 12
+    %6 = const.i32 -12
+    %7 = call.u64 @GetStdHandle(%6)
+    slot handle: u64
+    slotstore handle, %7
+    %8 = call.u64 @rt_state()
+    slot state: u64
+    slotstore state, %8
+    %9 = slotload.u64 handle
+    %10 = slotload.u64 addr
+    %11 = slotload.u64 len
+    %12 = cvt.u64_to_u32 %11
+    %13 = slotload.u64 state
+    %14 = const.u64 32
+    %15 = ovf_add.u64 %13, %14
+    br %15, L3, L4
+
+  L2:
+    ret
+
+  L3:
+    %16 = const.i32 1
+    %17 = strconst "addition on uint64"
+    %18 = const.i64 0
+    %19 = const.i64 0
+    call.void @impl_fs_rt_trap(%16, %17, %18, %19)
+    unreachable
+
+  L4:
+    %20 = add.u64 %13, %14
+    %21 = const.u64 0
+    %22 = call.i32 @WriteFile(%9, %10, %12, %20, %21)
+    ret
+}
+
+func @rt_trap_write_kind(kind: i32) -> void {
+  L0:
+    %0 = slotload.i32 kind
+    %1 = const.i32 1
+    %2 = eq.i32 %0, %1
+    br %2, L2, L3
+
+  L1:
+    ret
+
+  L2:
+    %3 = strconst "IntegerOverflow"
+    %4 = cvt.ptr_to_u64 %3
+    call.void @rt_trap_write_stderr(%4)
+    jmp L1
+
+  L3:
+    %5 = slotload.i32 kind
+    %6 = const.i32 2
+    %7 = eq.i32 %5, %6
+    br %7, L5, L6
+
+  L4:
+    jmp L1
+
+  L5:
+    %8 = strconst "DivisionByZero"
+    %9 = cvt.ptr_to_u64 %8
+    call.void @rt_trap_write_stderr(%9)
+    jmp L4
+
+  L6:
+    %10 = slotload.i32 kind
+    %11 = const.i32 3
+    %12 = eq.i32 %10, %11
+    br %12, L8, L9
+
+  L7:
+    jmp L4
+
+  L8:
+    %13 = strconst "IndexOutOfBounds"
+    %14 = cvt.ptr_to_u64 %13
+    call.void @rt_trap_write_stderr(%14)
+    jmp L7
+
+  L9:
+    %15 = slotload.i32 kind
+    %16 = const.i32 4
+    %17 = eq.i32 %15, %16
+    br %17, L11, L12
+
+  L10:
+    jmp L7
+
+  L11:
+    %18 = strconst "InvalidConversion"
+    %19 = cvt.ptr_to_u64 %18
+    call.void @rt_trap_write_stderr(%19)
+    jmp L10
+
+  L12:
+    %20 = strconst "InvalidArgument"
+    %21 = cvt.ptr_to_u64 %20
+    call.void @rt_trap_write_stderr(%21)
+    jmp L10
+}
+
+func @rt_trap_exit() -> void {
+  L0:
+    %0 = call.u32 @rt_trap_exit_code()
+    call.void @ExitProcess(%0)
+    ret
+}
+
+func @rt_trap_write_i64(v: i64) -> void {
+  L0:
+    %0 = slotload.i64 v
+    %1 = call.ptr<i8> @impl_fs_rt_i64_to_str(%0)
+    slot s: ptr<i8>
+    slotstore s, %1
+    %2 = slotload.ptr<i8> s
+    %3 = cvt.ptr_to_u64 %2
+    call.void @rt_trap_write_stderr(%3)
+    %4 = slotload.ptr<i8> s
+    call.void @impl_fs_rt_free(%4)
     ret
 }
 
@@ -915,142 +1141,6 @@ func @rt_reg_add(p: u64) -> void {
     %141 = mod.u64 %133, %134
     slotstore slot, %141
     jmp L7
-}
-
-func @rt_trap_write_stderr(addr: u64) -> void {
-  L0:
-    %0 = slotload.u64 addr
-    %1 = call.u64 @rt_str_len_addr(%0)
-    slot len: u64
-    slotstore len, %1
-    %2 = slotload.u64 len
-    %3 = const.u64 0
-    %4 = eq.u64 %2, %3
-    br %4, L2, L1
-
-  L1:
-    %5 = const.i32 12
-    %6 = const.i32 -12
-    %7 = call.u64 @GetStdHandle(%6)
-    slot handle: u64
-    slotstore handle, %7
-    %8 = call.u64 @rt_state()
-    slot state: u64
-    slotstore state, %8
-    %9 = slotload.u64 handle
-    %10 = slotload.u64 addr
-    %11 = slotload.u64 len
-    %12 = cvt.u64_to_u32 %11
-    %13 = slotload.u64 state
-    %14 = const.u64 32
-    %15 = ovf_add.u64 %13, %14
-    br %15, L3, L4
-
-  L2:
-    ret
-
-  L3:
-    %16 = const.i32 1
-    %17 = strconst "addition on uint64"
-    %18 = const.i64 0
-    %19 = const.i64 0
-    call.void @impl_fs_rt_trap(%16, %17, %18, %19)
-    unreachable
-
-  L4:
-    %20 = add.u64 %13, %14
-    %21 = const.u64 0
-    %22 = call.i32 @WriteFile(%9, %10, %12, %20, %21)
-    ret
-}
-
-func @rt_trap_write_kind(kind: i32) -> void {
-  L0:
-    %0 = slotload.i32 kind
-    %1 = const.i32 1
-    %2 = eq.i32 %0, %1
-    br %2, L2, L3
-
-  L1:
-    ret
-
-  L2:
-    %3 = strconst "IntegerOverflow"
-    %4 = cvt.ptr_to_u64 %3
-    call.void @rt_trap_write_stderr(%4)
-    jmp L1
-
-  L3:
-    %5 = slotload.i32 kind
-    %6 = const.i32 2
-    %7 = eq.i32 %5, %6
-    br %7, L5, L6
-
-  L4:
-    jmp L1
-
-  L5:
-    %8 = strconst "DivisionByZero"
-    %9 = cvt.ptr_to_u64 %8
-    call.void @rt_trap_write_stderr(%9)
-    jmp L4
-
-  L6:
-    %10 = slotload.i32 kind
-    %11 = const.i32 3
-    %12 = eq.i32 %10, %11
-    br %12, L8, L9
-
-  L7:
-    jmp L4
-
-  L8:
-    %13 = strconst "IndexOutOfBounds"
-    %14 = cvt.ptr_to_u64 %13
-    call.void @rt_trap_write_stderr(%14)
-    jmp L7
-
-  L9:
-    %15 = slotload.i32 kind
-    %16 = const.i32 4
-    %17 = eq.i32 %15, %16
-    br %17, L11, L12
-
-  L10:
-    jmp L7
-
-  L11:
-    %18 = strconst "InvalidConversion"
-    %19 = cvt.ptr_to_u64 %18
-    call.void @rt_trap_write_stderr(%19)
-    jmp L10
-
-  L12:
-    %20 = strconst "InvalidArgument"
-    %21 = cvt.ptr_to_u64 %20
-    call.void @rt_trap_write_stderr(%21)
-    jmp L10
-}
-
-func @rt_trap_exit() -> void {
-  L0:
-    %0 = call.u32 @rt_trap_exit_code()
-    call.void @ExitProcess(%0)
-    ret
-}
-
-func @rt_trap_write_i64(v: i64) -> void {
-  L0:
-    %0 = slotload.i64 v
-    %1 = call.ptr<i8> @impl_fs_rt_i64_to_str(%0)
-    slot s: ptr<i8>
-    slotstore s, %1
-    %2 = slotload.ptr<i8> s
-    %3 = cvt.ptr_to_u64 %2
-    call.void @rt_trap_write_stderr(%3)
-    %4 = slotload.ptr<i8> s
-    call.void @impl_fs_rt_free(%4)
-    ret
 }
 
 func @rt_str_len_addr(addr: u64) -> u64 {
@@ -1499,6 +1589,38 @@ func @rt_state() -> u64 {
     ret %14
 }
 
+func @rt_trap_exit_code() -> u32 {
+  L0:
+    %0 = const.u32 101
+    ret %0
+}
+
+func @impl_fs_rt_i64_to_str(v: i64) -> ptr<i8> {
+  L0:
+    %0 = slotload.i64 v
+    %1 = const.i64 0
+    %2 = lt.i64 %0, %1
+    br %2, L2, L1
+
+  L1:
+    %3 = slotload.i64 v
+    %4 = cvt.i64_to_u64 %3
+    %5 = bconst false
+    %6 = call.ptr<i8> @rt_u64_to_str_impl(%4, %5)
+    ret %6
+
+  L2:
+    %7 = slotload.i64 v
+    %8 = cvt.i64_to_u64 %7
+    %9 = call.u64 @rt_neg_u64(%8)
+    slot magnitude: u64
+    slotstore magnitude, %9
+    %10 = slotload.u64 magnitude
+    %11 = bconst true
+    %12 = call.ptr<i8> @rt_u64_to_str_impl(%10, %11)
+    ret %12
+}
+
 func @rt_reg_hash(p: u64, cap: u64) -> u64 {
   L0:
     %0 = slotload.u64 p
@@ -1862,38 +1984,6 @@ func @rt_reg_grow() -> void {
     %155 = cvt.u64_to_ptr %153
     store.u64 %155, 0, %154
     jmp L8
-}
-
-func @rt_trap_exit_code() -> u32 {
-  L0:
-    %0 = const.u32 101
-    ret %0
-}
-
-func @impl_fs_rt_i64_to_str(v: i64) -> ptr<i8> {
-  L0:
-    %0 = slotload.i64 v
-    %1 = const.i64 0
-    %2 = lt.i64 %0, %1
-    br %2, L2, L1
-
-  L1:
-    %3 = slotload.i64 v
-    %4 = cvt.i64_to_u64 %3
-    %5 = bconst false
-    %6 = call.ptr<i8> @rt_u64_to_str_impl(%4, %5)
-    ret %6
-
-  L2:
-    %7 = slotload.i64 v
-    %8 = cvt.i64_to_u64 %7
-    %9 = call.u64 @rt_neg_u64(%8)
-    slot magnitude: u64
-    slotstore magnitude, %9
-    %10 = slotload.u64 magnitude
-    %11 = bconst true
-    %12 = call.ptr<i8> @rt_u64_to_str_impl(%10, %11)
-    ret %12
 }
 
 func @rt_u64_to_str_impl(v: u64, negative: bool) -> ptr<i8> {

@@ -465,7 +465,7 @@ T-IF-05b-5: copyable-class reads are still bitwise (no CopyInst); `HashMap`/`Set
 (switch to `Pair`); the preprocessor's `_generic_class_copyable` and the `copyable` checks in `_implicit_copy` /
 `is_owned()` are what to delete.
 
-##### T-IF-05b-5: Remove `copyable` (M) — `todo`
+##### T-IF-05b-5: Remove `copyable` (M) — `done (uncommitted)`
 
 Depends on: T-IF-05b-4b. Delete the keyword, `CopyablePair`/`CopyableOption`/`CopyableResult` and the
 "borrowing is only allowed for Owned types" rule (also for primitives and arrays). Interim layout
@@ -473,6 +473,32 @@ rule: a class instantiation is inline exactly when it is trivially copyable, der
 instantiation. Migrate about 25 tests and the docs (`memory_management.md`, `classes.md`,
 `std/types.md`), the CLAUDE.md feature table and the changelog.
 **Done:** `grep copyable` finds only changelog and history text; the suite passes.
+**Notes for later tasks:** `copyable` stays a lexer token (`COPYABLE`) only so the parser reports
+"`copyable` was removed; ..." (FS-PARSE-0012, `_parse_class_definition`). There is no Owned/Copyable
+registry any more: `utils/type_utils.is_owned` asks the installed `OwnershipKinds` (`ownership_kind.install_for_ast`,
+called by the preprocessor, the semantic analyzer and `ast_to_fir._collect_program_info`): a class needs
+tracking unless it is trivially copyable. Two interim rules live in `OwnershipKinds`: enums are never
+trivially copyable (they are heap), and a class used as a nullable type anywhere (`C?`, or as the argument of
+a generic whose parameter is nullable, e.g. `Option<C>`; `nullable_classes`, a whole-program scan) is never
+trivially copyable, because an inline value cannot be null. `SyscallResult` is forced trivially copyable
+(`INTERNAL_INLINE_CLASSES`; it has a string field but the intrinsics return it by value). The FIR category
+strings are now `"inline"`/`"owned"` (`is_inline()`), derived per instantiation in `ast_to_fir._fir_type`
+(a generic instance with type-parameter arguments is `"owned"` there). Lowering ignores `TypeDef.category`
+and re-derives per concrete instantiation in `FIRToFLIRLowering._is_inline_str` (hooks, `unique`,
+`@owns_elements`, `TypeDef.nullable_used`, fields; a bare generic class name takes its arguments from
+`_cur_type_map`, the type map of the function being lowered). New: a `borrow_mut` parameter whose lowered
+type is not a pointer (a primitive or an inline struct) is passed by address (`_borrowed_value_params`,
+`_by_address_args` at `lower_call`/`lower_method_call`/`_lower_eq_value`): the caller passes the slot
+address, the interior address of a `Load` (a field or element, via `_interior_addr`), or a temp (written back
+to a global); the callee copies in through `<p>__ref` in a prologue block and stores back before each `Ret`.
+Read-only `&` borrows stay by value. `_object_base` also addresses a struct loaded from memory in place (a
+store to `o.inner.x` reaches `o`). This fixes `&mut this` on inline classes, which used to change a copy.
+`Option.unwrapOr`/`Result.unwrapOr` now take `&this` and copy (the Copyable variants' behaviour; existing
+`isSome()`-after-`unwrapOr` expectations changed from false to true). For T-IF-05b-6: nothing here depends on
+last-use drop placement; inline values are never dropped. For T-IF-05b-7a: remove the nullable-use rule
+(give nullable inline values a flag field) and the by-address `&mut` scheme can become the general hidden-
+pointer convention; generator functions are excluded from by-address passing (`is_generator`), and arrays of
+inline elements already store structs by value (`lower_index_array`), with `arr[i].f = v` now stored in place.
 
 ##### T-IF-05b-6: Drop at end of scope (M) — `todo`
 

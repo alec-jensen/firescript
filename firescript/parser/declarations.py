@@ -1077,7 +1077,7 @@ class DeclarationsMixin(TypeSystemMixin):
                     continue
                 self._pending_export = True
                 continue
-            # Class definition (with optional 'copyable' annotation)
+            # Class definition (with optional 'unique' modifier)
             if self.current_token.type == "UNIQUE" and self._unique_precedes_non_class():
                 # `unique interface` / `unique enum`: the modifier does not apply (FS-DECL-0003);
                 # report it and parse the declaration normally.
@@ -1578,23 +1578,23 @@ class DeclarationsMixin(TypeSystemMixin):
         return None
 
     def _parse_class_definition(self):
-        """Parse a class definition: [copyable] class Name[<T, U>] [from Base] { <type> <field>; ... }"""
-        # Check for optional 'copyable' / 'unique' modifiers (either order)
-        is_copyable = False
+        """Parse a class definition: [unique] class Name[<T, U>] [from Base] { <type> <field>; ... }"""
+        # Check for the optional 'unique' modifier. The removed 'copyable' modifier is still
+        # recognised so that writing it gives a clear diagnostic.
         is_unique = False
-        unique_tok = None
         while self.current_token and self.current_token.type in ("COPYABLE", "UNIQUE"):
             if self.current_token.type == "COPYABLE":
-                is_copyable = True
+                self.invalid_expression_error(
+                    "`copyable` was removed; every class is copyable unless it is `unique` "
+                    "or holds a move-only value",
+                    self.current_token,
+                )
             else:
                 if is_unique:
                     self.invalid_expression_error("Duplicate modifier 'unique'", self.current_token)
                 is_unique = True
-                unique_tok = self.current_token
             self.advance()
-        if is_unique and is_copyable:
-            self.invalid_expression_error("A class cannot be both 'copyable' and 'unique'", unique_tok)
-        
+
         class_tok = self.consume("CLASS")
         if class_tok is None:
             return None
@@ -1858,14 +1858,7 @@ class DeclarationsMixin(TypeSystemMixin):
                     # receiver on every call to any method that omits
                     # `&this`/`&mut this` on a class whose destructor does
                     # real work (e.g. Option<T>.isSome(), ArrayList<T>.size()).
-                    # Copyable classes are exempted: they're stack values
-                    # with no destructor to worry about (dropping one is
-                    # already a no-op, see flir/lowering.py::lower_drop's
-                    # is_copyable_class_str early return), and marking them
-                    # borrowed would wrongly trip `_validate_borrow`'s
-                    # "borrowing is only allowed for Owned types" check.
-                    if not is_copyable:
-                        setattr(self_param, "is_borrowed", True)
+                    setattr(self_param, "is_borrowed", True)
                     param_nodes = [self_param, *params]
 
                 method_node = ASTNode(
@@ -2053,7 +2046,6 @@ class DeclarationsMixin(TypeSystemMixin):
 
         cls_node = ASTNode(NodeTypes.CLASS_DEFINITION, name_tok, name_tok.value, [*all_fields, *all_methods], name_tok.index)
         setattr(cls_node, "base_class", base_class)
-        setattr(cls_node, "is_copyable", is_copyable)
         setattr(cls_node, "is_unique", is_unique)
         setattr(cls_node, "type_params", class_type_params)
         setattr(cls_node, "interface_bounds", class_interface_bounds)
@@ -2078,23 +2070,14 @@ class DeclarationsMixin(TypeSystemMixin):
             self.user_classes.pop(name_tok.value, None)
             self.user_class_bases.pop(name_tok.value, None)
             self.user_methods.pop(name_tok.value, None)
-            # The template's own Owned/Copyable category is fixed at
-            # declaration (independent of the eventual type arguments), and
-            # is needed immediately for borrow validation on `&this`/`&mut
-            # this` receivers inside the class's own body -- those are typed
-            # with the bare template name, not a concrete "Name<T>" instance
-            # (which only gets registered on demand at first external use,
-            # via _register_generic_class_instance in base.py). Does not
-            # reintroduce the bare name as a usable standalone *type*
-            # (user_types/user_classes above stay cleared); this only feeds
-            # is_owned()/is_copyable() in utils/type_utils.py.
+            # Register the bare template name with type_utils (it does not become a usable
+            # standalone type: user_types/user_classes above stay cleared).
             from utils.type_utils import register_class
-            register_class(name_tok.value, is_copyable)
+            register_class(name_tok.value)
         else:
             # Regular (non-generic) class
-            # Register class with type_utils
             from utils.type_utils import register_class
-            register_class(name_tok.value, is_copyable)
+            register_class(name_tok.value)
 
         return cls_node
 
@@ -2207,15 +2190,14 @@ class DeclarationsMixin(TypeSystemMixin):
         self.user_types.add(name_tok.value)
         self.user_enums[name_tok.value] = variant_payloads
         # Enums are always heap-allocated tagged unions (see
-        # ast_to_fir.py's _convert_enum, category="owned" unconditionally
-        # -- there is no "copyable enum" variant) and so always need the
-        # same automatic drop-insertion tracking classes get; without
-        # this, preprocessor.py's is_owned() never recognized any enum
-        # type, silently skipping every enum-typed local/param for
-        # automatic dropping (FIRV-O3).
+        # ast_to_fir.py's _convert_enum) and so always need the same automatic
+        # drop-insertion tracking heap classes get; without this,
+        # preprocessor.py's is_owned() never recognized any enum type,
+        # silently skipping every enum-typed local/param for automatic
+        # dropping (FIRV-O3).
         from utils.type_utils import register_class
 
-        register_class(name_tok.value, is_copyable=False)
+        register_class(name_tok.value, is_enum=True)
 
         enum_node = ASTNode(NodeTypes.ENUM_DEFINITION, name_tok, name_tok.value, variants, name_tok.index)
         return enum_node

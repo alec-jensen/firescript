@@ -2,7 +2,7 @@
 // own method body (before any concrete instantiation). This exercises the
 // generic_class_templates lookup path for field resolution, distinct from
 // the ordinary user_classes lookup used once a concrete instance exists.
-copyable class Pair<T, U> {
+class Pair<T, U> {
     first: T;
     second: U;
 

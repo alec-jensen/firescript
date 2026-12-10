@@ -1,0 +1,27 @@
+// Pair<T, U>: a copy is independent, whether the
+// instantiation is inline (only primitives) or holds a string.
+import @firescript/std.io.println;
+import @firescript/std.types.Pair;
+
+a: Pair<int32, bool> = Pair<int32, bool>(1, true);
+b: Pair<int32, bool> = a;
+b.first = 2;
+println(a.first);
+println(b.first);
+println(b.second);
+
+s: Pair<string, int32> = Pair<string, int32>("x", 7);
+t: Pair<string, int32> = s;
+t.first = "y";
+println(s.first);
+println(t.first);
+println(t.second);
+
+/* EXPECT
+1
+2
+true
+x
+y
+7
+*/

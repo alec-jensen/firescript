@@ -19,7 +19,7 @@ class Name implements Equatable
     }
 }
 
-copyable class Cell implements Equatable
+class Cell implements Equatable
 {
     public n: int32;
 

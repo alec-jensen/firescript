@@ -1,6 +1,6 @@
 // Malformed generic type-argument lists in variable *declarations*
 // (as opposed to constructor calls -- see generic_call_errors.fire).
-copyable class Pair<T, U> {
+class Pair<T, U> {
     first: T;
     second: U;
 

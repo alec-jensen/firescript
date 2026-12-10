@@ -186,15 +186,17 @@ The table below reflects the **current implementation status** of major language
 | Increment / decrement (`++`, `--`) | [IMPLEMENTED] |
 | Imports and modules | [IMPLEMENTED] |
 | Explicit module exports (private by default) | [IMPLEMENTED] |
-| Ownership model (moves, borrows, copyable types) | [IMPLEMENTED] |
+| Ownership model (copies, moves, borrows; derived value kinds) | [IMPLEMENTED] |
 | `a = b` and by-value arguments copy (`move x` hands over; move-only values are `FS-VAL-0001`) | [IMPLEMENTED] for bare locals and parameters; field/element/payload reads still alias [PLANNED] |
 | Deterministic drop / destructor insertion | [IMPLEMENTED] |
 | Reading a field, array element or enum payload by value copies it (`copy`, not an alias) | [IMPLEMENTED] |
 | `@firescript/std.io` (`print`, `println`) | [IMPLEMENTED] |
 | `@firescript/std.math` | [IMPLEMENTED] |
-| `@firescript/std.types` — `Pair`, `CopyablePair` | [IMPLEMENTED] |
-| `@firescript/std.types` — `Option`, `CopyableOption` | [IMPLEMENTED] |
-| `@firescript/std.types` — `Result`, `CopyableResult` | [IMPLEMENTED] |
+| `@firescript/std.types` — `Pair` | [IMPLEMENTED] |
+| `@firescript/std.types` — `Option` | [IMPLEMENTED] |
+| `@firescript/std.types` — `Result` | [IMPLEMENTED] |
+| `copyable class` modifier, `CopyablePair` / `CopyableOption` / `CopyableResult` | Removed (copying and inline storage are derived: a class of only primitives is inline) |
+| Borrowing any type (`&x: int32`, `&mut` of primitives and inline classes reaches the caller) | [IMPLEMENTED] |
 | `@firescript/std.text` (`StringBuilder`, `split`) | [IMPLEMENTED] |
 | `@firescript/std.fs` (`File`, `FileResult`) | [IMPLEMENTED] |
 | `@firescript/std.regex` | [IMPLEMENTED] |

@@ -1,9 +1,9 @@
-// Test copyable class parsing
+// A class of only primitives is stored inline; assignment copies it.
 
 
 import @firescript/std.io.println;
 
-copyable class Vec2 {
+class Vec2 {
     public x: float32;
     y: float32;
 }

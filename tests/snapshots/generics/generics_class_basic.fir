@@ -1,6 +1,6 @@
 fir module generics_class_basic
 
-type Pair<T, U> copyable {
+type Pair<T, U> owned {
   first: T
   second: U
 }
@@ -77,5 +77,7 @@ function @main() -> void {
     %12 = loadvar.Pair<int32, string> p2
     %13 = loadfield.string %12, "second"
     call @println(%13 borrow)
+    %14 = loadvar.Pair<int32, string> p2
+    drop %14
     ret
 }

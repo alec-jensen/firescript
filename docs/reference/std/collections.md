@@ -59,11 +59,11 @@ println(v.size());   // 2
   buffer (with the same spare capacity) and its own copy of every element, so a `string`
   list's strings are duplicated too [IMPLEMENTED]. `HashMap` and `Set` do not support `copy()` yet.
 
-### Owned vs. Copyable element types
+### Element types and ownership
 
-`ArrayList<T>` itself is an Owned type. Its destructor always frees its own backing buffer,
+`ArrayList<T>` itself always needs cleanup. Its destructor always frees its own backing buffer,
 and (via a compiler-internal `@owns_elements` mechanism) also drops each live element
-first when `T` is itself an Owned type (a class or `string`) [IMPLEMENTED].
+first when `T` itself needs cleanup (a `string`, an array, an enum, or a class that is not plain data) [IMPLEMENTED].
 
 Reading an element by value **copies it** [IMPLEMENTED]: `get(i)` (and `enumerate<T>`, which calls
 `get()`) returns an independent copy, so the list keeps its own element and drops it exactly once
@@ -195,7 +195,7 @@ println(ages.has("Bob"));      // false
   an insert, which for a removed slot can be a stale pointer for an Owned `V`. Always check
   `has()` first.
   - `remove(key)` copies the stored value out, drops the original and marks the slot a tombstone in
-    the same operation, so it's safe to call for any copyable `V` -- matching
+    the same operation, so it's safe to call for any `V` that is not move-only -- matching
     `ArrayList<T>.removeLast()`.
   - `get(key)` returns a copy of the value and leaves the entry in place (like `ArrayList<T>.get()`);
     the map keeps its own value and drops it exactly once. `set` on an existing key drops the old value.
@@ -209,8 +209,7 @@ parameter (bounds are never inferred).
 
 `HashMap<K,V>` is restricted to a fixed hashable key set: integer types (`int8`..`uint64`),
 `bool`, `char`, and `string`. firescript has no `Hashable` trait to dispatch hashing
-through generically yet (planned for a future release alongside `Owned`/`Copyable`
-generic constraints; see `docs/internal/version_planning.md`'s 0.7.0 "Wyvern" milestone).
+through generically yet (planned for a future release; see `docs/internal/version_planning.md`'s 0.7.0 "Wyvern" milestone).
 Instantiating `HashMap<K,V>` with any other `K` and then actually using it (`set`/`get`/
 `has`/`remove`) is a compile-time error, not a silent miscompile.
 

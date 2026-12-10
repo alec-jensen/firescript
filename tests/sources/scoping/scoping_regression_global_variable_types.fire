@@ -1,9 +1,9 @@
-// Regression: module-level variables of every storage shape -- a copyable
+// Regression: module-level variables of every storage shape -- an inline
 // class (a by-value struct), float128 (16 bytes), float32, char and uint64
 // -- are read and written from a function through static storage.
 import @firescript/std.io.println;
 
-copyable class Point {
+class Point {
     public x: int32;
     public y: int32;
     public fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }

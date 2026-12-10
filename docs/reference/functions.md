@@ -65,11 +65,9 @@ fn sign(n: int32) -> int32 {
 
 ### Ownership Notes
 
-- Parameters of Owned types (strings, arrays, user-defined objects) move into the function. After a call, an argument of an owned type is no longer valid unless the function returns it.
-- Borrow syntax (`&T`) passes a read-only view without moving ownership. Borrowed arguments remain valid after the call.
-- For Copyable types (e.g., `intN`, `floatN`, `bool`, `char`), calls pass by value; borrowing is not defined for Copyable types.
-- String concatenation produces new `string` values. Strings are Owned and use move semantics.
-- Arrays are Owned and use move semantics.
+- A by-value parameter receives a copy of a named argument (`f(move x)` hands it over instead; a move-only value must be moved).
+- Borrow syntax (`&T`, `&mut T`) works for every type, primitives included, and passes a view without copying or moving; with `&mut`, the function's changes reach the caller's value. Borrowed arguments remain valid after the call.
+- String concatenation produces new `string` values.
 
 See [Memory Management](memory_management.md) for the full rules.
 

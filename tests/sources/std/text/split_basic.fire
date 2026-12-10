@@ -1,7 +1,7 @@
 // split(s, delim): splits on every occurrence of delim, including
 // leading/trailing/adjacent empty fields. Returns ArrayList<string> -- drained
 // with removeLast() below (LIFO order) rather than get()/enumerate(), which are
-// only safe for a Copyable element type; string is Owned (see
+// only safe for a primitive element type; string is not (see
 // firescript/std/collections/init.fire's ArrayList<T> doc comment).
 
 import @firescript/std.io.println;

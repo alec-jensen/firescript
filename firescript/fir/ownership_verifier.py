@@ -107,7 +107,7 @@ class _OwnershipChecker:
         # FIR keeps generics unspecialized (only FLIR monomorphizes), so a
         # binding whose declared type is a bare, unresolved generic type
         # parameter (e.g. 'T' in `function add<T>` or `class Pair<T, U>`)
-        # can't be known to be owned or copyable here -- matches the same
+        # can't be known to be owned or inline here -- matches the same
         # exemption Tier 1 applies (fir/verifier.py::_is_generic_param).
         self.generic_names: set[str] = set(function.generic_params)
 
@@ -286,7 +286,7 @@ class _OwnershipChecker:
             return
 
         if isinstance(inst, CopyInst):
-            # A copy only reads its source (any copyable type, owned or not).
+            # A copy only reads its source (of any type that can be copied, owned or not).
             for operand in inst.operands:
                 self._use(operand, state, block, index, inst)
             return

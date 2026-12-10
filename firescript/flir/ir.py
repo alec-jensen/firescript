@@ -2,7 +2,7 @@
 
 Design rules:
 - Every value is a scalar (fixed-width int/float/bool), a pointer, or a
-  by-value struct (copyable classes, SyscallResult, generator frames).
+  by-value struct (inline classes, SyscallResult, generator frames).
 - Locals are named slots; instruction results are numbered at dump time.
 - All sizes, alignments, and field offsets are explicit so backends can
   emit code without consulting high-level semantics.

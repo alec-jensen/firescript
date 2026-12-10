@@ -2,7 +2,7 @@
 
 FIR types preserve the firescript-level view of a value: fixed-width
 numerics, strings, arrays, user classes, generic instances, and
-generators. Value category ("copyable" vs "owned") is carried on every
+generators. Value category ("inline" vs "owned") is carried on every
 type so ownership passes do not need to consult the type environment.
 """
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Optional
 
 # Built-in types whose values are copied on assignment / call.
-COPYABLE_BUILTINS: frozenset[str] = frozenset(
+PRIMITIVE_TYPES: frozenset[str] = frozenset(
     {
         "int8",
         "int16",
@@ -39,8 +39,8 @@ class FIRType:
     def is_owned(self) -> bool:
         return self.category == "owned"
 
-    def is_copyable(self) -> bool:
-        return self.category == "copyable"
+    def is_inline(self) -> bool:
+        return self.category == "inline"
 
     def render(self) -> str:
         """Deterministic textual form used in FIR dumps."""
@@ -117,7 +117,7 @@ class GeneratorType(FIRType):
 class FunctionType(FIRType):
     """Function type: (T1, T2) -> R. Used for signatures, not values."""
 
-    category = "copyable"
+    category = "inline"
 
     def __init__(
         self,
@@ -138,11 +138,11 @@ class FunctionType(FIRType):
 def make_simple(name: str, nullable: bool = False, metadata: Optional[dict] = None) -> SimpleType:
     """Create a SimpleType, inferring value category for built-in types.
 
-    Non-builtin names default to "owned"; the AST->FIR converter overrides
-    the category for user classes declared `copyable`.
+    Non-builtin names default to "owned"; the AST->FIR converter derives
+    the category of user classes ("inline" exactly when trivially copyable).
     """
-    category = "copyable" if name in COPYABLE_BUILTINS else "owned"
+    category = "inline" if name in PRIMITIVE_TYPES else "owned"
     return SimpleType(name, category=category, nullable=nullable, metadata=metadata)
 
 
-VOID = SimpleType("void", category="copyable")
+VOID = SimpleType("void", category="inline")

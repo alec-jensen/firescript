@@ -2,28 +2,18 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-# Utility helpers for value category queries used by semantic analysis and codegen.
-# Copyable vs Owned is a language-level concept described in docs/reference/memory_management.md.
-# Current implementation:
-# - Copyable: bool, char, all fixed-width ints (int8/16/32/64, uint8/16/32/64), floats (float32/64/128)
-#            AND classes explicitly marked as 'copyable' (if they satisfy constraints)
-# - Owned: strings, arrays (T[]), user-defined classes (unless marked copyable), closures (future)
-#          Owned values are stored on the heap with pointers on the stack.
+# Utility helpers for type queries used by semantic analysis and codegen.
+# Whether a value needs ownership tracking is derived (docs/reference/memory_management.md):
+# primitives are trivially copyable; strings, arrays and enums are not; a class is
+# trivially copyable when all its fields are and it has no hooks and is not `unique`.
 
-_NUMERIC_INTS = {
-    "int8", "int16", "int32", "int64",
-    "uint8", "uint16", "uint32", "uint64",
-}
-
-_NUMERIC_FLOATS = {"float32", "float64", "float128"}
-
-_COPYABLE_BASE = _NUMERIC_INTS | _NUMERIC_FLOATS | {"bool", "char"}
-
-# Global registries (populated by parser and semantic analyzer)
-# Set of class names that are explicitly marked as copyable
-_COPYABLE_CLASSES: set[str] = set()
-# Set of all user-defined class names (Owned unless in _COPYABLE_CLASSES)
+# Global registries (populated by the parser)
+# Set of all user-defined class and enum names
 _USER_CLASSES: set[str] = set()
+# The subset of _USER_CLASSES that are enums
+_ENUMS: set[str] = set()
+# Derived-predicate provider for the program being compiled (see install_ownership_kinds)
+_KINDS = None
 
 
 def substitute_type(type_str: str, type_map: dict[str, str]) -> str:
@@ -54,73 +44,56 @@ def split_type_args(text: str) -> list[str]:
     return args
 
 
-def register_class(class_name: str, is_copyable: bool = False) -> None:
-    """Register a user-defined class and its ownership category."""
+def register_class(class_name: str, is_enum: bool = False) -> None:
+    """Register a user-defined class (or enum) name."""
     _USER_CLASSES.add(class_name)
-    if is_copyable:
-        _COPYABLE_CLASSES.add(class_name)
-    elif class_name in _COPYABLE_CLASSES:
-        _COPYABLE_CLASSES.remove(class_name)
+    if is_enum:
+        _ENUMS.add(class_name)
+    else:
+        _ENUMS.discard(class_name)
+
+
+def install_ownership_kinds(kinds) -> None:
+    """Install the derived-predicate provider (ownership_kind.OwnershipKinds) built from the
+    merged AST of the program being compiled; None removes it."""
+    global _KINDS
+    _KINDS = kinds
 
 
 def _registered_name(base_type: str) -> str:
     """The registry key for a class type. A generic instantiation such as
     `ArrayList<int32>` is registered by the parser only when the template was
     known while parsing; for a template that arrives with an import it is not,
-    so fall back to the template's own (bare) name, whose ownership category
-    every instantiation shares."""
+    so fall back to the template's own (bare) name."""
     if base_type in _USER_CLASSES or "<" not in base_type:
         return base_type
     template = base_type.split("<", 1)[0]
     return template if template in _USER_CLASSES else base_type
 
 
-def is_copyable(base_type: str | None, is_array: bool) -> bool:
-    """Return True if a value with the given base type and array flag is Copyable.
-
-    Per spec:
-    - Arrays are Owned (not Copyable)
-    - Primitive scalars in _COPYABLE_BASE are Copyable
-    - User classes are Copyable only if explicitly marked 'copyable'
-    """
-    if base_type is None:
-        return False
-    if is_array:
-        # Arrays are Owned per spec
-        return False
-    # Check primitive copyables
-    if base_type in _COPYABLE_BASE:
-        return True
-    # Check copyable classes
-    if _registered_name(base_type) in _COPYABLE_CLASSES:
-        return True
-    return False
-
-
 def is_owned(base_type: str | None, is_array: bool) -> bool:
-    """Return True if this value is considered Owned.
+    """Return True if a value of this type needs ownership tracking (is not trivially copyable).
 
-    Per spec:
-    - Arrays are always Owned (heap-allocated)
-    - Strings are always Owned (heap-allocated)
-    - User-defined classes are Owned unless explicitly marked copyable (heap-allocated)
-    - Closures will be Owned (future)
-    - Primitive scalars (intN, floatN, bool, char) are not Owned (they're Copyable, stack-allocated)
+    - Arrays and strings always do.
+    - Enums always do (they are heap-allocated).
+    - A class does unless it is trivially copyable (derived per instantiation from its fields,
+      hooks and `unique`, see ownership_kind.py); with no provider installed, every class does.
+    - Primitive scalars do not.
     """
     if base_type is None:
         return False
     if is_array:
-        # Arrays are always Owned
         return True
-    # Strings are Owned
     if base_type == "string":
         return True
-    # User-defined classes are Owned unless copyable
+    base = base_type.split("<", 1)[0].rstrip("?")
+    if _KINDS is not None:
+        if base in _KINDS.enum_variants:
+            return True
+        if base in _KINDS.class_defs:
+            return not _KINDS.is_trivially_copyable(base_type)
     name = _registered_name(base_type)
-    if name in _USER_CLASSES:
-        return name not in _COPYABLE_CLASSES
-    # Everything else (primitives) is not Owned
-    return False
+    return name in _USER_CLASSES
 
 
 def is_user_class(base_type: str | None) -> bool:
@@ -130,5 +103,6 @@ def is_user_class(base_type: str | None) -> bool:
 
 def reset_registries() -> None:
     """Clear all type registries (used for testing)."""
-    _COPYABLE_CLASSES.clear()
     _USER_CLASSES.clear()
+    _ENUMS.clear()
+    install_ownership_kinds(None)

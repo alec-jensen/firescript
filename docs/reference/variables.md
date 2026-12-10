@@ -1,6 +1,6 @@
 # Types & Variables
 
-**Note:** The generic placeholder `T` and declarations without an initializer are not supported by the compiler. Built-in Copyable types (`intN`, `floatN`, `bool`, `char`) are stack-allocated. Owned types (`string`, arrays, user-defined classes) are heap-allocated with move semantics.
+**Note:** The generic placeholder `T` and declarations without an initializer are not supported by the compiler. Primitive types (`intN`, `floatN`, `bool`, `char`) and classes made only of them are stored in place; `string`, arrays, enums and other classes are heap-allocated. Assignment copies a value (`move x` hands it over).
 
 ## Types
 
@@ -47,7 +47,7 @@ The following words are reserved and cannot be used as identifiers:
 |---|---|
 | Control flow | `if` `elif` `else` `while` `for` `in` `break` `continue` `return` `ternary` `yield` |
 | Declarations | `class` `constraint` `directive` `generator` |
-| Modifiers | `const` `copyable` `static` `mut` `owned` |
+| Modifiers | `const` `unique` `static` `mut` `owned` `move` |
 | Other keywords | `import` `export` `from` `as` `new` |
 | Primitive types | `int8` `int16` `int32` `int64` `uint8` `uint16` `uint32` `uint64` `float32` `float64` `float128` `bool` `string` `void` |
 | Literals | `true` `false` `null` |

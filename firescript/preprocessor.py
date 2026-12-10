@@ -256,30 +256,13 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     # Collect function/constructor/method signatures for move tracking
     func_sigs, ctor_sigs, method_sigs, method_return_types = _collect_signatures(ast)
 
-    # Generic class templates (e.g. `class Option<T?>`) are deliberately never
-    # registered with utils.type_utils.register_class (see
-    # parser/declarations.py's _parse_class_definition: the bare template
-    # name must not resolve as a standalone concrete type during parsing).
-    # That means the module-level is_owned() can never see them, so an
-    # own-mode `this`/param/local of a generic-class type was silently never
-    # tracked for auto-drop at all (ast_to_fir.py's own class_categories --
-    # built straight from each CLASS_DEFINITION node's is_copyable flag,
-    # generic or not -- disagreed, which is why the ownership verifier
-    # (which trusts ast_to_fir.py's categorization) correctly flagged these
-    # as leaked). Build a local name->is_copyable map from the same
-    # CLASS_DEFINITION nodes ast_to_fir.py's _collect_program_info reads, and
-    # shadow is_owned with a wrapper that consults it first.
-    _generic_class_copyable: Dict[str, bool] = {
-        child.name: bool(getattr(child, "is_copyable", False))
-        for child in ast.children
-        if child.node_type == NodeTypes.CLASS_DEFINITION and getattr(child, "type_params", None)
-    }
+    # Whether a value needs ownership tracking (auto-drop) is derived per type from the
+    # merged AST's classes (ownership_kind.py): a class instantiation is tracked unless it is
+    # trivially copyable.
+    from ownership_kind import install_for_ast
 
-    def is_owned(base_type: Optional[str], is_array: bool) -> bool:
-        base_name = base_type.split("<", 1)[0] if base_type else base_type
-        if base_name in _generic_class_copyable:
-            return True if is_array else not _generic_class_copyable[base_name]
-        return _is_owned_registered(base_type, is_array)
+    install_for_ast(ast)
+    is_owned = _is_owned_registered
 
     # Module-level variables and `const`s live in static storage for the whole
     # program and are never implicitly dropped (see promoted_global_decls).

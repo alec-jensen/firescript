@@ -56,7 +56,7 @@ BLOCK_COMMENT_DELIMS = {".fire": ("/*", "*/")}
 
 TODO_RE = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b")
 FIRE_FN_RE = re.compile(r"^\s*fn\s+\w+", re.MULTILINE)
-FIRE_CLASS_RE = re.compile(r"^\s*(copyable\s+)?class\s+\w+", re.MULTILINE)
+FIRE_CLASS_RE = re.compile(r"^\s*(unique\s+)?class\s+\w+", re.MULTILINE)
 FIRE_ENUM_RE = re.compile(r"^\s*enum\s+\w+", re.MULTILINE)
 FIRE_DIRECTIVE_RE = re.compile(r"^\s*directive\s+\w+", re.MULTILINE)
 FIRE_IMPORT_RE = re.compile(r"^\s*import\s+", re.MULTILINE)

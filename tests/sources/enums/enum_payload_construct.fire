@@ -1,6 +1,6 @@
 import @firescript/std.io.println;
 
-// Payload fields are limited to copyable scalar types in this pass; owned
+// Payload fields are limited to primitive scalar types in this pass; owned
 // payload data (strings, classes) requires the destructor support planned
 // for a later stage (see docs/internal/development/version_planning.md,
 // 0.6.0 "Griffin").

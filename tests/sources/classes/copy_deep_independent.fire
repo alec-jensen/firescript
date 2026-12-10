@@ -1,5 +1,5 @@
 // `x.copy()` is an independent deep copy: changing the copy never shows through the original.
-// Covers an array, a class with a nested class and a string, a copyable class with a string
+// Covers an array, a class with a nested class and a string, a class with a string
 // field, and an enum with a payload (the string and the class case are also reassigned).
 import @firescript/std.io.println;
 
@@ -16,7 +16,7 @@ class Outer
     public id: int32;
 }
 
-copyable class Tag
+class Tag
 {
     public text: string;
     public k: int32;
@@ -67,7 +67,7 @@ println(o2.inner.n);
 println(o2.inner.label);
 println(o2.name);
 
-// copyable class with a string field
+// class with a string field
 t: Tag = Tag("tt", 3);
 t2: Tag = t.copy();
 t2.k = 9;

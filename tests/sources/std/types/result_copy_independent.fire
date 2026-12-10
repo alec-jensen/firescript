@@ -1,0 +1,23 @@
+// Result<T,E> usage: construction, isOk()/isErr(), and that a copy
+// of a Result is independent (a value-semantics copy, not a
+// shared/moved reference). Ported from the test of the removed Result variant.
+import @firescript/std.io.println;
+import @firescript/std.types.Result;
+
+original: Result<int32, bool> = Result<int32, bool>(10, null);
+copy: Result<int32, bool> = original;
+println(original.isOk());
+println(copy.isOk());
+println(copy.value);
+
+err_result: Result<int32, bool> = Result<int32, bool>(null, true);
+println(err_result.isErr());
+println(err_result.error);
+
+/* EXPECT
+true
+true
+10
+true
+true
+*/

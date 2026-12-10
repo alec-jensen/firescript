@@ -13,19 +13,3 @@ class Option<T?> {
         return this.value == null;
     }
 }
-
-copyable class CopyableOption<T?> {
-    value: T?;
-
-    public fn CopyableOption(&mut this, value: T?) {
-        this.value = value;
-    }
-
-    public fn isSome(&this) -> bool {
-        return this.value != null;
-    }
-
-    public fn isNone(&this) -> bool {
-        return this.value == null;
-    }
-}

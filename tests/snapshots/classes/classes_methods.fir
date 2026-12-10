@@ -1,6 +1,6 @@
 fir module classes_methods
 
-type Point owned {
+type Point inline {
   x: int32
   y: int32
 }
@@ -68,7 +68,5 @@ function @main() -> void {
     %3 = loadvar.Point p
     %4 = mcall.int32 %3, "sum"()
     call @println(%4 borrow)
-    %5 = loadvar.Point p
-    drop %5
     ret
 }

@@ -1,5 +1,5 @@
 """Direct unit tests for firescript/utils/type_utils.py: primitive and
-user-class ownership classification (is_copyable / is_owned / is_user_class)."""
+user-class ownership classification (is_owned / is_user_class)."""
 from __future__ import annotations
 
 import os
@@ -19,38 +19,33 @@ _PRIMITIVES = [
 
 
 @t.params(_PRIMITIVES)
-def test_primitives_are_copyable_and_not_owned(name):
+def test_primitives_are_not_owned(name):
     tu.reset_registries()
-    t.require(tu.is_copyable(name, False))
     t.require(not tu.is_owned(name, False))
     t.require(not tu.is_user_class(name))
 
 
 @t.params(_PRIMITIVES + ["string", "Foo"])
-def test_arrays_are_owned_not_copyable(name):
+def test_arrays_are_owned(name):
     tu.reset_registries()
     t.require(tu.is_owned(name, True))
-    t.require(not tu.is_copyable(name, True))
 
 
-def test_string_is_owned_not_copyable():
+def test_string_is_owned():
     tu.reset_registries()
     t.require(tu.is_owned("string", False))
-    t.require(not tu.is_copyable("string", False))
 
 
-def test_unregistered_name_is_neither_copyable_nor_owned():
+def test_unregistered_name_is_not_owned():
     tu.reset_registries()
-    t.require(not tu.is_copyable("Mystery", False))
     t.require(not tu.is_owned("Mystery", False))
 
 
-def test_plain_user_class_is_owned():
+def test_registered_class_without_provider_is_owned():
     tu.reset_registries()
     tu.register_class("Foo")
     t.require(tu.is_user_class("Foo"))
     t.require(tu.is_owned("Foo", False))
-    t.require(not tu.is_copyable("Foo", False))
     tu.reset_registries()
 
 

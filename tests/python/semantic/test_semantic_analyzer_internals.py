@@ -2,8 +2,7 @@
 branches: report_error()'s node-less, no-source-code and out-of-range
 fallbacks, _expr_is_owned_value fallbacks, _merge_state_pair's full truth
 table, _definitely_terminates' default-False fallback, _validate_match_arms'
-empty-arms and enum-mismatch/unknown-enum branches, _validate_borrow's
-error-reporting branch, and the "no children -> return early" guards and
+empty-arms and enum-mismatch/unknown-enum branches, and the "no children -> return early" guards and
 ELIF/ELSE recursion in _analyze_node's dispatch."""
 from __future__ import annotations
 
@@ -143,16 +142,6 @@ def test_validate_match_arms_enum_mismatch_and_unknown_enum():
     messages = [e.message for e in analyzer.errors]
     t.require(any("does not match" in m for m in messages), messages)
     t.require(any("Unknown enum type" in m for m in messages), messages)
-
-
-# --- _validate_borrow error branch --------------------------------------------------
-
-def test_validate_borrow_reports_error_for_copyable_type():
-    analyzer = _analyzer()
-    node = ASTNode(NodeTypes.PARAMETER, None, "n", [], 0, var_type="int32")
-    analyzer._validate_borrow("int32", False, node)
-    t.require_eq(len(analyzer.errors), 1)
-    t.require("Cannot borrow Copyable type" in analyzer.errors[0].message)
 
 
 # --- _analyze_node: "no children -> return" guards and ELIF/ELSE recursion ----------

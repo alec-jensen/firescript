@@ -1,6 +1,6 @@
 // Regression: a generic class instantiated with another generic-class
 // instance as a type argument (`Pair<Pair<int32, int32>, int32>`), for owned
-// and copyable classes, constructed with nested constructor calls. Previously
+// and inline classes, constructed with nested constructor calls. Previously
 // the inner call lost its type arguments and FLIR verification failed
 // (FLIRV-T4), and type-argument lists were split on every comma, including
 // those of nested arguments.
@@ -12,7 +12,7 @@ class Pair<T, U> {
     public fn Pair(&mut this, a: T, b: U) { this.a = a; this.b = b; }
 }
 
-copyable class CPair<T, U> {
+class CPair<T, U> {
     public first: T;
     public second: U;
     public fn CPair(&mut this, first: T, second: U) { this.first = first; this.second = second; }

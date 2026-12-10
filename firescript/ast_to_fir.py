@@ -2,7 +2,7 @@
 
 Converts the semantic-analyzed, preprocessed AST into a FIR module.
 Type and ownership conclusions are consumed from AST annotations
-(`return_type`, `var_type`, `is_array`, `value_category`, preprocessor-
+(`return_type`, `var_type`, `is_array`, preprocessor-
 inserted drop() calls) -- nothing is re-inferred here beyond reading
 those annotations.
 
@@ -29,7 +29,7 @@ from fir.ir_module import EnumVariantDef, FIRFunction, FIRModule, GlobalConstant
 from fir.ir_node import FIRValue, IndexArrayInst, LoadFieldInst, Value
 from fir.ir_types import (
     ArrayType,
-    COPYABLE_BUILTINS,
+    PRIMITIVE_TYPES,
     FIRType,
     GeneratorType,
     GenericInstanceType,
@@ -42,7 +42,7 @@ from fir.ir_types import (
 # string?/a class?/an array?, where the underlying pointer already has a
 # natural null = 0 encoding). See docs/changelog.md's 0.6.0 entry on
 # nullable-scalar support and _nullable_scalar_base() below.
-NULLABLE_SCALAR_TYPES = COPYABLE_BUILTINS - {"void"}
+NULLABLE_SCALAR_TYPES = PRIMITIVE_TYPES - {"void"}
 
 # Intrinsic call names passed through as FIR Calls with metadata["intrinsic"].
 INTRINSIC_FUNCTIONS = frozenset(
@@ -218,6 +218,10 @@ class ASTToFIRConverter:
         # -- see _collect_program_info and the "Nullable scalars" section).
         self.nullable_scalar_fields: dict[str, set[str]] = {}
         self.class_categories: dict[str, str] = {}
+        # Derived ownership predicates over the program's classes (set by _collect_program_info).
+        from ownership_kind import OwnershipKinds
+
+        self._kinds = OwnershipKinds({}, {})
         self.class_bases: dict[str, Optional[str]] = {}
         self.class_generic_params: dict[str, list[str]] = {}
         self.class_method_names: dict[str, set[str]] = {}
@@ -499,6 +503,9 @@ class ASTToFIRConverter:
     # ------------------------------------------------------------------
 
     def _collect_program_info(self) -> None:
+        from ownership_kind import install_for_ast
+
+        self._kinds = install_for_ast(self.ast)
         for child in self.ast.children:
             if child.node_type == NodeTypes.CLASS_DEFINITION:
                 name = child.name
@@ -547,8 +554,10 @@ class ASTToFIRConverter:
                 self.nullable_scalar_fields[name] = nullable_scalars
                 self.class_fields[name] = fields
                 self.class_method_names[name] = methods
-                is_copyable = bool(getattr(child, "is_copyable", False))
-                self.class_categories[name] = "copyable" if is_copyable else "owned"
+                # Layout category, derived (ownership_kind.py): a class is inline exactly when
+                # it is trivially copyable. A generic template is judged per instantiation
+                # (here its unresolved parameters count as non-trivial; lowering re-derives).
+                self.class_categories[name] = "inline" if self._kinds.is_trivially_copyable(name) else "owned"
                 self.class_bases[name] = getattr(child, "base_class", None)
                 self.class_generic_params[name] = list(getattr(child, "type_params", []) or [])
             elif child.node_type == NodeTypes.ENUM_DEFINITION:
@@ -611,13 +620,12 @@ class ASTToFIRConverter:
             base, args_text = type_str.split("<", 1)
             args_text = args_text[:-1]
             args = [self._fir_type(a) for a in self._split_type_args(args_text)]
-            # GenericInstanceType.category previously defaulted unconditionally
-            # to "owned" regardless of the underlying class -- a copyable
-            # generic class (e.g. `copyable class Pair<T, U>`) was therefore
-            # always misclassified as owned, causing the ownership verifier to
-            # demand its locals be consumed/dropped (FIRV-O3) even though
-            # nothing should ever drop a copyable value.
-            category = self.class_categories.get(base, "owned")
+            # The category of a generic instance is derived from the concrete type arguments
+            # (an instance is inline exactly when it is trivially copyable); arguments that are
+            # still type parameters make it "owned" here and lowering re-derives per instantiation.
+            category = "owned"
+            if base in self.class_categories and self._kinds.is_trivially_copyable(type_str):
+                category = "inline"
             return GenericInstanceType(base, args, category=category)
 
         if type_str in self.class_categories:
@@ -625,14 +633,14 @@ class ASTToFIRConverter:
         if type_str in self.enum_categories:
             return SimpleType(type_str, category=self.enum_categories[type_str], nullable=nullable)
         if type_str == "SyscallResult":
-            # Compiler-internal copyable struct backing the syscall_*
+            # Compiler-internal inline struct backing the syscall_*
             # intrinsics (see flir/lowering.py::ensure_struct's matching
             # special case). Its class definition lives in
             # std/internal/syscalls.fire, merged into class_categories only
             # for the std/internal/ conversion -- every *other* file using
             # SyscallResult must know its category without that merge, or
             # every local of this type looks (wrongly) "owned" (FIRV-O3).
-            return SimpleType(type_str, category="copyable", nullable=nullable)
+            return SimpleType(type_str, category="inline", nullable=nullable)
         return make_simple(type_str, nullable=nullable)
 
     @staticmethod
@@ -849,10 +857,10 @@ class ASTToFIRConverter:
     # ------------------------------------------------------------------
     # Nullable-scalar return values: a plain function declared `-> T?`
     # for a nullable-scalar T is compiled to *actually* return an internal
-    # `__NullableReturn<T>` copyable struct { value: T, hasval: bool }
-    # instead of a bare T -- reusing the already-tested copyable-struct-
+    # `__NullableReturn<T>` inline struct { value: T, hasval: bool }
+    # instead of a bare T -- reusing the already-tested inline-struct-
     # by-value construct/return/field-access machinery (the same one
-    # CopyablePair/CopyableOption use) rather than inventing new IR.
+    # plain-data classes use) rather than inventing new IR.
     # Callers unwrap it back to (value, hasval) in
     # _convert_function_call_unwrapped / _nullable_scalar_has_value's
     # FUNCTION_CALL branch, which -- critically -- convert the call
@@ -879,7 +887,7 @@ class ASTToFIRConverter:
         self._nullable_return_typedef_registered = True
         type_def = TypeDef(
             self._NULLABLE_RETURN_STRUCT,
-            category="copyable",
+            category="inline",
             fields=[("value", make_simple("T")), ("hasval", make_simple("bool"))],
             generic_params=["T"],
         )
@@ -896,7 +904,7 @@ class ASTToFIRConverter:
         if scalar_base is not None:
             self._ensure_nullable_return_typedef()
             return GenericInstanceType(
-                self._NULLABLE_RETURN_STRUCT, [self._fir_type(scalar_base)], category="copyable"
+                self._NULLABLE_RETURN_STRUCT, [self._fir_type(scalar_base)], category="inline"
             )
         return self._fir_type(return_type_str)
 
@@ -1321,6 +1329,10 @@ class ASTToFIRConverter:
                 positional = dec["positional"]
                 type_def.array_length_fields[positional[0]] = positional[1]
         type_def.decorators = list(getattr(node, "decorators", None) or [])
+        type_def.unique = bool(getattr(node, "is_unique", False))
+        # The class's own nullable-use flag (see ownership_kind.OwnershipKinds): such a class is
+        # always heap-allocated.
+        type_def.nullable_used = node.name in self._kinds.nullable_classes
         for member in node.children:
             if (
                 member.node_type == NodeTypes.CLASS_METHOD_DEFINITION
@@ -1364,7 +1376,7 @@ class ASTToFIRConverter:
         return type_str[:-1] if type_str.endswith("?") else type_str
 
     def _synthesize_zero(self, fir_type: FIRType) -> Optional[Value]:
-        """Best-effort zero value for a copyable scalar type.
+        """Best-effort zero value for a primitive scalar type.
 
         Used to keep an implicit/fallthrough Return well-typed (FIRV-T4)
         without changing the runtime value: lowering already zero-fills a
@@ -2262,7 +2274,7 @@ class ASTToFIRConverter:
             # preprocessor.py's FOR_IN_STATEMENT handling explicitly skips
             # the loop variable itself, trusting codegen to manage it (see
             # its comment there). Every existing for-in-over-generator test
-            # only yields a Copyable type (int32), so dropping a fresh value
+            # only yields a primitive type (int32), so dropping a fresh value
             # each iteration was never needed until a generator yielding an
             # Owned type (e.g. ArrayList<T>'s `enumerate` yielding Pair<int32,T>)
             # exposed it as a real gap (FIRV-O3: unconsumed on the loop-back
@@ -3241,7 +3253,7 @@ class ASTToFIRConverter:
             concrete_scalar = subst.get(nullable_return_base, nullable_return_base)
             self._ensure_nullable_return_typedef()
             return_type: Optional[FIRType] = GenericInstanceType(
-                self._NULLABLE_RETURN_STRUCT, [self._fir_type(concrete_scalar)], category="copyable"
+                self._NULLABLE_RETURN_STRUCT, [self._fir_type(concrete_scalar)], category="inline"
             )
         else:
             return_type_str = self._expr_type(node)

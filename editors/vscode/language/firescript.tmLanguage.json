@@ -113,7 +113,7 @@
         },
         {
           "name": "storage.modifier.fire",
-          "match": "\\b(static|const|copyable|unique|export|public|private|protected|override)\\b"
+          "match": "\\b(static|const|unique|export|public|private|protected|override)\\b"
         },
         {
           "name": "keyword.control.import.fire",

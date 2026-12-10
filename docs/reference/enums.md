@@ -51,7 +51,7 @@ Passing the wrong number of arguments (`Shape.Circle(3.0, 4.0)`, `Shape.Point(1)
 
 ## Ownership [IMPLEMENTED]
 
-Enums are owned types, like classes that are not marked `copyable`. Passing an enum value to a function or into another variant's payload moves it, and the value is dropped when its owner goes out of scope. Only the active variant's owned fields are dropped. Reassigning a variable drops its previous value first, even when the old and new variants have different payload shapes. Enums can be used as class fields.
+Enums are heap-allocated and always need cleanup (whatever their payloads). Passing a named enum value to a function or into another variant's payload copies it (`move x` hands it over), and the value is dropped when its owner goes out of scope. Only the active variant's owned fields are dropped. Reassigning a variable drops its previous value first, even when the old and new variants have different payload shapes. Enums can be used as class fields.
 
 ## Reading Payloads
 

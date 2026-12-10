@@ -1,6 +1,6 @@
 import @firescript/std.io.println;
 
-copyable class Pair<T, U> {
+class Pair<T, U> {
     public first: T;
     public second: U;
 

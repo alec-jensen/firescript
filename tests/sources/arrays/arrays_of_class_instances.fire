@@ -21,9 +21,9 @@ println(boxes[1].value);
 boxes[0] = Box(99);
 println(boxes[0].value);
 
-// Same lower_type_str path, but for a *copyable* class element type --
+// Same lower_type_str path, but for an inline (all-primitive) class element type --
 // hits the struct_type(...) (by-value) branch instead of ptr_to(...).
-copyable class Vec2 {
+class Vec2 {
     public x: float32;
     public y: float32;
 }

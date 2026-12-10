@@ -5,8 +5,6 @@ from enums import NodeTypes
 
 
 class ASTNode:
-    # Optional semantic metadata for semantic passes
-    value_category: Optional[str]
     def __init__(
         self,
         node_type: NodeTypes,
@@ -47,7 +45,6 @@ class ASTNode:
         self.array_size: Optional[int] = array_size
         self.parent: Optional[ASTNode] = None  # Parent is typically set externally
         # Optional semantic metadata; populated by analysis passes
-        self.value_category = None
         # Generic function metadata
         self.type_params: list[str] = []  # Type parameter names for generic functions
         self.type_constraints: dict[str, str] = {}  # Type param -> constraint

@@ -85,20 +85,20 @@ def test_lower_type_str_handles_generic_instance_text():
     t.require(lowering.flir.has_struct(flir_type.pointee), flir_type.pointee)
 
 
-def test_lower_type_str_handles_copyable_generic_instance_text():
+def test_lower_type_str_handles_inline_generic_instance_text():
     # Same generic-instance-by-string path as
     # test_lower_type_str_handles_generic_instance_text, but for a
-    # *copyable* generic class -- hits the struct_type(...) (by-value)
-    # branch instead of ptr_to(...). Real firescript source can't spell a
-    # generic array-of-generic-instance type directly (the parser doesn't
-    # accept `CopyablePair<int32, int32>[N]` as a declaration), so this is
+    # trivially copyable (inline) instantiation -- hits the struct_type(...)
+    # (by-value) branch instead of ptr_to(...). Real firescript source can't
+    # spell a generic array-of-generic-instance type directly (the parser
+    # doesn't accept `Pair<int32, int32>[N]` as a declaration), so this is
     # exercised directly instead.
     module = FIRModule("firescript")
     module.add_type(
-        TypeDef("CopyablePair", category="copyable", fields=[("a", INT32), ("b", INT32)], generic_params=["A", "B"])
+        TypeDef("Pair", fields=[("a", make_simple("A")), ("b", make_simple("B"))], generic_params=["A", "B"])
     )
     lowering = FIRToFLIRLowering(module)
-    flir_type = lowering.lower_type_str("CopyablePair<int32, int32>", {})
+    flir_type = lowering.lower_type_str("Pair<int32, int32>", {})
     t.require(flir_type.kind == "struct", flir_type.kind)
 
 

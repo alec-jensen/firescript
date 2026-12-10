@@ -381,6 +381,8 @@ class _FuncCtx:
         self.call_lens: dict[int, FValue] = {}
         self.resume_blocks: list[FLIRBlock] = []
         self.temp_counter = 0
+        # (name, lowered type) of each `&mut` by-address parameter, stored back on return
+        self.writeback_params: list[tuple[str, FLIRType]] = []
 
     def temp(self, prefix: str) -> str:
         self.temp_counter += 1
@@ -427,6 +429,11 @@ class FIRToFLIRLowering:
         self.enum_equals: dict[str, str] = {}  # enum equality function name -> itself (generated once)
         # Generated copy helpers (see "Copy" below), keyed by helper name; each is generated once.
         self.copy_helpers: dict[str, str] = {}
+        # concrete class type text -> whether it is stored inline (see _is_inline_str)
+        self._inline_cache: dict[str, bool] = {}
+        self._inline_visiting: set[str] = set()
+        # type map of the function currently being lowered (for bare generic class names)
+        self._cur_type_map: dict[str, str] = {}
         self.generators_lowered: set[str] = set()
         # concrete struct name -> (TypeDef, type_map) for destructor generation
         self.struct_sources: dict[str, tuple[TypeDef, dict[str, str]]] = {}
@@ -480,14 +487,15 @@ class FIRToFLIRLowering:
                 return PTR
             if "<" in name and name.endswith(">"):
                 # A type parameter substituted by a generic instance
-                # (`T` -> `CPair<int32, int32>`): lower the instance itself
-                # (a copyable one is an inline struct, an owned one a ptr).
+                # (`T` -> `Pair<int32, int32>`): lower the instance itself
+                # (an inline one is a struct, a heap one a ptr).
                 return self.lower_type_str(name, type_map)
             if name in self.typedefs:
                 td = self.typedefs[name]
                 args = [self.subst(p, type_map) for p in td.generic_params]
                 struct_name = self.ensure_struct(name, args)
-                if td.category == "copyable":
+                concrete = f"{name}<{', '.join(args)}>" if args else name
+                if self._is_inline_str(concrete):
                     return struct_type(struct_name)
                 return ptr_to(struct_name)
             if name == "SyscallResult":
@@ -502,7 +510,7 @@ class FIRToFLIRLowering:
         if isinstance(t, GenericInstanceType):
             args = [self.render_concrete(a, type_map) for a in t.type_args]
             struct_name = self.ensure_struct(t.base_name, args)
-            if t.base_name in self.typedefs and self.typedefs[t.base_name].category == "copyable":
+            if self._is_inline_str(f"{t.base_name}<{', '.join(args)}>"):
                 return struct_type(struct_name)
             return ptr_to(struct_name)
         if isinstance(t, FunctionType):
@@ -538,14 +546,15 @@ class FIRToFLIRLowering:
             base, args_text = type_str.split("<", 1)
             args = [self.subst(a, type_map) for a in self._split_type_args(args_text[:-1])]
             struct_name = self.ensure_struct(base, args)
-            if base in self.typedefs and self.typedefs[base].category == "copyable":
+            if self._is_inline_str(f"{base}<{', '.join(args)}>"):
                 return struct_type(struct_name)
             return ptr_to(struct_name)
         if type_str in self.typedefs:
             td = self.typedefs[type_str]
             args = [self.subst(p, type_map) for p in td.generic_params]
             struct_name = self.ensure_struct(type_str, args)
-            if td.category == "copyable":
+            concrete = f"{type_str}<{', '.join(args)}>" if args else type_str
+            if self._is_inline_str(concrete):
                 return struct_type(struct_name)
             return ptr_to(struct_name)
         if type_str == "SyscallResult":
@@ -573,7 +582,7 @@ class FIRToFLIRLowering:
     def ensure_struct(self, class_name: str, type_args: list[str]) -> str:
         """Lower a (possibly generic) class to a struct; returns struct name."""
         if class_name == "SyscallResult" and class_name not in self.typedefs:
-            # Compiler-internal copyable struct backing the syscall_* intrinsics.
+            # Compiler-internal inline struct backing the syscall_* intrinsics.
             if not self.flir.has_struct("SyscallResult"):
                 struct = FLIRStruct("SyscallResult", kind="builtin")
                 self.flir.add_struct(struct)
@@ -648,12 +657,61 @@ class FIRToFLIRLowering:
         struct.align = max(struct.align, payload_align)
         struct.finalize()
 
-    def is_copyable_class_str(self, type_str: str) -> bool:
-        base = type_str.split("<")[0]
-        if base == "SyscallResult" and base not in self.typedefs:
+    def is_inline_class_str(self, type_str: str) -> bool:
+        return self._is_inline_str(type_str)
+
+    def _is_inline_str(self, type_str: str) -> bool:
+        """Whether a concrete class type is stored inline (as a by-value struct): exactly when
+        it is trivially copyable, derived per instantiation (ownership_kind.py has the same rule
+        over the AST): a class with no hook (own or inherited), not `unique`, not an
+        `@owns_elements` buffer, not used as a nullable type, whose every field (base fields
+        included) is a primitive or itself an inline class. Strings, arrays, generators and enums
+        are never inline."""
+        t = type_str.strip().rstrip("?").strip()
+        cached = self._inline_cache.get(t)
+        if cached is not None:
+            return cached
+        if t.endswith("[]") or t == "string" or t.startswith("generator<"):
+            return False
+        base = t.split("<")[0]
+        if base == "SyscallResult":
             return True
         td = self.typedefs.get(base)
-        return td is not None and td.category == "copyable"
+        if td is None or td.kind == "enum":
+            return False
+        if td.generic_params and "<" not in t:
+            # The bare name of a generic class (`this` inside one of its methods): the
+            # instantiation being lowered supplies the type arguments.
+            args = [self._cur_type_map.get(p, p) for p in td.generic_params]
+            return self._is_inline_str(f"{base}<{', '.join(args)}>")
+        if t in self._inline_visiting:
+            return False  # a recursive occurrence sits behind a pointer
+        self._inline_visiting.add(t)
+        try:
+            args: list[str] = []
+            if "<" in t and t.endswith(">"):
+                args = self._split_type_args(t.split("<", 1)[1][:-1])
+            type_map = dict(zip(td.generic_params, args))
+            result = True
+            for c in self._class_chain(td):
+                if (
+                    c.copy_hook or c.drop_hook or c.unique or c.nullable_used
+                    or any(d.get("name") == "owns_elements" for d in c.decorators)
+                ):
+                    result = False
+                    break
+            if result:
+                for _fname, ftype in self.class_fields_full(td):
+                    concrete = self.subst(self.render_concrete(ftype, type_map), type_map).rstrip("?").strip()
+                    if concrete in _SCALARS:
+                        continue
+                    if not self._is_inline_str(concrete):
+                        result = False
+                        break
+        finally:
+            self._inline_visiting.discard(t)
+        self._inline_cache[t] = result
+        return result
 
     def struct_for_class_str(self, type_str: str, type_map: Optional[dict[str, str]] = None) -> str:
         type_map = type_map or {}
@@ -770,9 +828,86 @@ class FIRToFLIRLowering:
                 return concrete[:-2]
         return None
 
+    @staticmethod
+    def _passes_by_address(lowered: FLIRType) -> bool:
+        """A `&mut` parameter whose value is not already a pointer (an inline class struct or a
+        primitive) is passed by address, so the callee's changes reach the caller's value. (A
+        read-only `&` borrow of such a value is passed by value: nothing can change it meanwhile.)"""
+        return lowered.kind not in ("ptr", "void")
+
+    def _borrowed_value_params(
+        self, fir_func: FIRFunction, type_map: dict[str, str]
+    ) -> list[tuple[int, str, FLIRType, bool]]:
+        """(index, name, lowered type, mutable) of each `&mut` by-address parameter."""
+        if fir_func.is_generator:
+            return []
+        result = []
+        for i, ((pname, ptype), mode) in enumerate(zip(fir_func.params, fir_func.param_modes)):
+            if mode != "borrow_mut":
+                continue
+            if isinstance(ptype, ArrayType) or self._generic_array_param_elem(ptype, type_map) is not None:
+                continue
+            lowered = self.lower_type(ptype, type_map)
+            if self._passes_by_address(lowered):
+                result.append((i, pname, lowered, mode == "borrow_mut"))
+        return result
+
+    def _interior_addr(self, load: Load, ctx: _FuncCtx) -> FValue:
+        """The address a Load read from, as a raw pointer (never the typed base pointer itself:
+        a field at offset 0 is not the enclosing struct)."""
+        return ctx.emit(PtrAdd(load.operands[0], ctx.emit(ConstInt(str(load.offset), I64)), 1))
+
+    def _address_of(self, value: FValue, ctx: _FuncCtx) -> tuple[FValue, Optional[tuple[str, str]]]:
+        """The address of a lowered value, for a by-address (borrowed) argument: its slot, or the
+        memory it was loaded from; otherwise a temporary copy. The second result names the place
+        to write a temporary back to after the call ("slot"/"global", name), if any."""
+        inst = value.instruction
+        pointee = value.value_type.struct_name if value.value_type.kind == "struct" else None
+        if isinstance(inst, SlotLoad):
+            return ctx.emit(SlotAddr(inst.name, pointee)), None
+        if isinstance(inst, Load):
+            return self._interior_addr(inst, ctx), None
+        slot = ctx.temp("bref")
+        self.ensure_slot(slot, value.value_type, ctx)
+        ctx.emit(SlotStore(slot, value))
+        back = ("global", inst.name) if isinstance(inst, GlobalLoad) else None
+        return ctx.emit(SlotAddr(slot, pointee)), (back and (slot, back[1]))
+
+    def _by_address_args(
+        self, callee: FIRFunction, args: list[FValue], callee_type_map: dict[str, str], ctx: _FuncCtx
+    ) -> tuple[list[FValue], list[tuple[str, str]]]:
+        """Replace each argument of a borrowed by-address parameter with its address. Returns the
+        new argument list (array-length arguments not yet inserted) and the (temp slot, global)
+        write-backs to emit after the call for `&mut` arguments read from a module-level variable."""
+        out = list(args)
+        writebacks: list[tuple[str, str]] = []
+        for i, _pname, _lowered, mutable in self._borrowed_value_params(callee, callee_type_map):
+            if i >= len(out):
+                break
+            addr, back = self._address_of(out[i], ctx)
+            out[i] = addr
+            if mutable and back is not None:
+                writebacks.append(back)
+        return out, writebacks
+
+    def _emit_writebacks(self, writebacks: list[tuple[str, str]], ctx: _FuncCtx) -> None:
+        for slot, gname in writebacks:
+            value = ctx.emit(SlotLoad(slot, ctx.slot_types[slot]))
+            ctx.emit(GlobalStore(self.global_vars.get(gname, gname), value))
+
     def lower_function(self, fir_func: FIRFunction, type_map: dict[str, str], lowered_name: str) -> None:
+        self._cur_type_map = type_map
         ctx = _FuncCtx(None, type_map)
         params = self._lowered_params(fir_func, type_map, ctx)
+        # `&mut` by-address parameters: the function receives a pointer, copies the value into
+        # the parameter's own slot on entry and (for `&mut`) back through the pointer on return.
+        by_address = self._borrowed_value_params(fir_func, type_map)
+        for _i, pname, lowered, mutable in by_address:
+            idx = next(k for k, (n, _t) in enumerate(params) if n == pname)
+            params[idx] = (f"{pname}__ref", PTR)
+            ctx.slot_types[f"{pname}__ref"] = PTR
+            if mutable:
+                ctx.writeback_params.append((pname, lowered))
         return_type = (
             self.lower_type(fir_func.return_type, type_map) if fir_func.return_type else VOID
         )
@@ -785,6 +920,20 @@ class FIRToFLIRLowering:
         for fir_block in fir_func.blocks:
             block = flir_func.new_block()
             ctx.block_map[fir_block.id] = block
+
+        if by_address and fir_func.blocks:
+            entry = ctx.block_map[fir_func.blocks[0].id]
+            prologue = flir_func.new_block()
+            # The prologue must run first: put it at the front of the block list.
+            flir_func.blocks.remove(prologue)
+            flir_func.blocks.insert(0, prologue)
+            ctx.block = prologue
+            for _i, pname, lowered, _mutable in by_address:
+                ctx.slot_types[pname] = lowered
+                ctx.emit(SlotDecl(pname, lowered))
+                ref = ctx.emit(SlotLoad(f"{pname}__ref", PTR))
+                ctx.emit(SlotStore(pname, ctx.emit(Load(lowered, ref, 0))))
+            ctx.emit(Jmp(entry.id))
 
         for fir_block in fir_func.blocks:
             ctx.block = ctx.block_map[fir_block.id]
@@ -977,6 +1126,10 @@ class FIRToFLIRLowering:
                 # return inside a generator body = exhaustion
                 self._gen_exhaust(ctx)
                 return
+            for pname, lowered in ctx.writeback_params:
+                # A `&mut` by-address parameter: store the (possibly changed) value back.
+                ref = ctx.emit(SlotLoad(f"{pname}__ref", PTR))
+                ctx.emit(Store(lowered, ref, 0, ctx.emit(SlotLoad(pname, lowered))))
             if term.operands and ctx.func.return_type.kind == "void":
                 # Top-level `return 0;` in script-style programs: the value
                 # was already evaluated; the wrapper main supplies exit 0.
@@ -1226,7 +1379,9 @@ class FIRToFLIRLowering:
             if fir_name not in self.fir_funcs:
                 raise LoweringError(f"type '{t}' does not implement Equatable (no method {fir_name})")
             lowered_name = self.request_function(fir_name, type_args)
-            return ctx.emit(Call(lowered_name, [lhs, rhs], BOOL))
+            callee = self.fir_funcs[fir_name]
+            args, _ = self._by_address_args(callee, [lhs, rhs], dict(zip(callee.generic_params, type_args)), ctx)
+            return ctx.emit(Call(lowered_name, args, BOOL))
         if t == "string":
             return self.rt_call("fs_rt_str_eq", [lhs, rhs], BOOL, ctx)
         lowered = self.lower_type_str(t, ctx.type_map)
@@ -1625,11 +1780,11 @@ class FIRToFLIRLowering:
         class_str = self.render_concrete(inst.result_type, ctx.type_map)
         struct_name = self.struct_for_class_str(class_str, ctx.type_map)
         struct = self.flir.struct(struct_name)
-        is_copyable = self.is_copyable_class_str(class_str)
+        is_inline = self.is_inline_class_str(class_str)
 
         args = [self.val(op, ctx) for op in inst.operands]
 
-        if is_copyable:
+        if is_inline:
             slot = ctx.temp("agg")
             self.ensure_slot(slot, struct_type(struct_name), ctx)
             base = ctx.emit(SlotAddr(slot, struct_name))
@@ -1684,13 +1839,17 @@ class FIRToFLIRLowering:
         """Pointer base + struct name for a field access."""
         type_str = self.subst(self.fir_type_str_of(obj_fir, ctx), ctx.type_map)
         struct_name = self.struct_for_class_str(type_str, ctx.type_map)
-        if self.is_copyable_class_str(type_str):
+        if self.is_inline_class_str(type_str):
             # By-value struct: take the address of its slot when possible,
             # otherwise spill to a temp slot.
             inst = obj_fir.instruction if isinstance(obj_fir, FIRValue) else None
             lowered = obj_value.instruction
             if isinstance(lowered, SlotLoad):
                 return ctx.emit(SlotAddr(lowered.name, struct_name)), struct_name
+            if isinstance(lowered, Load):
+                # A struct read from memory (a field of an enclosing value, an element):
+                # address it in place, so a store reaches the original.
+                return self._interior_addr(lowered, ctx), struct_name
             slot = ctx.temp("spill")
             self.ensure_slot(slot, struct_type(struct_name), ctx)
             ctx.emit(SlotStore(slot, obj_value))
@@ -1993,7 +2152,7 @@ class FIRToFLIRLowering:
             return True
         base = type_str.split("<")[0]
         td = self.typedefs.get(base)
-        return td is not None and td.category == "owned"
+        return td is not None and not self._is_inline_str(type_str)
 
     def enum_needs_destructor(self, struct_name: str) -> bool:
         """True if any variant has at least one owned payload field."""
@@ -2062,7 +2221,7 @@ class FIRToFLIRLowering:
         # An array of generic objects ("ArrayList<bool>[]", the backing buffer
         # of a list of lists) is a buffer, not an instance of that class.
         td = None if concrete_type_str.endswith("[]") else self.typedefs.get(base)
-        if td is not None and td.category == "owned":
+        if td is not None and not self._is_inline_str(concrete_type_str):
             inner_struct = self.struct_for_class_str(concrete_type_str)
             if self._struct_needs_destructor(inner_struct):
                 inner_destroy = self._ensure_destructor_for(inner_struct)
@@ -2233,7 +2392,7 @@ class FIRToFLIRLowering:
                 concrete = self.subst(self.render_concrete(variant_fields[fname], type_map), type_map)
                 base = concrete.split("<")[0]
                 td = None if concrete.endswith("[]") else self.typedefs.get(base)
-                if td is not None and td.category == "owned":
+                if td is not None and not self._is_inline_str(concrete):
                     inner_struct = self.struct_for_class_str(concrete)
                     if self._struct_needs_destructor(inner_struct):
                         inner_destroy = self._ensure_destructor_for(inner_struct)
@@ -2284,7 +2443,7 @@ class FIRToFLIRLowering:
             return "scalar"
         if td.kind == "enum":
             return "enum"
-        return "inline" if td.category == "copyable" else "owned"
+        return "inline" if self._is_inline_str(t) else "owned"
 
     def _bitwise_copy(self, concrete: str) -> bool:
         """True when a copy of this type is a plain byte copy with nothing to duplicate."""
@@ -2526,19 +2685,14 @@ class FIRToFLIRLowering:
         concrete_self = self._concrete_of_struct(struct_name)
         if type_def.copy_hook:
             hook = self._hook_call_name(concrete_self, "copy")
-            if type_def.category == "copyable":
-                # An inline value: the hook takes and returns the struct by value.
-                value = ctx.emit(Load(struct_type(struct_name), src(), 0))
-                ctx.emit(Store(struct_type(struct_name), dst(), 0, ctx.emit(Call(hook, [value], struct_type(struct_name)))))
-            else:
-                # A heap object: take the hook's result's bytes and release its shell.
-                result = ctx.emit(Call(hook, [src()], ptr_to(struct_name)))
-                slot = ctx.temp("hookres")
-                self.ensure_slot(slot, PTR, ctx)
-                ctx.emit(SlotStore(slot, result))
-                size = ctx.emit(ConstInt(str(struct.size), U64))
-                self.rt_call("fs_rt_mem_copy", [dst(), ctx.emit(SlotLoad(slot, PTR)), size], VOID, ctx)
-                self.rt_call("fs_rt_free", [ctx.emit(SlotLoad(slot, PTR))], VOID, ctx)
+            # A class with a hook is never inline: take the hook's result's bytes and release its shell.
+            result = ctx.emit(Call(hook, [src()], ptr_to(struct_name)))
+            slot = ctx.temp("hookres")
+            self.ensure_slot(slot, PTR, ctx)
+            ctx.emit(SlotStore(slot, result))
+            size = ctx.emit(ConstInt(str(struct.size), U64))
+            self.rt_call("fs_rt_mem_copy", [dst(), ctx.emit(SlotLoad(slot, PTR)), size], VOID, ctx)
+            self.rt_call("fs_rt_free", [ctx.emit(SlotLoad(slot, PTR))], VOID, ctx)
             ctx.emit(Ret())
             return name
 
@@ -2577,10 +2731,8 @@ class FIRToFLIRLowering:
             return self._str_dup_guarded(value, ctx)
         if kind in ("owned", "enum"):
             return ctx.emit(Call(self.ensure_copy_value(t), [value], lowered))
-        # An inline class: a hook takes and returns it by value; otherwise copy through slots.
+        # An inline class (never has a hook): copy through slots.
         struct_name = self.struct_for_class_str(t)
-        if self.typedefs[t.split("<")[0]].copy_hook:
-            return ctx.emit(Call(self._hook_call_name(t, "copy"), [value], lowered))
         src_slot = ctx.temp("cpsrc")
         dst_slot = ctx.temp("cpdst")
         self.ensure_slot(src_slot, lowered, ctx)
@@ -2608,16 +2760,16 @@ class FIRToFLIRLowering:
         type_str = self.subst(self.fir_type_str_of(operand, ctx), ctx.type_map)
         if type_str.startswith("generator<"):
             return  # generator frames live in stack slots
-        if self.is_copyable_class_str(type_str):
-            return  # copyable classes are stack values; nothing to free
+        if self.is_inline_class_str(type_str):
+            return  # inline classes are stack values; nothing to free
         if not self._type_str_is_owned(type_str):
             # A primitive scalar (int8/../uint64/bool/char/float32/../128)
             # -- a stack value with nothing to free, same reasoning as the
-            # is_copyable_class_str check above but for built-in types
-            # rather than a user `copyable class`. Previously fell through
+            # is_inline_class_str check above but for built-in types
+            # rather than an inline user class. Previously fell through
             # to the unconditional fs_rt_free() call below, which tried to
             # HeapFree() the raw bit pattern of a non-pointer value --
-            # harmless by luck for a genuinely-Copyable T substituted into
+            # harmless by luck for a primitive T substituted into
             # generic code that always calls drop() on a value regardless
             # of its concrete category (e.g. HashMap<K,V>.set()'s `drop(key)`
             # on an overwrite, needed only when K is Owned), but a real
@@ -2631,7 +2783,7 @@ class FIRToFLIRLowering:
         base = type_str.split("<")[0]
         # As in _emit_free_value: "ArrayList<bool>[]" is a buffer.
         td = None if type_str.endswith("[]") else self.typedefs.get(base)
-        if td is not None and td.category == "owned":
+        if td is not None and not self._is_inline_str(type_str):
             struct_name = self.struct_for_class_str(type_str, ctx.type_map)
             if self._struct_needs_destructor(struct_name):
                 ctx.emit(Call(self._ensure_destructor_for(struct_name), [value], VOID))
@@ -2842,7 +2994,7 @@ class FIRToFLIRLowering:
         if name == "fs_rt_dup":
             type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
             concrete = type_args[0] if type_args else "int32"
-            # An independent copy of a value of any copyable type (hashing, which only
+            # An independent copy of a value of any type that can be copied (hashing, which only
             # supports `_HASHABLE_TYPES`, is separate: see `_lower_hash`).
             self.set_val(inst, self._copy_value(concrete, args[0], ctx), ctx)
             return
@@ -2851,14 +3003,17 @@ class FIRToFLIRLowering:
         type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
         lowered_name = self.request_function(name, type_args)
         callee = self.fir_funcs[name]
+        callee_map = dict(zip(callee.generic_params, type_args))
+        args, writebacks = self._by_address_args(callee, args, callee_map, ctx)
         final_args = self._call_args_with_lengths(
-            callee, inst, args, bool(type_args), ctx, dict(zip(callee.generic_params, type_args))
+            callee, inst, args, bool(type_args), ctx, callee_map
         )
         ret_type = VOID
         if inst.result_type is not None:
             ret_map = dict(zip(callee.generic_params, type_args))
             ret_type = self.lower_type(callee.return_type, ret_map) if callee.return_type else VOID
         result = ctx.emit(Call(lowered_name, final_args, ret_type))
+        self._emit_writebacks(writebacks, ctx)
         if result is not None:
             self.set_val(inst, result, ctx)
             if isinstance(callee.return_type, ArrayType) and not callee.is_generator:
@@ -2951,11 +3106,13 @@ class FIRToFLIRLowering:
 
         callee = self.fir_funcs[fir_name]
         args = [self.val(op, ctx) for op in inst.operands]
+        args, writebacks = self._by_address_args(callee, args, dict(zip(callee.generic_params, type_args)), ctx)
         ret_type = VOID
         if inst.result_type is not None:
             ret_map = dict(zip(callee.generic_params, type_args))
             ret_type = self.lower_type(callee.return_type, ret_map) if callee.return_type else VOID
         result = ctx.emit(Call(lowered_name, args, ret_type))
+        self._emit_writebacks(writebacks, ctx)
         if result is not None:
             self.set_val(inst, result, ctx)
 
@@ -2971,6 +3128,7 @@ class FIRToFLIRLowering:
         if lowered_name in self.generators_lowered:
             return
         self.generators_lowered.add(lowered_name)
+        self._cur_type_map = type_map
 
         frame_name = self.gen_frame_name(lowered_name)
         frame = FLIRStruct(frame_name, kind="generator_frame")

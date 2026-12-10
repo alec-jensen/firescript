@@ -1,7 +1,7 @@
 """Unit tests of the derived ownership predicates (firescript/ownership_kind.py,
 T-IF-05b-1): trivially copyable, needs destructor and copyable (vs move-only) per concrete
-type, over parsed class and enum definitions. The predicates are not used by codegen yet,
-so they are checked here directly rather than through compiled programs."""
+type, over parsed class and enum definitions, checked here directly. They also decide which
+classes are stored inline (trivially copyable ones)."""
 from __future__ import annotations
 
 import os
@@ -117,10 +117,11 @@ def test_copy_hook_class_is_copyable_not_trivial():
     t.require_eq(_k(kinds, "CopyDrop"), (False, True, True))
 
 
-def test_enum_payloads_decide_the_enum():
+def test_enum_is_heap_and_payloads_decide_copyability():
+    # An enum is heap-allocated: never trivially copyable and always needs a destructor.
     kinds = _kinds(_PRELUDE)
-    t.require_eq(_k(kinds, "Tag"), (True, False, True))
-    t.require_eq(_k(kinds, "Shape"), (True, False, True))
+    t.require_eq(_k(kinds, "Tag"), (False, True, True))
+    t.require_eq(_k(kinds, "Shape"), (False, True, True))
     t.require_eq(_k(kinds, "Owning"), (False, True, True))
     t.require_eq(_k(kinds, "Locked")[2], False)  # a move-only payload
 

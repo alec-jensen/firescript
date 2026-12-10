@@ -771,7 +771,7 @@ class _FunctionVerifier:
             return
         # No explicit constructor: the language allows default,
         # positional-field construction (e.g. `SyscallResult(-22, "")`
-        # for `copyable class SyscallResult { int32 status; string
+        # for `class SyscallResult { int32 status; string
         # data; }` in std/internal/syscalls.fire).
         params = self._all_fields(type_def)
         if len(inst.operands) != len(params):

@@ -414,7 +414,7 @@ class BorrowInst(Instruction):
 
 
 class CopyInst(Instruction):
-    """An explicit `x.copy()`: an independent deep copy of a copyable value.
+    """An explicit `x.copy()`: an independent deep copy of a value that is not move-only.
 
     The source is only read. For an array receiver a second operand carries the
     element count (arrays do not record their length at run time)."""

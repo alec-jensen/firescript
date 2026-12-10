@@ -4,9 +4,7 @@
 // by an ArrayList<string> of fragments rather than a raw growable byte buffer --
 // see docs/reference/std/text.md for why. build() drains the fragment
 // list via ArrayList<T>.removeLast() (documented safe for any T, including Owned
-// string) rather than get()/enumerate() (only safe for Copyable T --
-// reading an Owned element out by value aliases the ArrayList's own copy of the
-// pointer, a double-free once both are eventually dropped).
+// string) rather than get()/enumerate().
 //
 // split(): can't be a @builtin_method dot-method like the other string
 // methods (std/internal/strings.fire) since it needs to return

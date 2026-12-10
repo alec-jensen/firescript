@@ -44,7 +44,7 @@ msg: string = "Value: " + (42 as string);  // "Value: 42"
 
 ## Assignment Operators
 
-The basic assignment operator `=` stores a value in a variable. For Owned types (strings, arrays, user-defined classes), assignment performs a **move** — the source is invalidated. For Copyable types (`intN`, `floatN`, `bool`), assignment performs a bitwise copy.
+The basic assignment operator `=` stores a value in a variable. Assigning a named value **copies** it (a bitwise copy for primitives and plain-data classes, a deep copy for strings, arrays, enums and other classes); the source stays valid. `b = move a` hands the value over instead, and `a` becomes invalid. A move-only value (a `unique` class) must be moved.
 
 ```firescript
 x: int32 = 10;

@@ -1,6 +1,6 @@
 fir module receiver_mut
 
-type Counter owned {
+type Counter inline {
   count: int32
 }
 
@@ -151,21 +151,19 @@ function @main() -> void {
     %9 = loadvar.Counter c
     %10 = mcall.int32 %9, "value"()
     call @println(%10 borrow)
-    %11 = loadvar.Counter c
-    drop %11
-    %12 = strconst "hello"
-    %13 = strconst "world"
-    %14 = call.Pair @Pair.Pair(%12 own, %13 own)
-    local p: Pair = %14
-    %15 = loadvar.Pair p
-    %16 = mcall.string %15, "describe"()
-    call @println(%16 borrow)
+    %11 = strconst "hello"
+    %12 = strconst "world"
+    %13 = call.Pair @Pair.Pair(%11 own, %12 own)
+    local p: Pair = %13
+    %14 = loadvar.Pair p
+    %15 = mcall.string %14, "describe"()
+    call @println(%15 borrow)
+    %16 = loadvar.Pair p
+    mcall %16, "swap"()
     %17 = loadvar.Pair p
-    mcall %17, "swap"()
-    %18 = loadvar.Pair p
-    %19 = mcall.string %18, "describe"()
-    call @println(%19 borrow)
-    %20 = loadvar.Pair p
-    drop %20
+    %18 = mcall.string %17, "describe"()
+    call @println(%18 borrow)
+    %19 = loadvar.Pair p
+    drop %19
     ret
 }

@@ -14,7 +14,7 @@ Example output:
 
     fir module firescript
 
-    type Point copyable {
+    type Point inline {
       x: int32
       y: int32
     }

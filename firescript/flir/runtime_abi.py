@@ -89,7 +89,7 @@ RUNTIME_ABI: dict[str, RuntimeSignature] = {
     "fs_rt_stdout": _sig(STRING, ret=VOID),
     "fs_rt_argc": _sig(ret=I32),
     "fs_rt_argv_at": _sig(I32, ret=STRING, effect=MemoryEffect.RETURNS_FRESH),
-    # -- syscalls (std/internal/syscalls.fire; SyscallResult is a copyable struct) --
+    # -- syscalls (std/internal/syscalls.fire; SyscallResult is an inline struct) --
     "fs_rt_syscall_open": _sig(STRING, STRING, ret=SYSCALL_RESULT),
     "fs_rt_syscall_read": _sig(I32, I32, ret=SYSCALL_RESULT),
     "fs_rt_syscall_write": _sig(I32, STRING, ret=SYSCALL_RESULT),

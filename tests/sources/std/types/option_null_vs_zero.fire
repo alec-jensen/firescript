@@ -1,4 +1,4 @@
-// Regression test: Option<T>/CopyableOption<T> for a *primitive* T must
+// Regression test: Option<T>/Option<T> for a *primitive* T must
 // distinguish `null` from a legitimately-stored zero/false value. Before
 // the nullable-scalar-field/parameter compiler support this test exercises
 // (see ast_to_fir.py's "Nullable scalars" section), Option<int32>(0) was
@@ -7,7 +7,6 @@
 // wrong answer for a zero (or false) payload specifically.
 import @firescript/std.io.println;
 import @firescript/std.types.Option;
-import @firescript/std.types.CopyableOption;
 
 emptyOpt: Option<int32> = Option<int32>(null);
 println(emptyOpt.isSome());
@@ -18,13 +17,13 @@ println(zeroOpt.isSome());
 fullOpt: Option<int32> = Option<int32>(42);
 println(fullOpt.isSome());
 
-emptyCopt: CopyableOption<bool> = CopyableOption<bool>(null);
+emptyCopt: Option<bool> = Option<bool>(null);
 println(emptyCopt.isNone());
 
-disabledCopt: CopyableOption<bool> = CopyableOption<bool>(false);
+disabledCopt: Option<bool> = Option<bool>(false);
 println(disabledCopt.isNone());
 
-enabledCopt: CopyableOption<bool> = CopyableOption<bool>(true);
+enabledCopt: Option<bool> = Option<bool>(true);
 println(enabledCopt.isNone());
 
 /* EXPECT

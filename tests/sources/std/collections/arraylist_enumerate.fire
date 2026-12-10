@@ -1,6 +1,6 @@
 // ArrayList<T>'s enumerate<T> generator: yields Pair<int32,T> (index, value)
 // pairs while iterating. get()/enumerate() read elements by value without
-// shrinking the ArrayList's tracked length -- only safe for Copyable-ish T (see
+// shrinking the ArrayList's tracked length -- only safe for primitive-like T (see
 // firescript/std/collections/init.fire's header comment), so this test
 // sticks to int32.
 

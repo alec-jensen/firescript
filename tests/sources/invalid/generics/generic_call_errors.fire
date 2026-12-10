@@ -1,5 +1,5 @@
 // Generic type-argument lists without a following constructor/call.
-copyable class Box<T> {
+class Box<T> {
     v: T;
 
     fn Box(&mut this, v: T) {

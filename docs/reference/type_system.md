@@ -6,9 +6,9 @@
 
 firescript provides several fundamental data types categorized by their memory semantics:
 
-### Copyable Types (Stack-Allocated)
+### Primitive Types (Plain Data)
 
-These are fixed-size scalars stored on the stack and copied by value:
+These are fixed-size scalars stored in place and copied bitwise:
 
 * Numeric Types:
   * **`int8`**: 8-bit signed integer
@@ -307,7 +307,7 @@ t.replace("l", "L");     // "HeLLo, WorLd"
 
 ### Character Type (`char`)
 
-The `char` type represents a single character. Unlike strings, `char` is a copyable type and is stored on the stack. It is initialized with a character literal (`'A'`); a string literal such as `"A"` is not a `char` and is a type error.
+The `char` type represents a single character. Unlike strings, `char` is a primitive (plain data) and is stored in place. It is initialized with a character literal (`'A'`); a string literal such as `"A"` is not a `char` and is a type error.
 
 ```firescript
 letter: char = 'A';
@@ -642,7 +642,7 @@ fn same<T: Equatable>(&a: T, &b: T) -> bool {
 }
 ```
 
-- `a == b` on a class that implements `Equatable` calls `a.equals(b)`, and `a != b` is `!a.equals(b)` (it cannot be overridden separately). Both operands are borrowed, so they are not moved or dropped; this also works for a `copyable` class. Both operands must have the same class.
+- `a == b` on a class that implements `Equatable` calls `a.equals(b)`, and `a != b` is `!a.equals(b)` (it cannot be overridden separately). Both operands are borrowed, so they are not moved or dropped; this also works for a plain-data (inline) class. Both operands must have the same class.
 - `==` and `!=` on a class that does not implement `Equatable` is the compile error `FS-SEM-0014`: there is no comparison by identity.
 - Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
 - Inside a generic function or class, `==` and `!=` on a value of type `T` need `T: Equatable`; on an unbounded `T` they are `FS-TYPE-0017`.
@@ -864,7 +864,7 @@ result2: float32 = add(1.5f32, 2.5f32);  // ✅ T inferred as float32
 
 #### Generic Classes
 
-Generic classes create data structures that work with any type. Both owned and `copyable` generic classes are supported:
+Generic classes create data structures that work with any type. Each instantiation is copied and stored according to its type arguments (`Box<int32>` is plain data and inline, `Box<string>` is heap-allocated):
 
 ```firescript
 class Box<T> {
@@ -1273,8 +1273,8 @@ Some interfaces don't require any methods - they simply mark that a type has cer
 
 ```firescript
 // Marker interface - no methods required
-interface Copyable {
-    // Types implementing this can be copied bitwise
+interface Drawable2D {
+    // Types implementing this can be drawn
 }
 
 interface Serializable {
@@ -1282,11 +1282,11 @@ interface Serializable {
 }
 
 // Implementing marker interfaces in class definition
-class Point implements Copyable, Serializable {
+class Point implements Drawable2D, Serializable {
     x: float32;
     y: float32;
 
-    // No methods to implement - just marks Point as copyable and serializable
+    // No methods to implement - just marks Point as drawable and serializable
     fn Point(&this, x: float32, y: float32) {
         this.x = x;
         this.y = y;
@@ -1308,9 +1308,6 @@ firescript provides several built-in interfaces that are automatically "implemen
 **Comparison Interfaces** (in `std/interfaces/comparable.fire`):
 - `Equatable` - Types supporting `==` and `!=`
 - `Comparable` - Types supporting comparison operators (`<`, `>`, `<=`, `>=`)
-
-**Memory Interfaces** (in `std/interfaces/copyable.fire`):
-- `Copyable` - Types that can be copied (vs. moved)
 
 These interfaces are automatically imported and available without explicit `import` statements.
 
@@ -1515,7 +1512,7 @@ The current firescript compiler supports:
 * [IMPLEMENTED] `bool`, `char`, `string`
 * [IMPLEMENTED] Nullable type modifiers
 * [IMPLEMENTED] Arrays (as Owned heap-allocated types)
-* [IMPLEMENTED] User-defined classes (including generic and `copyable` classes)
+* [IMPLEMENTED] User-defined classes (including generic classes; plain-data classes are stored inline)
 * [IMPLEMENTED] Static type checking for expressions and assignments, function call arguments, return values, `yield`, array literals and `match` arms
 * [IMPLEMENTED] Unsuffixed numeric literals take the type they initialize (declarations, assignments, arguments, return values, array elements), with compile-time range checks
 * [IMPLEMENTED] Generics

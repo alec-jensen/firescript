@@ -1,5 +1,5 @@
 // `==` and `!=` on classes imported from another module that implement Equatable (owned
-// and copyable), an imported bounded function and class instantiated with them, and a
+// and inline), an imported bounded function and class instantiated with them, and a
 // class of this file that implements Equatable used with the imported generics.
 import @firescript/std.io.println;
 import equatable_provider.{Tag, Id, allSame, Slot};

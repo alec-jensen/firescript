@@ -192,7 +192,9 @@ def _box_with_clone():
     clone_method = ASTNode(
         NodeTypes.CLASS_METHOD_DEFINITION, None, "clone", [_scope([])], 0, return_type="Box"
     )
-    return ASTNode(NodeTypes.CLASS_DEFINITION, None, "Box", [ctor, clone_method], 0)
+    # A string field makes Box need ownership tracking (it is not trivially copyable).
+    field = ASTNode(NodeTypes.CLASS_FIELD, None, "s", [], 0, var_type="string")
+    return ASTNode(NodeTypes.CLASS_DEFINITION, None, "Box", [field, ctor, clone_method], 0)
 
 
 def test_implicit_declaration_from_method_call_on_constructor_receiver():

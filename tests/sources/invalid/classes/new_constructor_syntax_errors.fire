@@ -1,5 +1,5 @@
 // Malformed `new` constructor-call syntax.
-copyable class Pair<T, U> {
+class Pair<T, U> {
     first: T;
     second: U;
 

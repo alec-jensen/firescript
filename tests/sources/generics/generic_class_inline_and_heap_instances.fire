@@ -1,0 +1,61 @@
+// A generic class is inline or heap-allocated per instantiation: `Holder<int32>` and
+// `Holder<Point>` (only primitives) are inline, `Holder<string>` is on the heap. Copies are
+// independent in every case, and a `&mut this` method changes the receiver.
+import @firescript/std.io.println;
+
+class Point {
+    public x: int32;
+}
+
+class Holder<T> {
+    public value: T;
+    public count: int32;
+
+    public fn Holder(&mut this, value: T) {
+        this.value = value;
+        this.count = 0;
+    }
+
+    public fn put(&mut this, value: T) -> void {
+        this.value = value;
+        this.count = this.count + 1;
+    }
+}
+
+hi: Holder<int32> = Holder<int32>(1);
+hi2: Holder<int32> = hi;
+hi2.put(2);
+println(hi.value);
+println(hi.count);
+println(hi2.value);
+println(hi2.count);
+
+hp: Holder<Point> = Holder<Point>(Point(5));
+hp2: Holder<Point> = hp;
+hp2.value.x = 50;
+hp.put(Point(6));
+println(hp.value.x);
+println(hp.count);
+println(hp2.value.x);
+
+hs: Holder<string> = Holder<string>("one");
+hs2: Holder<string> = hs;
+hs2.put("two");
+println(hs.value);
+println(hs.count);
+println(hs2.value);
+println(hs2.count);
+
+/* EXPECT
+1
+0
+2
+1
+6
+1
+50
+one
+0
+two
+1
+*/

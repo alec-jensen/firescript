@@ -36,7 +36,7 @@ class TypeDef:
         variants: Optional[list[EnumVariantDef]] = None,
     ):
         self.name = name
-        self.category = category  # "owned" | "copyable"
+        self.category = category  # "owned" | "inline"
         self.fields = fields or []
         self.generic_params = generic_params or []
         self.base = base  # name of the parent class, if any
@@ -51,6 +51,11 @@ class TypeDef:
         # inherited; the hook methods are `<name>.copy` / `<name>.drop`).
         self.copy_hook = False
         self.drop_hook = False
+        # The class is declared `unique` (move-only; its subclasses inherit it).
+        self.unique = False
+        # The class is used as a nullable type somewhere, so it is always heap-allocated
+        # (see ownership_kind.OwnershipKinds.nullable_classes).
+        self.nullable_used = False
 
 
 class GlobalConstant:

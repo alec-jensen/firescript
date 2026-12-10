@@ -1,0 +1,52 @@
+// `a = b` copies a class value. A class of only primitives is stored inline and copied
+// bitwise; a class with a string field lives on the heap and is copied deeply. Either way,
+// changing the copy leaves the original unchanged, and the class can still be mutated
+// through a `&mut this` method and a nested field.
+import @firescript/std.io.println;
+
+class Point {
+    public x: int32;
+    public y: int32;
+
+    public fn shift(&mut this, d: int32) -> void {
+        this.x = this.x + d;
+        this.y = this.y + d;
+    }
+}
+
+class Label {
+    public text: string;
+    public at: Point;
+}
+
+a: Point = Point(1, 2);
+b: Point = a;
+b.x = 10;
+b.shift(1);
+println(a.x);
+println(a.y);
+println(b.x);
+println(b.y);
+
+l1: Label = Label("first", Point(3, 4));
+l2: Label = l1;
+l2.text = "second";
+l2.at.x = 30;
+l2.at.shift(5);
+println(l1.text);
+println(l1.at.x);
+println(l2.text);
+println(l2.at.x);
+println(l2.at.y);
+
+/* EXPECT
+1
+2
+11
+3
+first
+3
+second
+35
+9
+*/

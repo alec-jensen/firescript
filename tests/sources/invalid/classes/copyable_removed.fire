@@ -1,0 +1,13 @@
+// The `copyable` modifier was removed: every class is copyable unless it is `unique` or
+// holds a move-only value. Writing it is a diagnostic (the class is still parsed).
+class Point {
+    public x: int32;
+}
+
+copyable class Old {  //~ ERROR FS-PARSE-0012 @1
+    public x: int32;
+}
+
+unique copyable class Both {  //~ ERROR FS-PARSE-0012 @8
+    public x: int32;
+}

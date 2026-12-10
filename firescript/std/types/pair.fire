@@ -1,4 +1,4 @@
-// Pair types: immutable, copyable product types.
+// Pair types: product types.
 // A Pair holds two values of potentially different types.
 
 class Pair<T, U> {
@@ -6,16 +6,6 @@ class Pair<T, U> {
     public second: U;
 
     public fn Pair(&mut this, first: T, second: U) {
-        this.first = first;
-        this.second = second;
-    }
-}
-
-copyable class CopyablePair<T, U> {
-    public first: T;
-    public second: U;
-
-    public fn CopyablePair(&mut this, first: T, second: U) {
         this.first = first;
         this.second = second;
     }

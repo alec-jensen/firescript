@@ -8,14 +8,14 @@ firescript's class system is designed to provide a clean, intuitive approach to 
 
 ## Ownership & Lifetime
 
-Classes are Owned (Non-Trivially Copyable) types unless specified otherwise. Their instances participate in the deterministic ownership model:
+Every class can be copied unless it is `unique` or holds a move-only value; how it is copied and stored is derived from its fields, never declared (see [Memory Management](memory_management.md#1-value-kinds)). Instances participate in the deterministic ownership model:
 
 - Construction produces a new owned instance. Binding the result to a variable creates that variable as the initial owner.
-- Passing an instance to a function parameter of owned type moves it; the caller's binding becomes invalid after the call unless the value is returned.
-- Borrow syntax (`&Person`) allows read-only access to an instance without moving ownership.
+- Passing a named instance to a by-value parameter copies it (`move x` hands it over instead).
+- Borrow syntax (`&Person`, `&mut Person`) gives access to an instance without copying or moving it.
 - Fields that are owned types are dropped in reverse order of their construction when the containing object is dropped.
 - A `drop(this)` method (planned) acts as a destructor. It runs exactly once at the inserted drop point. Compiler-inserted drops for owned values are implemented; user-defined `drop` methods are not yet.
-- Copying an instance is explicit: `person.copy()` returns an independent deep copy of any copyable class (see "Explicit copy" below).
+- `person.copy()` returns an independent deep copy of any class that is not move-only (see "Explicit copy" below).
 - Inheritance does not change ownership: moving a `Student` moves its base `Person` subobject as part of the same operation.
 - Borrowed references cannot escape beyond the lifetime of the owning instance; the compiler enforces non-escaping borrows.
 
@@ -27,7 +27,7 @@ Receiver convention: every instance method must declare its receiver explicitly,
 
 The compiler enforces this: assigning to `this.field` inside a `&this` method is a compile error, and `this` itself can never be assigned (`this = ...` is an error; assign to its fields instead).
 
-Borrowing applies only to Owned (Non-Trivially Copyable) types. Copyable types (`intN`, `floatN`, `bool`, `char`) are always passed and returned by value with implicit bitwise copy; using a borrow marker on copyable values is unnecessary and omitted below. Owned types include `string`, arrays, and user-defined classes. When you see `&Type` it implies the type is Owned.
+Any type can be borrowed, including primitives (`&mut x: int32`) and classes made only of primitives [IMPLEMENTED].
 
 ### Example: Deterministic Drop Ordering
 
@@ -359,7 +359,7 @@ while (i < people.length()) {
 Classes support one or more type parameters declared with angle-bracket syntax. The compiler monomorphizes each unique instantiation automatically.
 
 ```firescript
-copyable class Pair<T, U> {
+class Pair<T, U> {
     public first: T;
     public second: U;
 
@@ -375,18 +375,18 @@ println(p.first);   // 42
 println(p.second);  // hello
 ```
 
-Both `copyable` and owned (heap-allocated) generic classes are supported. `@firescript/std.types` provides ready-made `Pair<T, U>` and `Option<T>` types (see [Standard Library — Types](std/types.md)).
+Each instantiation is judged on its own: `Pair<int32, int32>` holds only primitives and is stored inline, `Pair<int32, string>` is heap-allocated. `@firescript/std.types` provides ready-made `Pair<T, U>` and `Option<T>` types (see [Standard Library — Types](std/types.md)).
 
-## Copyable Classes
+## Plain-data classes [IMPLEMENTED]
 
-A class may be annotated `copyable` to become Copyable. The intended requirements are listed below; they are not all enforced by the compiler yet (for example, the all-fields-Copyable check is [PLANNED], and the generic `copyable class Pair<T, U>` above is accepted with arbitrary type arguments):
-1. All fields are Copyable.
-2. No `drop` defined.
-3. Fixed-size representation.
-4. No disallowed interior references.
+A class whose fields (inherited ones included) are all primitives or plain-data classes, that
+defines no `copy` or `drop` hook and is not `unique`, is *plain data*: it is stored inline and
+copied bitwise, and nothing is dropped. No annotation is needed (the former `copyable class`
+modifier was removed and is now an error). A class used as a nullable type (`Point?`, or
+`Option<Point>`) is heap-allocated for now.
 
 ```firescript
-copyable class Point {
+class Point {
     public x: float32;
     public y: float32;
 
@@ -397,7 +397,7 @@ copyable class Point {
 }
 ```
 
-Copyable class values copy bitwise; moves do not invalidate the source.
+`Point` values copy bitwise; methods with `&mut this` and `&mut` parameters change the original.
 
 ## `unique` Classes and the `copy` / `drop` Hooks [IN DEVELOPMENT]
 
@@ -405,8 +405,7 @@ Declaring, checking, a `drop` hook running when a value is dropped, and an expli
 [IMPLEMENTED], and so is the derived copy or `copy` hook used by *implicit* copies of a bare local or
 parameter (`a = b`, by-value arguments, `yield a`; a `unique` or otherwise move-only value there is `FS-VAL-0001`,
 write `move`); reading a field, element or enum payload by value copies it as well (`FS-VAL-0001` for a move-only
-one), see [memory management](memory_management.md#5c-assignment-copies-implemented). Still [PLANNED]: `unique`
-changing how the existing Owned/Copyable checks treat a class.
+one), see [memory management](memory_management.md#5c-assignment-copies-implemented). A `unique` class is move-only and heap-allocated.
 
 ```firescript
 unique class File {          // move-only; inherited by subclasses
@@ -429,20 +428,20 @@ class Doc {
   parameters or return type is `FS-VAL-0016` / `FS-VAL-0015`.
 - A `drop` hook runs exactly once per owned value, at the existing drop points, before the class's
   own fields are dropped (so it can still read them); then the base class part is dropped the same
-  way (derived hook, derived fields, base hook, base fields). A `drop` hook on a `copyable class`
-  never runs (those values are not dropped).
+  way (derived hook, derived fields, base hook, base fields). A class with a `drop` hook is
+  never plain data, so its values are always dropped.
 - A hook takes no visibility modifier (`FS-DECL-0005`) and is not subject to the private-by-default
   rule.
 - A class that defines a `drop` hook must be declared `unique` or define a `copy` hook (`FS-VAL-0011`);
   a `unique` class, declared or inherited from a `unique` base, cannot define a `copy` hook
   (`FS-VAL-0012`). `unique` applies to classes only (`FS-DECL-0003`), and `unique` is a reserved word.
-- The compiler derives three internal facts per type (trivially copyable, needs a destructor,
-  copyable or move-only) in `firescript/ownership_kind.py`; the explicit `x.copy()` check uses them.
+- The compiler derives three internal facts per type (plain data, needs a destructor, move-only)
+  in `firescript/ownership_kind.py`; copies, drops, borrow checks and the storage of a class use them.
   See `docs/internal/language_model_redesign.md` section 1.
 
 ### Explicit copy: `x.copy()` [IMPLEMENTED]
 
-`x.copy()` is built in for every copyable type (primitives, `string`, arrays, classes, enums and
+`x.copy()` is built in for every type that is not move-only (primitives, `string`, arrays, classes, enums and
 generic instances such as `ArrayList<T>`) and returns an independent deep copy: the copy and the
 original share no storage, so changing one never shows through the other.
 
@@ -586,7 +585,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Single inheritance (including multi-level)
 - [IMPLEMENTED] Method overriding
 - [IMPLEMENTED] Generic classes
-- [IMPLEMENTED] Copyable classes (`copyable class`)
+- [IMPLEMENTED] Plain-data classes stored inline (derived from the fields, no modifier)
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
 - [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; bounds on generic functions and classes are [IMPLEMENTED]; use as a type and `Hashable` are [PLANNED]; the built-in `Equatable` is [IMPLEMENTED])

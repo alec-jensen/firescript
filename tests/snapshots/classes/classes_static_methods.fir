@@ -1,6 +1,6 @@
 fir module classes_static_methods
 
-type Math owned {
+type Math inline {
 }
 
 function<T> @print(value: &T) -> void {
@@ -81,7 +81,5 @@ function @main() -> void {
     %8 = const.int32 6
     %9 = mcall.int32 %7, "twice"(%8 own)
     call @println(%9 borrow)
-    %10 = loadvar.Math m
-    drop %10
     ret
 }

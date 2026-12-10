@@ -2,7 +2,7 @@ import logging
 import re
 from typing import Optional
 
-from utils.type_utils import is_owned, is_copyable, substitute_type
+from utils.type_utils import substitute_type
 from utils.literal_utils import (
     unsuffixed_literal_of, literal_range_error, coerce_literal, int_literal_value, INT_RANGES,
 )
@@ -12,17 +12,6 @@ from .statements import StatementsMixin
 
 
 class TypeSystemMixin(StatementsMixin):
-    def _annotate_value_category(self, node: ASTNode, var_type: Optional[str], is_array: bool):
-        """Annotate node.value_category based on ownership/copyability of var_type."""
-        try:
-            node.value_category = (
-                "Owned" if is_owned(var_type, is_array) else (
-                    "Copyable" if is_copyable(var_type, is_array) else None
-                )
-            )
-        except Exception:
-            pass
-
     def resolve_variable_types(self, node: ASTNode, current_scope=None):
         """
         Recursively traverse the AST to annotate Identifier nodes with the variable type,
@@ -145,7 +134,6 @@ class TypeSystemMixin(StatementsMixin):
             )
             if getattr(node, "is_const", False):
                 self._const_decls.add((node.name, self._resolve_scope_id))
-            self._annotate_value_category(node, node.var_type, node.is_array)
             # Resolve initializer expression
             for child in node.children:
                 self.resolve_variable_types(child, current_scope)
@@ -204,7 +192,6 @@ class TypeSystemMixin(StatementsMixin):
                     self.undefined_identifier_error(node.name, node.token)
             else:
                 node.var_type, node.is_array, node.declared_nullable = current_scope[node.name][:3]
-                self._annotate_value_category(node, node.var_type, node.is_array)
             return
 
         # Recurse into children for all other nodes
@@ -227,7 +214,6 @@ class TypeSystemMixin(StatementsMixin):
                     child.token,
                 )
         scope[param_name] = (child.var_type, child.is_array, bool(child.is_nullable), self._resolve_scope_id)
-        self._annotate_value_category(child, child.var_type, child.is_array)
 
     # Class-level defaults so type checking also works when driven without
     # type_check() (type_check() re-initializes them per file).
@@ -1731,7 +1717,7 @@ class TypeSystemMixin(StatementsMixin):
                 and not self._is_free_function_type_param(object_type)
                 and not self._is_class_type_param(object_type)
             ):
-                # `x.copy()` is built in for every copyable type (a class with a
+                # `x.copy()` is built in for every type that is not move-only (a class with a
                 # `copy` hook gets the hook): the result has the receiver's type.
                 # Whether the type can be copied is checked after import merging
                 # (semantic_analyzer.py, FS-VAL-0001).

@@ -8,7 +8,7 @@ import @firescript/std.io.println;
 // exercises _zero_value across the non-integer FLIRType kinds it handles:
 // bool (bconst false) and a float128 struct (both 64-bit halves zeroed).
 //
-// Note: a generator-local of *pointer* kind (string, a non-copyable class,
+// Note: a generator-local of *pointer* kind (string, a non-class,
 // or an array) currently crashes the compiler with an internal
 // "FLIRV-T1: store value type 'ptr' does not match declared value_type
 // 'ptr<...>'" error -- _zero_value's ConstNull() produces a generic `ptr`
@@ -17,9 +17,9 @@ import @firescript/std.io.println;
 // _zero_value's own `ptr` branch (lowering.py's `_zero_value`, the
 // `ConstNull()` case) is unreachable via any *working* generator today, so
 // this file intentionally avoids a pointer-kind generator local and sticks
-// to a copyable class (a by-value struct, not a pointer) instead.
+// to a class (a by-value struct, not a pointer) instead.
 
-copyable class Vec2 {
+class Vec2 {
     public x: float32;
     y: float32;
 }

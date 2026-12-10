@@ -1,6 +1,6 @@
 fir module borrow_test
 
-type Point owned {
+type Point inline {
   x: int32
   y: int32
 }
@@ -47,8 +47,6 @@ function @consumePoint(p: Point) -> void {
     %0 = loadvar.Point p
     %1 = loadfield.int32 %0, "x"
     call @println(%1 borrow)
-    %2 = loadvar.Point p
-    drop %2
     ret
 }
 
@@ -67,9 +65,6 @@ function @main() -> void {
     %7 = loadfield.int32 %6, "y"
     call @println(%7 borrow)
     %8 = loadvar.Point p1
-    %9 = copy %8
-    call @consumePoint(%9 own)
-    %10 = loadvar.Point p1
-    drop %10
+    call @consumePoint(%8 own)
     ret
 }

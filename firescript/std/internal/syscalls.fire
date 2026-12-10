@@ -10,7 +10,7 @@
 
 directive enable_lowlevel_runtime;
 
-copyable class SyscallResult {
+class SyscallResult {
     status: int32;
     data: string;
 }

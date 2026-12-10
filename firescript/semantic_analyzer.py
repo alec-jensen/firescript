@@ -174,6 +174,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         """
         # First pass: collect function signatures
         self._collect_function_signatures(self.ast)
+        self._ownership_kinds = None
+        from utils.type_utils import install_ownership_kinds
+        install_ownership_kinds(self.ownership_kinds())
         self.interface_defs.update(get_builtin_interfaces())
         self._check_interface_conformance()
         self._check_ownership_hooks()
@@ -1281,39 +1284,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             bind_type = payload_fields.get(field_name)
             self._register_binding(local_name, bind_type, False, arm, is_borrowed=True)
 
-    def _validate_borrow(
-        self,
-        var_type: Optional[str],
-        is_array: bool,
-        node: ASTNode,
-    ) -> None:
-        """Validate that borrowing is only used on Owned types.
-        
-        Exception: Generic type parameters (single capital letter like T, U, etc.)
-        are allowed to be borrowed - Copyable values will be implicitly copied
-        while Owned values will be borrowed.
-        """
-        # Allow borrowing of generic type parameters (T, U, etc.)
-        if var_type and len(var_type) == 1 and var_type.isupper():
-            return  # Generic type parameter - skip validation
-
-        # A copyable class may be borrowed too (`equals(&this, &other: Self)`, lib.eq.1): the
-        # borrow is a read-only view of the caller's value, with no ownership to give up.
-        if var_type and not is_array and var_type.split("<", 1)[0] in self.class_defs:
-            return
-            
-        if not is_owned(var_type, is_array):
-            type_str = f"{var_type}[]" if is_array else var_type
-            self.report_error(
-                SemanticError(
-                    message=(
-                        f"Cannot borrow Copyable type '{type_str}'; pass by value instead. "
-                        f"Borrowing is only allowed for Owned types."
-                    )
-                ),
-                node,
-            )
-
     def _analyze_callable_definition(self, node: ASTNode) -> None:
         """Analyze a function-like definition with parameters and body scope."""
         borrowed_params: Set[str] = set()
@@ -1343,13 +1313,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         for child in node.children:
             if child.node_type == NodeTypes.PARAMETER:
                 is_borrowed = getattr(child, "is_borrowed", False)
-                # A receiver ('&this' / '&mut this') is the only borrow form a
-                # Copyable class method can use, so it is exempt from the
-                # Owned-only borrow check.
-                if is_borrowed and not (
-                    bool(getattr(child, "is_receiver", False)) or child.name == "this"
-                ):
-                    self._validate_borrow(child.var_type, child.is_array, child)
                 self._register_binding(
                     child.name,
                     child.var_type,

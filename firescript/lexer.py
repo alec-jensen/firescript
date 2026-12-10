@@ -51,6 +51,7 @@ class Lexer:
         "FN": r"fn\b",
         "CONST": r"const\b",
         "TERNARY": r"ternary\b",
+        # Removed modifier, still a reserved word so that writing it gives a clear diagnostic.
         "COPYABLE": r"copyable\b",
         "UNIQUE": r"unique\b",
         "MUT": r"mut\b",

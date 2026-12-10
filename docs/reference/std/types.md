@@ -2,7 +2,7 @@
 
 The `std.types` module provides generic container and utility types.
 
-> Status: `Pair`, `CopyablePair`, `Option`, `CopyableOption`, `Result`, and `CopyableResult` are all [IMPLEMENTED] and tested.
+> Status: `Pair`, `Option` and `Result` are [IMPLEMENTED] and tested. Each is copied like any other class: an instantiation that holds only primitives (`Pair<int32, int32>`, `Option<bool>`) is plain data, stored inline and copied bitwise; one that holds a `string` or another value needing cleanup is copied deeply. (They replace the removed variants that were limited to primitive types.)
 
 ## `Pair<T, U>`
 
@@ -28,29 +28,7 @@ println(pair.first);   // 42
 println(pair.second);  // answer
 ```
 
-**Note:** `Pair` is an Owned type; values are moved, not copied.
-
-## `CopyablePair<T, U>`
-
-A copyable variant of `Pair` for use with copyable types only.
-
-```firescript
-copyable class CopyablePair<T, U> {
-    public first: T;
-    public second: U;
-
-    public fn CopyablePair(&mut this, first: T, second: U);
-}
-```
-
-**Example:**
-
-```firescript
-import @firescript/std.types.CopyablePair;
-
-coord: CopyablePair<float64, float64> = CopyablePair<float64, float64>(3.14, 2.71);
-copy: CopyablePair<float64, float64> = coord;  // copies
-```
+**Note:** `a = b` copies a `Pair`; the copy is independent of the original.
 
 ## `Option<T>` [IMPLEMENTED]
 
@@ -68,7 +46,7 @@ class Option<T?> {
     public static fn Some(value: T) -> Option<T>;
     public static fn None() -> Option<T>;
 
-    public fn unwrapOr(&mut this, default: T) -> T;
+    public fn unwrapOr(&this, default: T) -> T;
 }
 ```
 
@@ -78,7 +56,7 @@ class Option<T?> {
 - `isNone()`: Returns `true` if no value is present
 - `Some(value)`: Static factory for a present value. Infers `T` from `value`, so it works bare (`Option.Some(5)`).
 - `None()`: Static factory for an absent value. Takes no argument to infer `T` from — use the explicit form, `Option<int32>.None()`.
-- `unwrapOr(default)`: Returns the value if present, else `default`. **Drains the Option** — extracts the value by nulling out the field, so `isSome()` reads `false` immediately afterward. Safe for any `T`, including Owned types (the value read out is a copy, as for `ArrayList<T>.get()` — see [Collections](collections.md)).
+- `unwrapOr(default)`: Returns a copy of the value if present, else `default`. The Option is left unchanged (`isSome()` still reads `true` afterward), for any `T` (the value read out is a copy, as for `ArrayList<T>.get()` — see [Collections](collections.md)).
 
 **Example:**
 
@@ -93,40 +71,6 @@ if (maybe_name.isSome()) {
 
 nothing: Option<string> = Option<string>.None();
 println(nothing.unwrapOr("fallback"));  // fallback
-```
-
-**Note:** `Option` is an Owned type; construct carefully with move semantics in mind.
-
-## `CopyableOption<T>` [IMPLEMENTED]
-
-A copyable variant of `Option` for copyable types.
-
-```firescript
-copyable class CopyableOption<T?> {
-    public value: T?;
-
-    public fn CopyableOption(&mut this, value: T?);
-
-    public fn isSome(&this) -> bool;
-    public fn isNone(&this) -> bool;
-
-    public static fn Some(value: T) -> CopyableOption<T>;
-    public static fn None() -> CopyableOption<T>;
-
-    public fn unwrapOr(&this, default: T) -> T;
-}
-```
-
-`unwrapOr` here doesn't drain anything — Copyable values are just read, not extracted, so the option is left intact and can be read again.
-
-**Example:**
-
-```firescript
-import @firescript/std.types.CopyableOption;
-import @firescript/std.io.println;
-
-maybe_count: CopyableOption<int32> = CopyableOption.Some(5);
-println(maybe_count.unwrapOr(0));
 ```
 
 ## `Result<T,E>` [IMPLEMENTED]
@@ -146,7 +90,7 @@ class Result<T?, E?> {
     public static fn Ok(value: T) -> Result<T, E>;
     public static fn Err(error: E) -> Result<T, E>;
 
-    public fn unwrapOr(&mut this, default: T) -> T;
+    public fn unwrapOr(&this, default: T) -> T;
 }
 ```
 
@@ -155,7 +99,7 @@ class Result<T?, E?> {
 - `isOk()`: Returns `true` if the result holds a success value
 - `isErr()`: Returns `true` if the result holds an error value
 - `Ok(value)` / `Err(error)`: Static factories. Neither infers *both* type parameters from its own argument (`Ok` never mentions `E`; `Err` never mentions `T`) — always use the explicit form, `Result<T,E>.Ok(x)` / `Result<T,E>.Err(e)`.
-- `unwrapOr(default)`: Returns the success value if present, else `default`. Drains the `Result` the same way `Option<T>.unwrapOr()` does — see its note above.
+- `unwrapOr(default)`: Returns a copy of the success value if present, else `default`; the `Result` is left unchanged, as for `Option<T>.unwrapOr()`.
 
 ```firescript
 import @firescript/std.types.Result;
@@ -172,44 +116,10 @@ outcome: Result<int32, string> = tryDivide(10, 0);
 println(outcome.unwrapOr(-1));  // -1
 ```
 
-**Note:** `Result` is an Owned type; construct carefully with move semantics in mind.
-
-## `CopyableResult<T,E>` [IMPLEMENTED]
-
-A copyable variant of `Result` for copyable types.
-
-```firescript
-copyable class CopyableResult<T?, E?> {
-    public value: T?;
-    public error: E?;
-
-    public fn CopyableResult(&mut this, value: T?, error: E?);
-
-    public fn isOk(&this) -> bool;
-    public fn isErr(&this) -> bool;
-
-    public static fn Ok(value: T) -> CopyableResult<T, E>;
-    public static fn Err(error: E) -> CopyableResult<T, E>;
-
-    public fn unwrapOr(&this, default: T) -> T;
-}
-```
-
-**Example:**
-
-```firescript
-import @firescript/std.types.CopyableResult;
-import @firescript/std.io.println;
-
-parsed: CopyableResult<int32, bool> = CopyableResult<int32, bool>.Ok(42);
-println(parsed.unwrapOr(-1));
-```
-
 ## Usage Notes
 
-- **Prefer `CopyablePair`, `CopyableOption`, and `CopyableResult`** for numeric/scalar types to avoid unnecessary moves.
-- **Use owned variants** for containers or strings that you want to pass around differently.
-- Both variants support generic type parameters; compile-time monomorphization produces efficient code.
+- Each instantiation is compiled on its own (monomorphization); an instantiation of primitives is stored inline with no heap allocation.
+- Hand a value over without copying it with `move x`.
 
 ## Example
 

@@ -938,7 +938,6 @@ class ParserBase:
                 token,
             )
         type_map = dict(zip(type_params, type_args))
-        is_copyable_class = getattr(template, "is_copyable", False)
 
         def substitute(t: str) -> str:
             return substitute_type(t, type_map)
@@ -966,9 +965,8 @@ class ParserBase:
             ret_type = substitute(m.return_type or "void")
             self.user_methods[composite][m.name] = {"return": ret_type, "params": params_types}
 
-        # Register ownership category in type_utils
         from utils.type_utils import register_class
-        register_class(composite, is_copyable_class)
+        register_class(composite)
 
         return composite
 

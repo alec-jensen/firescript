@@ -86,7 +86,7 @@ def test_o5_drop_non_owned():
     module.add_function(func)
     b = FIRBuilder(func)
     x = b.int_literal("1", INT32)
-    b.drop(x)  # int32 is copyable, not owned
+    b.drop(x)  # int32 is inline, not owned
     b.ret()
     _expect_rule(module, "FIRV-O5")
 
@@ -97,7 +97,7 @@ def test_o6_move_non_owned():
     module.add_function(func)
     b = FIRBuilder(func)
     x = b.int_literal("1", INT32)
-    moved = b.move(x)  # int32 is copyable, not owned
+    moved = b.move(x)  # int32 is inline, not owned
     b.ret(moved)
     _expect_rule(module, "FIRV-O6")
 
@@ -181,13 +181,13 @@ def test_o6_move_non_owned():
     module.add_function(func)
     b = FIRBuilder(func)
     x = b.int_literal("1", INT32)
-    moved = b.move(x)  # int32 is copyable, not owned
+    moved = b.move(x)  # int32 is inline, not owned
     b.ret(moved)
     _expect_rule(module, "FIRV-O6")
 
 
 def test_copy_of_non_owned_is_legal():
-    # An explicit copy reads any copyable value, owned or not.
+    # An explicit copy reads any value that can be copied, owned or not.
     module = FIRModule("firescript")
     func = FIRFunction("f", return_type=INT32)
     module.add_function(func)
