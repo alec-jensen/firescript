@@ -500,7 +500,7 @@ last-use drop placement; inline values are never dropped. For T-IF-05b-7a: remov
 pointer convention; generator functions are excluded from by-address passing (`is_generator`), and arrays of
 inline elements already store structs by value (`lower_index_array`), with `arr[i].f = v` now stored in place.
 
-##### T-IF-05b-6: Drop at end of scope (M) — `done (uncommitted)`
+##### T-IF-05b-6: Drop at end of scope (M) — `done (f4c4d38)`
 
 Depends on: T-IF-05b-5. Remove last-use drop placement (`_reorganize_drops`); drop in reverse
 declaration order on every exit.
