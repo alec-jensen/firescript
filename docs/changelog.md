@@ -48,6 +48,7 @@ firescript follows [Semantic Versioning](https://semver.org/). This makes it eas
 - The VS Code grammar and the language server's keyword completion know the new `interface`, `implements`, `override`, `where`, `public`, `private` and `protected` keywords (and highlight `Self`).
 
 ### Bug Fixes
+- A generator can be stored in a variable (`g: generator<int32> = one(1);`); this failed with an internal "FIR verification failed (FIRV-O3)" error. The variable owns the generator and drops it at the end of its scope.
 - A by-value argument to a generator function is now copied, like a by-value argument to any other function: the generator gets its own copy and the caller's value is unchanged. A class, string, array or `ArrayList` argument was shared with the caller, so changes made by the generator showed up in the caller's value, a class's `copy` hook was not called and its fields could be dropped twice. Use `move x` to hand the value over without a copy.
 - `return null;` in a function returning a nullable class (`-> Tag?`) and `x = null;` on a nullable class variable were internal compiler errors (the `null` was typed as a `string?`); they now compile.
 - Dropping a nullable class value that holds `null` (`b: Box? = null;` at the end of its scope) no longer crashes; nothing is dropped.

@@ -1,0 +1,37 @@
+// Regression: a generator object can be stored in a variable. The variable owns the generator
+// and drops it at the end of its scope. Before the fix the variable was never dropped, so
+// `g: generator<int32> = one(1);` failed with an internal FIR verification error (FIRV-O3).
+import @firescript/std.io.println;
+
+fn one(n: int32) -> generator<int32>
+{
+    yield n;
+    yield n + 1;
+}
+
+fn greet(s: string) -> generator<string>
+{
+    yield s + "!";
+}
+
+fn keep() -> int32
+{
+    g: generator<string> = greet("hi");
+    println("in keep");
+    return 7;
+}
+
+g: generator<int32> = one(1);
+println(keep());
+if (true) {
+    h: generator<string> = greet("inner");
+    println("inner scope");
+}
+println("end");
+
+/* EXPECT
+in keep
+7
+inner scope
+end
+*/
