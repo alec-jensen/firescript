@@ -108,6 +108,8 @@ for (v: int32 in countdown(3)) {
 
 The standard library's `@firescript/std.ranges` module provides ready-made `range`, `rangeFrom`, and `rangeStep` generators.
 
+[IMPLEMENTED] Generator parameters follow the same rules as function parameters: a by-value argument is copied, so the generator works on its own copy and the caller's value is unchanged and still usable; `move x` hands the value over instead (a move-only value must be passed with `move`, `FS-VAL-0001`); a borrowed parameter (`&b: Box`) is not copied. The generator's copy is dropped when the generator finishes.
+
 ## Methods
 
 Methods are functions that belong to class instances. Methods must declare a receiver: `&this` for read-only access, `&mut this` for mutable access (constructors use `&mut this`); omitting it is a compile error. Consuming receivers (`this`) are [PLANNED]. Static methods belong to the class itself and take no receiver:

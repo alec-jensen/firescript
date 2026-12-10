@@ -148,8 +148,9 @@ type (a class whose `drop` hook is the point, never used again after it is creat
   evaluated.
 - Module-level variables are dropped at normal program end (the end of the top-level code, or the return
   from `main()`), in reverse declaration order. Ending through `exit()` or a trap runs no drops.
-- Locals of a generator body follow the same rules while it runs; a generator abandoned at a `yield` (a
-  `for-in` left with `break`) does not drop the locals still live there [PLANNED].
+- Locals of a generator body follow the same rules while it runs, and a by-value argument to a generator is
+  copied into the generator like any by-value argument; a generator abandoned at a `yield` (a `for-in` left
+  with `break`) does not drop the locals and parameters still live there [PLANNED].
 - Temporaries (an unnamed call result used only as a receiver or operand) are dropped at the end of the full
   statement [PLANNED]; today some of them leak.
 

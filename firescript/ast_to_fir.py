@@ -2240,7 +2240,7 @@ class ASTToFIRConverter:
         gen_type = GeneratorType(elem_type)
         bool_type = make_simple("bool")
 
-        args = [self._convert_expression(arg) for arg in (collection.children or [])]
+        args = self._generator_call_args(gen_def, collection.children or [])
         gen_value = self.builder.gen_new(collection.name, args, gen_type)
         type_params = list(getattr(gen_def, "type_params", []) or [])
         if type_params and gen_value is not None:
@@ -3204,7 +3204,7 @@ class ASTToFIRConverter:
             gen_def = self.generator_defs[name]
             yield_type_str = getattr(gen_def, "yield_type", gen_def.return_type or "int32")
             gen_type = GeneratorType(self._fir_type(yield_type_str))
-            args = [self._convert_expression(arg) for arg in node.children]
+            args = self._generator_call_args(gen_def, node.children)
             gen_value = self.builder.gen_new(name, args, gen_type)
             type_params = list(getattr(gen_def, "type_params", []) or [])
             if type_params and gen_value is not None:
@@ -3380,6 +3380,20 @@ class ASTToFIRConverter:
             return call
         # No explicit constructor: positional field initialization.
         return self.builder.allocate(result_type, args)
+
+    def _generator_call_args(self, gen_def: ASTNode, arg_nodes: list[ASTNode]) -> list[Optional[Value]]:
+        """Convert the arguments of a generator-function call. A by-value argument is
+        copied exactly like a by-value argument of an ordinary function (`_implicit_copy`;
+        `move x` hands the binding over), so the generator frame owns its own value and
+        the caller keeps (and drops) the original. A borrowed (`&`) parameter is not copied."""
+        params = [c for c in gen_def.children if c.node_type == NodeTypes.PARAMETER]
+        args: list[Optional[Value]] = []
+        for i, arg_node in enumerate(arg_nodes):
+            arg_value = self._convert_expression(arg_node)
+            if not (i < len(params) and getattr(params[i], "is_borrowed", False)):
+                arg_value = self._implicit_copy(arg_node, arg_value)
+            args.append(arg_value)
+        return args
 
     def _call_arg_modes(self, name: str, node: ASTNode) -> list[str]:
         func_def = self.function_defs.get(name)

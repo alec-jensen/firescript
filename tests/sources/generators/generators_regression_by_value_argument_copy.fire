@@ -1,0 +1,126 @@
+// Regression: a by-value argument to a generator function is copied, exactly like a by-value
+// argument to an ordinary function. The generator frame owns its own copy (dropped once, when
+// the generator finishes) and the caller keeps, can still use, and drops the original. `move x`
+// hands the caller's value over without a copy. Before the fix a class argument was duplicated
+// bitwise into the frame (no copy hook call), so its string field was dropped by both the frame
+// and the caller, and an array or `ArrayList` argument shared its storage with the caller.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+copies: int32 = 0;
+drops: int32 = 0;
+
+class Doc
+{
+    public title: string;
+
+    fn copy(&this) -> Doc
+    {
+        copies = copies + 1;
+        return Doc(this.title + " copy");
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+        println("drop " + this.title);
+    }
+}
+
+fn titles(d: Doc) -> generator<string>
+{
+    yield d.title;
+    d.title = d.title + " changed";
+    yield d.title;
+}
+
+fn shout(s: string) -> generator<string>
+{
+    yield s;
+    yield s + "!";
+}
+
+fn grow(l: ArrayList<int32>) -> generator<int32>
+{
+    l.add(99);
+    yield l.size();
+}
+
+fn firstSet(a: int32[]) -> generator<int32>
+{
+    a[0] = 100;
+    yield a[0];
+}
+
+fn anything<T>(v: T) -> generator<int32>
+{
+    yield 1;
+}
+
+d: Doc = Doc("a");
+for (t: string in titles(d)) {
+    println(t);
+}
+println("caller " + d.title);
+println(copies);
+println(drops);
+
+e: Doc = Doc("e");
+for (t: string in titles(move e)) {
+    println(t);
+}
+println(copies);
+println(drops);
+
+for (n: int32 in anything<Doc>(d)) {
+    println(n);
+}
+println(copies);
+println(drops);
+
+s: string = "hi";
+for (t: string in shout(s)) {
+    println(t);
+}
+println(s);
+
+l: ArrayList<int32> = ArrayList<int32>();
+l.add(1);
+for (n: int32 in grow(l)) {
+    println(n);
+}
+println(l.size());
+
+xs: int32[] = [1, 2, 3];
+for (n: int32 in firstSet(xs)) {
+    println(n);
+}
+println(xs[0]);
+println("end");
+
+/* EXPECT
+a copy
+a copy changed
+drop a copy changed
+caller a
+1
+1
+e
+e changed
+drop e changed
+1
+2
+1
+drop a copy
+2
+3
+hi
+hi!
+hi
+2
+1
+100
+1
+end
+drop a
+*/

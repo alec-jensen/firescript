@@ -1,0 +1,30 @@
+// A move-only value passed by value to a generator function is copied like any by-value
+// argument, so it must be handed over with `move` (FS-VAL-0001). A borrowed (`&`) parameter
+// and `move h` are fine.
+import @firescript/std.io.println;
+
+unique class Handle
+{
+    public id: int32;
+}
+
+fn ids(h: Handle) -> generator<int32>
+{
+    yield h.id;
+}
+
+fn peek(&h: Handle) -> generator<int32>
+{
+    yield h.id;
+}
+
+h: Handle = Handle(5);
+for (n: int32 in peek(h)) {
+    println(n);
+}
+for (n: int32 in ids(h)) {  //~ ERROR FS-VAL-0001 @22
+    println(n);
+}
+for (n: int32 in ids(move h)) {
+    println(n);
+}
