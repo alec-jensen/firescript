@@ -258,7 +258,10 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
 
     def is_dropped_type(vt: Optional[str], ia: bool) -> bool:
         """Whether a binding of this type is dropped by its owner: an Owned type, or a
-        by-value parameter of a type-parameter type (whose concrete type may be Owned)."""
+        by-value parameter of a type-parameter type (whose concrete type may be Owned), or a
+        generator object (it owns its frame: live locals and argument copies)."""
+        if vt is not None and not ia and vt.startswith("generator<"):
+            return True
         return is_owned(vt, ia) or (vt in type_param_stack[-1] and not ia)
 
     def _remove_from_scope_stack(name: str) -> None:

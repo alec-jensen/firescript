@@ -1,0 +1,98 @@
+// Regression: `break` and `continue` out of a for-in loop over a generator whose yield type is
+// owned drop the current element exactly once, and a path that moved the element out does not
+// drop it again. Before the fix only the normal end of an iteration dropped the element, so a
+// `break` failed with an internal FIR verification error (FIRV-O3), and moving the element out
+// of the loop variable dropped it twice.
+import @firescript/std.io.println;
+
+drops: int32 = 0;
+copies: int32 = 0;
+
+class Doc
+{
+    public n: int32;
+    public title: string;
+
+    fn copy(&this) -> Doc
+    {
+        copies = copies + 1;
+        return Doc(this.n, this.title + " copy");
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+        println("drop " + this.title);
+    }
+}
+
+fn docs() -> generator<Doc>
+{
+    yield Doc(1, "a");
+    yield Doc(2, "b");
+    yield Doc(3, "c");
+}
+
+fn words() -> generator<string>
+{
+    yield "x";
+    yield "y";
+    yield "z";
+}
+
+for (d: Doc in docs()) {
+    if (d.n == 2) {
+        break;
+    }
+    println("see " + d.title);
+}
+println(drops);
+
+for (d: Doc in docs()) {
+    if (d.n == 2) {
+        continue;
+    }
+    println("see " + d.title);
+}
+println(drops);
+
+kept: Doc = Doc(0, "none");
+for (d: Doc in docs()) {
+    if (d.n == 2) {
+        kept = move d;
+        break;
+    }
+}
+println("kept " + kept.title);
+println(drops);
+
+for (w: string in words()) {
+    if (w == "x") {
+        continue;
+    }
+    if (w == "z") {
+        break;
+    }
+    println(w);
+}
+println(copies);
+
+/* EXPECT
+see a
+drop a
+drop b
+2
+see a
+drop a
+drop b
+see c
+drop c
+5
+drop a
+drop none
+kept b
+7
+y
+0
+drop b
+*/
