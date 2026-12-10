@@ -1,0 +1,40 @@
+// Regression (T-IF-05b-7b): storing `null` into a nullable field (`o.s = null;` on a `string?`
+// field, `o.c = null;` on a `C?` field) and passing `null` for a `C?` field to an implicit
+// constructor failed FIR verification (FIRV-T7 / FIRV-T9: the null was typed `string?`, and a
+// nullable field's FIR type carries no `?`), an internal compiler error.
+import @firescript/std.io.println;
+
+class Note
+{
+    public text: string;
+}
+
+class Box
+{
+    public s: string?;
+    public c: Note?;
+}
+
+fn main() -> void
+{
+    b: Box = Box(null, null);
+    println(b.s == null);
+    println(b.c == null);
+    b.s = "text";
+    b.c = Note("note");
+    println(b.s == null);
+    println(b.c == null);
+    b.s = null;
+    b.c = null;
+    println(b.s == null);
+    println(b.c == null);
+}
+
+/* EXPECT
+true
+true
+false
+false
+true
+true
+*/

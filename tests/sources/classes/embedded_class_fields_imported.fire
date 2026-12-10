@@ -1,0 +1,45 @@
+// Embedded class fields of classes imported from another module (embedded_class_fields_provider.fire):
+// nested in-place mutation, a nullable field set and cleared, a generic holder of an imported
+// class, a deep copy and drops (each value exactly once).
+import @firescript/std.io.println;
+import embedded_class_fields_provider.{Leaf, Branch, Holder};
+
+fn main() -> void
+{
+    b: Branch = Branch(Leaf("main", 0), null);
+    b.leaf.bump();
+    b.leaf.n = b.leaf.n + 5;
+    println(b.leaf.n);
+    println(b.spare == null);
+
+    b.spare = Leaf("spare", 1);
+    println(b.spare == null);
+    c: Branch = b;
+    c.leaf.bump();
+    b.spare = null;
+    println(b.spare == null);
+    println(c.spare == null);
+
+    h: Holder<Branch> = Holder<Branch>(c);
+    h.held.leaf.bump();
+    println(h.held.leaf.name + " " + (h.held.leaf.n as string));
+    println(c.leaf.n);
+    println("end of main");
+}
+
+/* EXPECT
+6
+true
+false
+drop Leaf spare 1
+true
+false
+main'' 8
+7
+end of main
+drop Leaf main'' 8
+drop Leaf spare'' 1
+drop Leaf main' 7
+drop Leaf spare' 1
+drop Leaf main 6
+*/

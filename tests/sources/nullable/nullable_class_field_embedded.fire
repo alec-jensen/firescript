@@ -1,0 +1,81 @@
+// A `C?` field of a class is embedded in its parent with a presence flag: it starts null when
+// the constructor passes null, can be assigned a value and then null again (dropping the value
+// it held), is copied with the parent only when present, and is dropped with the parent only
+// when present. The drop hook shows each value dropped exactly once.
+import @firescript/std.io.println;
+
+class Tag
+{
+    public name: string;
+
+    fn copy(&this) -> Tag
+    {
+        return Tag(this.name + "'");
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop Tag " + this.name);
+    }
+}
+
+class Holder
+{
+    public tag: Tag?;
+    public id: int32;
+
+    public fn describe(&this) -> string
+    {
+        if (this.tag == null) {
+            return (this.id as string) + ": none";
+        }
+        return (this.id as string) + ": " + this.tag.name;
+    }
+}
+
+fn main() -> void
+{
+    h: Holder = Holder(null, 1);
+    println(h.describe());
+
+    h.tag = Tag("first");
+    println(h.describe());
+
+    // Assigning a new value drops the old one.
+    h.tag = Tag("second");
+    println(h.describe());
+
+    // Assigning null drops the value and leaves the field empty.
+    h.tag = null;
+    println(h.describe());
+    h.tag = null;
+    println(h.describe());
+
+    h.tag = Tag("third");
+    g: Holder = h;
+    g.id = 2;
+    g.tag.name = "changed";
+    println(h.describe());
+    println(g.describe());
+
+    empty: Holder = Holder(null, 3);
+    emptyCopy: Holder = empty;
+    println(emptyCopy.describe());
+    println("end of main");
+}
+
+/* EXPECT
+1: none
+1: first
+drop Tag first
+1: second
+drop Tag second
+1: none
+1: none
+1: third
+2: changed
+3: none
+end of main
+drop Tag changed
+drop Tag third
+*/

@@ -405,9 +405,19 @@ A class value used as a local variable, a by-value parameter or a return value i
 stack slot, whatever its fields: passing it by value hands the callee the caller's slot, returning it
 writes it straight into the caller's slot, and a copy, a move and a drop work in place, so none of
 these allocates the object on the heap. A nullable local, parameter or return value (`Doc?`) keeps a
-presence flag next to the inline value. A class value held in a field, an array or `ArrayList`
-element, an enum payload, a module-level variable or a generator is still a pointer to a heap object
-of its own; storing it inline there is [PLANNED].
+presence flag next to the inline value.
+
+A class-typed field is embedded in its parent: the parent's memory holds the field's value
+itself (nested classes, a generic class's `T` field holding a class, and fields inherited from a base
+class alike), so constructing, copying and dropping such an object allocates nothing per field.
+Reading a field names the value in place: `o.inner.bump()` (a `&mut this` method) and
+`o.a.b.x = 1` change `o`, while `v: Inner = o.inner;` copies. Assigning a class-typed field drops
+its old value first; copying the parent copies each embedded value through its own copy (or its
+`copy` hook), and dropping the parent runs its `drop` hook and then drops each embedded value. An
+embedded field has a presence flag, which is how a `C?` field holds `null`.
+
+A class value held in an array or `ArrayList` element, an enum payload, a module-level variable or a
+generator is still a pointer to a heap object of its own; storing it inline there is [PLANNED].
 
 A class cannot contain itself, directly or through other classes, a nullable field (`next: Node?`,
 `Option<Node>`) or its base class: that is the compile error `FS-DECL-0053`. A class may hold an
@@ -607,7 +617,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Method overriding
 - [IMPLEMENTED] Generic classes
 - [IMPLEMENTED] Plain-data classes stored inline (derived from the fields, no modifier)
-- [IMPLEMENTED] Every class value stored inline as a local, by-value parameter or return value (fields, elements, payloads and module-level variables [PLANNED])
+- [IMPLEMENTED] Every class value stored inline as a local, by-value parameter, return value or class field (elements, payloads, module-level variables and generators [PLANNED])
 - [IMPLEMENTED] A class containing itself is `FS-DECL-0053`
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism

@@ -288,6 +288,14 @@ class _HeapChecker:
         for _fname, ftype, _offset in struct.fields:
             if ftype.kind == "ptr":
                 return True
+            if (
+                ftype.kind == "struct"
+                and ftype.struct_name != struct_name
+                and ftype.struct_name in self.struct_index
+                and self.struct_index[ftype.struct_name].kind == "class"
+                and self._struct_needs_destructor(ftype.struct_name)
+            ):
+                return True  # an embedded class value with owned fields of its own
         for layout in struct.variant_layouts.values():
             for _fname, ftype, _offset in layout:
                 if ftype.kind == "ptr":

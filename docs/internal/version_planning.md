@@ -583,10 +583,55 @@ Existing expectations changed: none (EXPECT blocks); FLIR snapshots regenerated 
 slot instead of `fs_rt_alloc_zeroed`, locals become `<name>`/`<name>__p` slot pairs with `fs_rt_mem_copy` moves and
 null guards, `__destroy` splits into `__drop_in_place` + free, field stores box, renumbering. `tests/python/flir/test_owns_elements_destructor.py` now looks for the element loop in `<S>__drop_in_place` (the list in it is a local, so no `__destroy` is generated).
 
-##### T-IF-05b-7b: Inline class layout: fields (M) — `todo`
+##### T-IF-05b-7b: Inline class layout: fields (M) — `done (uncommitted)`
 
 Depends on: T-IF-05b-7a. Class fields are embedded in their parent; copy and drop in place.
 **Done:** the suite passes; nested-class allocation-count test.
+**Notes for later tasks:** Design (`flir/lowering.py`, "Embedded class fields"): `ensure_struct` lays out a class-typed
+field whose class is not trivially copyable (it lowers to `ptr<S>`) as `struct S` by value followed by a `bool` presence
+flag `<field>__has` (`FIRToFLIRLowering.embedded_fields[(parent struct, field)] -> child struct`); trivially copyable
+children stay plain struct fields without a flag. The flag stands in for the old heap field's null pointer: clear in a
+zeroed object (a constructor that has not set the field), for a `C?` field holding null, and after a move-out. Every
+embedded field has one, not only `C?` fields (judgement call): explicit constructors assign into a zeroed `alloc.C()`
+object, and the new drop-on-assign must not run a child's drop hook on zero bytes. `LoadField` of an embedded field
+yields the interior address (`_raw_addr_at`: always a `PtrAdd`, also at offset 0, so typed-access checks never see the
+parent pointer) or null while the flag is clear; every read checks the flag because a FIR field type does not record `?`
+(`ast_to_fir` keeps `?` only on nullable-scalar/generic-parameter fields; `GenericInstanceType` has no nullability).
+`ctx.interior` maps each such `LoadField` to (parent base, flag offset), so a `DropInst` of the field (`lower_drop`), a
+move into a heap place (`_to_heap`) or into another field (`_store_embedded`, the `super(...)` splice) clears the flag.
+`StoreField` and class-typed `Allocate` arguments go through `_store_embedded`: drop the old value in place when the
+flag is set (`StoreField` only), move the bytes (`fs_rt_mem_copy`), set the flag; null clears it; a heap-origin source
+(not reached today: field stores of places copy) has its shell freed (`shallow_free`). `Allocate` now pairs operands
+with `class_fields_full` names (the FLIR struct has extra flag fields). `_fir_heap_origin` no longer counts `LoadField`.
+Drop: `<S>__drop_in_place` drops each embedded field in place, flag-guarded, in `_destructor_steps` order (hook, own
+fields, base hook, base fields); `class_needs_destructor` asks the child struct. Copy: `__copy_into_<S>` copies the flag
+and, when set, calls the child's `__copy_into_` at the offset (its `copy` hook, through sret, if it has one). Heap
+verifier A5 (`_struct_needs_destructor`) recurses into embedded class struct fields.
+Nullable-use rule: KEPT (`OwnershipKinds.nullable_classes`, `TypeDef.nullable_used`, `_is_inline_str`). Fields no longer
+need it, but a trivially copyable class lowers to a by-value `struct` value everywhere (locals, parameters, returns,
+`sret`-less returns, array elements stored by value, enum payloads, globals, generator frames), and that representation
+has no presence flag; only the pointer representation has "address or null". Removing the rule needs `C?` of a
+plain-data class to get its own representation (pointer form, or flag + value) at all of those places, with
+conversions at every `C` <-> `C?` boundary: do it with or after 7c (arrays, payloads, globals, frames), not in 7c's
+critical path.
+Field assignment drop (behaviour fix): only for embedded class fields. A string, array or enum field still does not drop
+its old value on assignment (leak): std does `__drop(this.data); this.data = move new_data;` on array fields
+(`ArrayList`/`HashMap`/`Set` grow), which would double free; fixing it needs those call sites changed first.
+Bug fixed on the way (needed for `C?` fields): `o.s = null;` on a nullable field and `null` for a `C?` field of a class
+without a declared constructor were FIRV-T7/T9 internal errors; `ast_to_fir` passes the field type as the null's expected
+type (`_field_type_for_null`) and the FIR verifier's `StoreField` check uses `_type_assignable` like call arguments
+(`nullable/nullable_regression_null_field_assignment.fire`).
+Existing expectations changed: none (EXPECT blocks); no snapshot changed (no snapshot holds a non-plain-data class field).
+`tests/python/flir/test_copy_lowering.py::test_class_nested_in_another_copies_through_its_own_helper` now expects
+`__copy_into_Tag`, not the heap `__copy_Tag` (the documented design change of item 3).
+Found, not fixed: a field read through a generic class's `T?` field (`r.value.t` on `Result<Doc, string>`) is typed
+`int32` in FIR (FIRV-T7 internal error); `rv: Doc? = r.value; rv.t` works.
+For T-IF-05b-7c: arrays, `ArrayList` buffers, enum payloads, module-level variables and generator frames still go
+through `_to_heap` / `_unbox` / `__destroy` / `__copy_<T>`, and `_fir_heap_origin` still counts `IndexArray`,
+`ExtractPayloadField`, globals, frame variables and `borrowed_view` locals as heap. `_store_embedded`,
+`_drop_embedded` and the flag-guarded copy in `ensure_copy_into` are the pattern for inline elements; an element type
+that can be null (`C?[]`, `Option<C>` payloads) needs a per-element flag; an element read should become an interior
+address recorded like `ctx.interior` so drops and move-outs can clear its flag.
 
 ##### T-IF-05b-7c: Inline class layout: arrays, buffers, generators (M) — `todo`
 

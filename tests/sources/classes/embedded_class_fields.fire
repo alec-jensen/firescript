@@ -1,0 +1,120 @@
+// A class-typed field is embedded in its parent (stored inline, not behind a heap pointer of its
+// own), here three levels deep: `Outer` holds a `Mid`, which holds an `Inner`. Reading a field
+// names the value inside its parent, so a `&mut this` method call on it (`o.mid.inner.bump()`)
+// and a nested field store (`o.mid.inner.n = ...`) change the parent in place. A by-value read
+// copies; copying the parent (`Outer` has the derived copy) copies each embedded value through
+// its own copy (the `copy` hooks log it); a moved parent takes its fields with it; and dropping
+// a parent drops each embedded value exactly once, a class's drop hook before its fields.
+import @firescript/std.io.println;
+
+class Inner
+{
+    public name: string;
+    public n: int32;
+
+    public fn Inner(&mut this, name: string, n: int32)
+    {
+        this.name = name;
+        this.n = n;
+    }
+
+    public fn bump(&mut this) -> void
+    {
+        this.n = this.n + 1;
+    }
+
+    fn copy(&this) -> Inner
+    {
+        println("copy Inner " + this.name);
+        return Inner(this.name + "'", this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop Inner " + this.name + " " + (this.n as string));
+    }
+}
+
+class Mid
+{
+    public inner: Inner;
+    public label: string;
+
+    fn copy(&this) -> Mid
+    {
+        println("copy Mid " + this.label);
+        return Mid(this.inner, this.label + "'");
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop Mid " + this.label + " holding " + this.inner.name);
+    }
+}
+
+class Outer
+{
+    public mid: Mid;
+    public count: int32;
+}
+
+fn makeOuter(tag: string) -> Outer
+{
+    return Outer(Mid(Inner(tag + "-in", 0), tag + "-mid"), 1);
+}
+
+fn show(&o: Outer) -> void
+{
+    println(o.mid.label + " / " + o.mid.inner.name + " " + (o.mid.inner.n as string));
+}
+
+fn main() -> void
+{
+    o: Outer = makeOuter("a");
+    show(o);
+
+    // Mutation in place through embedded fields.
+    o.mid.inner.bump();
+    o.mid.inner.bump();
+    o.mid.inner.n = o.mid.inner.n + 10;
+    o.mid.label = "a-mid2";
+    show(o);
+
+    // A by-value read copies (the copy is independent).
+    i: Inner = o.mid.inner;
+    i.n = 99;
+    println(i.n);
+    println(o.mid.inner.n);
+
+    // Copying the parent copies every embedded value.
+    c: Outer = o;
+    c.mid.inner.bump();
+    c.count = 2;
+    show(o);
+    show(c);
+
+    // A move takes the embedded values along; nothing is dropped by the move itself.
+    m: Outer = move c;
+    show(m);
+
+    println("end of main");
+}
+
+/* EXPECT
+a-mid / a-in 0
+a-mid2 / a-in 12
+copy Inner a-in
+99
+12
+copy Mid a-mid2
+copy Inner a-in
+a-mid2 / a-in 12
+a-mid2' / a-in' 13
+a-mid2' / a-in' 13
+end of main
+drop Mid a-mid2' holding a-in'
+drop Inner a-in' 13
+drop Inner a-in' 99
+drop Mid a-mid2 holding a-in
+drop Inner a-in 12
+*/

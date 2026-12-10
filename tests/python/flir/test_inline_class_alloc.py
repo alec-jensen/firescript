@@ -3,8 +3,10 @@ a by-value parameter or a by-value return value lives in a stack slot, so the lo
 that only make, copy, pass, return, borrow and drop such values call no heap allocator. The
 sources are the run tests that show the same programs' behaviour end to end
 (tests/sources/classes/inline_class_values.fire, tests/sources/nullable/nullable_class_inline.fire).
-Field stores still box into a heap object until T-IF-05b-7b, so constructors that fill a
-class-typed field are not checked here."""
+Since T-IF-05b-7b a class-typed field is embedded in its parent, so constructing, copying, reading,
+mutating, reassigning and dropping a class with class-typed fields (nested three deep, generic,
+inherited, nullable) allocates nothing per field either (tests/sources/classes/embedded_class_fields*.fire,
+tests/sources/nullable/nullable_class_field_embedded.fire)."""
 from __future__ import annotations
 
 import logging
@@ -92,3 +94,48 @@ def test_nullable_class_values_do_not_allocate(name):
     flir = _lower("tests/sources/nullable/nullable_class_inline.fire")
     func = _function(flir, name)
     t.require(not _allocations(func), f"{name} allocates: {_allocations(func)}")
+
+
+# (category.test name, lowered function) under tests/sources
+_EMBEDDED_CASES = [
+    # nested three deep: Outer { Mid { Inner } }, with copy and drop hooks
+    ("classes.embedded_class_fields", "fs_main"),
+    ("classes.embedded_class_fields", "makeOuter"),
+    ("classes.embedded_class_fields", "Mid__copy"),
+    ("classes.embedded_class_fields", "__copy_into_Outer"),
+    ("classes.embedded_class_fields", "__copy_into_Mid"),
+    ("classes.embedded_class_fields", "Outer__drop_in_place"),
+    ("classes.embedded_class_fields", "Mid__drop_in_place"),
+    # a generic class holding a class in its `T` field, and an inherited class field
+    ("classes.embedded_class_fields_generic_inherited", "fs_main"),
+    ("classes.embedded_class_fields_generic_inherited", "Base__Base"),
+    ("classes.embedded_class_fields_generic_inherited", "Labeled__Labeled"),
+    ("classes.embedded_class_fields_generic_inherited", "__copy_into_Box__Item"),
+    ("classes.embedded_class_fields_generic_inherited", "__copy_into_Labeled"),
+    ("classes.embedded_class_fields_generic_inherited", "Box__Item__drop_in_place"),
+    ("classes.embedded_class_fields_generic_inherited", "Labeled__drop_in_place"),
+    # a `C?` field set, replaced, cleared and copied
+    ("nullable.nullable_class_field_embedded", "fs_main"),
+    # field reassignment dropping the old value
+    ("classes.classes_regression_field_assign_drops_old", "fs_main"),
+    ("classes.classes_regression_field_assign_drops_old", "Slot__Slot"),
+    ("classes.classes_regression_field_assign_drops_old", "Slot__replace"),
+]
+
+
+@t.params(_EMBEDDED_CASES)
+def test_embedded_class_fields_do_not_allocate(case):
+    test, name = case
+    category, stem = test.split(".", 1)
+    flir = _lower(f"tests/sources/{category}/{stem}.fire")
+    func = _function(flir, name)
+    t.require(not _allocations(func), f"{name} allocates: {_allocations(func)}")
+
+
+def test_class_fields_are_embedded_in_the_parent_struct():
+    flir = _lower("tests/sources/classes/embedded_class_fields.fire")
+    outer = flir.struct("Outer")
+    mid_t = dict((n, ft) for n, ft, _o in outer.fields)
+    t.require(mid_t["mid"].kind == "struct" and mid_t["mid"].struct_name == "Mid", outer.fields)
+    t.require("mid__has" in mid_t, outer.fields)
+    t.require(outer.size > flir.struct("Mid").size, (outer.size, flir.struct("Mid").size))

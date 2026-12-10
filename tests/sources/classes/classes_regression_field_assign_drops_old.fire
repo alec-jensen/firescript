@@ -1,0 +1,56 @@
+// Regression (T-IF-05b-7b): assigning a class-typed field (`o.f = v`) did not drop the value the
+// field held before (it leaked, and its drop hook never ran). The old value is now dropped in
+// place, exactly once, before the new one is stored; a constructor's first assignment drops
+// nothing, and the last value is dropped with the parent.
+import @firescript/std.io.println;
+
+unique class Res
+{
+    public id: int32;
+
+    fn drop(&mut this)
+    {
+        println("drop Res " + (this.id as string));
+    }
+}
+
+class Slot
+{
+    public res: Res;
+
+    public fn Slot(&mut this, id: int32)
+    {
+        this.res = Res(id);
+        println("constructed " + (id as string));
+    }
+
+    public fn replace(&mut this, id: int32) -> void
+    {
+        this.res = Res(id);
+    }
+}
+
+fn main() -> void
+{
+    s: Slot = Slot(1);
+    s.res = Res(2);
+    println("assigned 2");
+    s.replace(3);
+    println("replaced with 3");
+    r: Res = Res(4);
+    s.res = move r;
+    println("moved 4 in");
+    println("end of main");
+}
+
+/* EXPECT
+constructed 1
+drop Res 1
+assigned 2
+drop Res 2
+replaced with 3
+drop Res 3
+moved 4 in
+end of main
+drop Res 4
+*/

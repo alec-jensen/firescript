@@ -1,0 +1,112 @@
+// Embedded class fields through a generic class (`Box<T>` instantiated with a class, whose `T`
+// field holds the value inline) and through inheritance (`Labeled` inherits the class-typed
+// field `item` of `Base`): the field is mutated in place through a method, copied with its
+// parent, replaced (dropping the old value once) and dropped with its parent once.
+import @firescript/std.io.println;
+
+class Item
+{
+    public name: string;
+    public n: int32;
+
+    public fn Item(&mut this, name: string)
+    {
+        this.name = name;
+        this.n = 0;
+    }
+
+    public fn bump(&mut this) -> void
+    {
+        this.n = this.n + 1;
+    }
+
+    fn copy(&this) -> Item
+    {
+        c: Item = Item(this.name + "'");
+        c.n = this.n;
+        return c;
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop Item " + this.name + " " + (this.n as string));
+    }
+}
+
+class Box<T>
+{
+    public value: T;
+    public tag: int32;
+}
+
+class Base
+{
+    public item: Item;
+
+    public fn Base(&mut this, item: Item)
+    {
+        this.item = move item;
+    }
+
+    public fn touch(&mut this) -> void
+    {
+        this.item.bump();
+    }
+}
+
+class Labeled from Base
+{
+    public label: string;
+
+    public fn Labeled(&mut this, item: Item, label: string)
+    {
+        this.super(move item);
+        this.label = label;
+    }
+}
+
+fn main() -> void
+{
+    b: Box<Item> = Box<Item>(Item("boxed"), 7);
+    b.value.bump();
+    b.value.bump();
+    println(b.value.name + " " + (b.value.n as string));
+
+    b2: Box<Item> = b;
+    b2.value.bump();
+    println(b.value.n);
+    println(b2.value.name + " " + (b2.value.n as string));
+
+    b.value = Item("replaced");
+    println(b.value.name);
+
+    l: Labeled = Labeled(Item("inherited"), "lbl");
+    l.touch();
+    l.item.bump();
+    println(l.label + ": " + l.item.name + " " + (l.item.n as string));
+
+    l2: Labeled = l;
+    l2.touch();
+    println(l.item.n);
+    println(l2.item.n);
+
+    l.item = Item("new");
+    println("end of main");
+}
+
+/* EXPECT
+boxed 2
+2
+boxed' 3
+drop Item boxed 2
+replaced
+lbl: inherited 2
+2
+3
+drop Item inherited 2
+end of main
+drop Item inherited' 3
+drop Item new 0
+drop Item boxed' 3
+drop Item replaced 0
+*/

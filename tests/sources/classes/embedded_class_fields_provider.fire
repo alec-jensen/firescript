@@ -1,0 +1,36 @@
+//@ helper
+// Provider for embedded_class_fields_imported.fire: exported classes whose class-typed fields
+// (one nested, one nullable, one generic) are embedded in their parents.
+import @firescript/std.io.println;
+
+export class Leaf
+{
+    public name: string;
+    public n: int32;
+
+    public fn bump(&mut this) -> void
+    {
+        this.n = this.n + 1;
+    }
+
+    fn copy(&this) -> Leaf
+    {
+        return Leaf(this.name + "'", this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop Leaf " + this.name + " " + (this.n as string));
+    }
+}
+
+export class Branch
+{
+    public leaf: Leaf;
+    public spare: Leaf?;
+}
+
+export class Holder<T>
+{
+    public held: T;
+}

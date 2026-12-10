@@ -220,6 +220,7 @@ The table below reflects the **current implementation status** of major language
 | Built-in `input()` function | Removed in 0.5.0 |
 | `enum` declarations, tag-only and named-data-payload variants (`Circle(float64 radius)`) | [IMPLEMENTED] |
 | Generic enums (`enum Option<T>`) | [PLANNED] |
+| Inline class storage (locals, parameters, returns, class fields embedded in their parent; elements, payloads, globals, generator frames) | locals/params/returns/fields [IMPLEMENTED]; elements, payloads, globals, generators [PLANNED] |
 | `unique class`, `copy` / `drop` hook declarations (parsed and checked; hooks not yet called) | [IN DEVELOPMENT] |
 | `match` expressions, statement and value-producing forms | [IMPLEMENTED] |
 | Explicit `move x` (reserved word; local or by-value parameter operand; `a = b` still moves owned values until implicit copy) | [IMPLEMENTED] |

@@ -1242,6 +1242,22 @@ class ASTToFIRConverter:
             return []
         return [type_map[tp] for tp in type_params]
 
+    def _field_type_for_null(self, owner_type: str, field: str) -> Optional[str]:
+        """The declared type of field `field` of the class `owner_type` (type arguments
+        substituted), as the expected type of a `null` stored into it; None if unknown."""
+        owner_type = owner_type.strip().rstrip("?").strip()
+        base = owner_type.split("<")[0]
+        field_type = next((ft for fname, ft in self._all_class_fields(base) if fname == field), None)
+        if field_type is None:
+            return None
+        if "<" in owner_type and owner_type.endswith(">"):
+            args = self._split_type_args(owner_type.split("<", 1)[1][:-1])
+            subst = dict(zip(self.class_generic_params.get(base, []), args))
+            bare = field_type.rstrip("?").strip()
+            if bare in subst:
+                field_type = subst[bare]
+        return field_type
+
     def _all_class_fields(self, class_name: str) -> list[tuple[str, str]]:
         """Fields of a class including inherited base-class fields."""
         fields: list[tuple[str, str]] = []
@@ -2015,6 +2031,9 @@ class ASTToFIRConverter:
                 None,
             )
             self._expected_type_str = self._expected_type_if_null(rhs, field_type)
+        elif lhs.node_type == NodeTypes.FIELD_ACCESS and self._is_null_literal(rhs):
+            # `o.f = null;` on a `C?`/`string?` field: the null takes the field's type.
+            self._expected_type_str = self._field_type_for_null(self._expr_type(lhs.children[0]), lhs.name)
         value = self._implicit_copy(rhs, self._convert_expression(rhs))
         self._expected_type_str = prev_expected
 
@@ -3334,6 +3353,13 @@ class ASTToFIRConverter:
                 if getattr(p, "is_nullable", False):
                     pt = f"{pt}?"
                 expected = pt
+            elif not has_constructor and self._is_null_literal(arg_node):
+                # Positional field initialization: a `null` takes its field's type.
+                plain_fields = [
+                    f for f in self._all_class_fields(base_name) if not f[0].endswith("__hasval")
+                ]
+                if i < len(plain_fields):
+                    expected = self._field_type_for_null(full_name, plain_fields[i][0])
             prev_expected = self._expected_type_str
             self._expected_type_str = self._expected_type_if_null(arg_node, expected)
             if (

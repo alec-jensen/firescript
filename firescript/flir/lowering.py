@@ -391,6 +391,9 @@ class _FuncCtx:
         self.borrowed_views: set[str] = set()
         # Struct of a by-value class return: the caller passes the destination (`__sret`).
         self.sret: Optional[str] = None
+        # id(fir LoadField) of an embedded class field -> (parent base address, offset of the
+        # field's presence flag): the value is an interior address of the parent.
+        self.interior: dict[int, tuple[FValue, int]] = {}
 
     def temp(self, prefix: str) -> str:
         self.temp_counter += 1
@@ -445,6 +448,9 @@ class FIRToFLIRLowering:
         self.generators_lowered: set[str] = set()
         # concrete struct name -> (TypeDef, type_map) for destructor generation
         self.struct_sources: dict[str, tuple[TypeDef, dict[str, str]]] = {}
+        # (class struct, field name) -> embedded child struct: a class-typed field stored inline
+        # in its parent with a presence flag (see "Embedded class fields").
+        self.embedded_fields: dict[tuple[str, str], str] = {}
 
     # ------------------------------------------------------------------
     # Types
@@ -614,7 +620,17 @@ class FIRToFLIRLowering:
         struct = FLIRStruct(struct_name, kind="class")
         self.flir.add_struct(struct)  # add before fields to allow self-reference via ptr
         for fname, ftype in self.class_fields_full(type_def):
-            struct.add_field(fname, self.lower_type(ftype, type_map), self.flir)
+            lowered = self.lower_type(ftype, type_map)
+            child = self._class_ptr_struct(lowered)
+            if child is not None:
+                # A class-typed field is embedded: the child's struct by value, then a presence
+                # flag (see "Embedded class fields"). Recursive classes are an error
+                # (FS-DECL-0053), so the child's layout is already complete here.
+                struct.add_field(fname, struct_type(child), self.flir)
+                struct.add_field(self._flag_name(fname), BOOL, self.flir)
+                self.embedded_fields[(struct_name, fname)] = child
+                continue
+            struct.add_field(fname, lowered, self.flir)
         struct.finalize()
         self.struct_sources[struct_name] = (type_def, type_map)
         return struct_name
@@ -923,12 +939,13 @@ class FIRToFLIRLowering:
     #   - dropping such a value runs `<S>__drop_in_place` (the hook and field drops) and frees
     #     nothing.
     #
-    # Fields, array and `ArrayList` elements, enum payloads, module-level variables and
-    # generator frames still hold a heap pointer (T-IF-05b-7b/7c): storing an inline value there
-    # moves it into a fresh heap object (`_to_heap`), and moving a module-level variable or a
-    # generator frame variable out moves its object back into a slot and frees it (`_unbox`).
-    # Reading such a place by value is always a copy (CopyInst), which produces a slot. Dropping
-    # a value read from such a place runs `<S>__destroy` (drop in place, then free).
+    # A class-typed field is embedded in its parent (see "Embedded class fields" below). Array
+    # and `ArrayList` elements, enum payloads, module-level variables and generator frames still
+    # hold a heap pointer (T-IF-05b-7c): storing an inline value there moves it into a fresh heap
+    # object (`_to_heap`), and moving a module-level variable or a generator frame variable out
+    # moves its object back into a slot and frees it (`_unbox`). Reading such a place by value is
+    # always a copy (CopyInst), which produces a slot. Dropping a value read from such a place
+    # runs `<S>__destroy` (drop in place, then free).
 
     def _class_ptr_struct(self, lowered: Optional[FLIRType]) -> Optional[str]:
         """The struct of a lowered type that is a (not trivially copyable) class pointer, else None."""
@@ -976,8 +993,9 @@ class FIRToFLIRLowering:
         return ctx.emit(SlotLoad(res, ptr_t))
 
     def _fir_heap_origin(self, fir_value: Value, ctx: _FuncCtx) -> bool:
-        """Whether a class value is a heap object owned by a container (a field, element, payload,
-        module-level variable or generator frame variable) rather than an inline value."""
+        """Whether a class value is a heap object owned by a container (an element, payload,
+        module-level variable or generator frame variable) rather than an inline value (a slot,
+        or an embedded field's interior address)."""
         if isinstance(fir_value, ParamValue):
             return ctx.frame_struct is not None  # a generator's parameters live in its frame
         if not isinstance(fir_value, FIRValue):
@@ -988,8 +1006,10 @@ class FIRToFLIRLowering:
         if isinstance(inst, MoveInst):
             operand = inst.operands[0]
             return self._fir_heap_origin(operand, ctx) and not self._moves_out_of_heap(operand, ctx)
-        if isinstance(inst, (LoadFieldInst, IndexArrayInst, ExtractPayloadFieldInst)):
+        if isinstance(inst, (IndexArrayInst, ExtractPayloadFieldInst)):
             return True
+        # (A class field is embedded in its parent: reading it yields an interior address, not
+        # a heap object.)
         if isinstance(inst, LoadVarInst):
             name = inst.name
             if name in ctx.class_locals:
@@ -1026,16 +1046,18 @@ class FIRToFLIRLowering:
         return self._when_non_null(value, ptr_t, ctx, work)
 
     def _to_heap(self, fir_value: Value, value: FValue, ctx: _FuncCtx) -> FValue:
-        """The value to store in a place that holds a heap pointer (a field, element, payload,
+        """The value to store in a place that holds a heap pointer (an element, payload,
         module-level variable or generator frame variable): an inline class value moves into a
-        fresh heap object; anything else (a heap object being handed over, a non-class value)
-        is stored as it is."""
+        fresh heap object (moved out of an embedded field, the field becomes absent); anything
+        else (a heap object being handed over, a non-class value) is stored as it is."""
         struct_name = self._class_struct_of(fir_value, ctx)
         if struct_name is None or self._fir_heap_origin(fir_value, ctx):
             return value
         if isinstance(value.instruction, ConstNull):
             return value
-        return self._box(value, struct_name, ctx)
+        boxed = self._box(value, struct_name, ctx)
+        self._clear_moved_out(fir_value, ctx)
+        return boxed
 
     def _unbox(self, value: FValue, struct_name: str, ctx: _FuncCtx) -> FValue:
         """Move a heap object's value into a fresh slot and free the object (null stays null)."""
@@ -1066,6 +1088,112 @@ class FIRToFLIRLowering:
             ctx.emit(SlotStore(presence, work(value)))  # a slot address is never null
             return
         ctx.emit(SlotStore(presence, self._when_non_null(value, ptr_to(struct_name), ctx, work)))
+
+    # ------------------------------------------------------------------
+    # Embedded class fields
+    # ------------------------------------------------------------------
+    #
+    # A class-typed field whose class is not trivially copyable is embedded in its parent's
+    # struct: the child's struct by value at the field's offset, followed by a presence flag
+    # `<field>__has` (bool). The flag plays the part the null pointer played for a heap field:
+    # it is false in a freshly zeroed object (a constructor that has not set the field yet), for
+    # a `C?` field holding null, and after the value was moved out. So:
+    #
+    #   - reading the field yields the interior address `parent + offset` (a borrow, a receiver
+    #     and `&mut` use it in place; a by-value read is a CopyInst, which copies into a slot),
+    #     or null while its flag is false (a FIR field type does not record `?`, so every read
+    #     checks the flag, exactly as every heap field read could see a null pointer);
+    #   - storing moves the value's bytes in and sets the flag (null clears it); a field
+    #     assignment first drops the old value in place (constructors see a clear flag);
+    #   - the parent's drop and copy run the child's `drop_in_place` / `copy_into` at the
+    #     offset when the flag is set.
+    #
+    # The flag is not needed for trivially copyable children (they cannot be null: a class used
+    # as `C?` is never trivially copyable, `TypeDef.nullable_used`), which stay plain struct
+    # fields as before.
+
+    @staticmethod
+    def _flag_name(fname: str) -> str:
+        return f"{fname}__has"
+
+    def _raw_addr_at(self, base: FValue, offset: int, ctx: "_FuncCtx") -> FValue:
+        """`base + offset` as a raw pointer (also for offset 0: an embedded value at the start
+        of its parent is not the parent)."""
+        return ctx.emit(PtrAdd(base, ctx.emit(ConstInt(str(offset), I64)), 1))
+
+    def _embedded_layout(self, struct_name: str, fname: str) -> Optional[tuple[str, int, int]]:
+        """(child struct, field offset, flag offset) of an embedded field, else None."""
+        child = self.embedded_fields.get((struct_name, fname))
+        if child is None:
+            return None
+        struct = self.flir.struct(struct_name)
+        return child, struct.field(fname)[2], struct.field(self._flag_name(fname))[2]
+
+    def _interior_source(self, fir_value: Value, ctx: "_FuncCtx") -> Optional[tuple[FValue, int]]:
+        """(parent base, flag offset) when the value is the interior address of an embedded field."""
+        while isinstance(fir_value, FIRValue) and isinstance(fir_value.instruction, BorrowInst):
+            fir_value = fir_value.instruction.operands[0]
+        if isinstance(fir_value, FIRValue):
+            return ctx.interior.get(id(fir_value.instruction))
+        return None
+
+    def _clear_moved_out(self, fir_value: Value, ctx: "_FuncCtx") -> None:
+        """A value moved out of an embedded field leaves the field absent."""
+        source = self._interior_source(fir_value, ctx)
+        if source is not None:
+            base, flag_off = source
+            ctx.emit(Store(BOOL, base, flag_off, ctx.emit(ConstBool(False))))
+
+    def _drop_embedded(self, base: FValue, child: str, offset: int, flag_off: int, ctx: "_FuncCtx") -> None:
+        """Drop the embedded value at `base + offset` in place when its flag is set (the flag
+        itself is left to the caller)."""
+        if not self._struct_needs_destructor(child):
+            return
+        present = ctx.emit(Load(BOOL, base, flag_off))
+        drop_block = ctx.func.new_block()
+        join = ctx.func.new_block()
+        ctx.emit(Br(present, drop_block.id, join.id))
+        ctx.block = drop_block
+        ctx.emit(Call(self.ensure_drop_in_place(child), [self._raw_addr_at(base, offset, ctx)], VOID))
+        ctx.emit(Jmp(join.id))
+        ctx.block = join
+
+    def _store_embedded(
+        self, base: FValue, struct_name: str, fname: str, fir_value: Value, value: FValue,
+        ctx: "_FuncCtx", drop_old: bool,
+    ) -> None:
+        """Move a class value into the embedded field `fname` of the object at `base` (null
+        clears the field). `drop_old` drops the field's old value in place first."""
+        child, offset, flag_off = self._embedded_layout(struct_name, fname)
+        if drop_old:
+            self._drop_embedded(base, child, offset, flag_off, ctx)
+        if isinstance(value.instruction, ConstNull):
+            ctx.emit(Store(BOOL, base, flag_off, ctx.emit(ConstBool(False))))
+            return
+        # A heap object handed over (a module-level or generator frame value, never copied
+        # here): its bytes move in and its shell is released.
+        from_heap = self._fir_heap_origin(fir_value, ctx)
+
+        def move_in() -> None:
+            self._move_bytes(self._raw_addr_at(base, offset, ctx), value, child, ctx)
+            if from_heap:
+                self.rt_call("fs_rt_free", [value], VOID, ctx)
+                ctx.block.instructions[-1].metadata["shallow_free"] = True
+            ctx.emit(Store(BOOL, base, flag_off, ctx.emit(ConstBool(True))))
+
+        if isinstance(value.instruction, SlotAddr):
+            move_in()  # a slot address is never null
+        else:
+            ctx.emit(Store(BOOL, base, flag_off, ctx.emit(ConstBool(False))))
+            non_null = ctx.emit(BinOp("ne", PTR, value, ctx.emit(ConstNull()), BOOL))
+            work_block = ctx.func.new_block()
+            join = ctx.func.new_block()
+            ctx.emit(Br(non_null, work_block.id, join.id))
+            ctx.block = work_block
+            move_in()
+            ctx.emit(Jmp(join.id))
+            ctx.block = join
+        self._clear_moved_out(fir_value, ctx)
 
     def lower_function(self, fir_func: FIRFunction, type_map: dict[str, str], lowered_name: str) -> None:
         self._cur_type_map = type_map
@@ -1991,8 +2119,9 @@ class FIRToFLIRLowering:
         struct = self.flir.struct(struct_name)
         is_inline = self.is_inline_class_str(class_str)
 
-        # A class-typed field holds a heap pointer (T-IF-05b-7b embeds it).
-        args = [self._to_heap(op, self.val(op, ctx), ctx) for op in inst.operands]
+        type_def, _ = self.struct_sources[struct_name]
+        field_names = [fname for fname, _t in self.class_fields_full(type_def)]
+        args = [self.val(op, ctx) for op in inst.operands]
 
         if is_inline:
             slot = ctx.temp("agg")
@@ -2000,17 +2129,23 @@ class FIRToFLIRLowering:
             base = ctx.emit(SlotAddr(slot, struct_name))
             zero_total = ctx.emit(ConstInt(str(struct.size), I64))
             self.rt_call("fs_rt_zero_memory", [base, zero_total], VOID, ctx)
-            for (fname, ftype, offset), value in zip(struct.fields, args):
+            for fname, value in zip(field_names, args):
+                _, ftype, offset = struct.field(fname)
                 ctx.emit(Store(ftype, base, offset, value))
             self.set_val(inst, ctx.emit(SlotLoad(slot, struct_type(struct_name))), ctx)
             return
 
-        # Not trivially copyable: constructed in a fresh temporary slot (see "Inline class values").
+        # Not trivially copyable: constructed in a fresh temporary slot (see "Inline class values");
+        # a class-typed field argument moves into the embedded field (see "Embedded class fields").
         ptr = self._new_obj_slot(struct_name, ctx)
         self.rt_call("fs_rt_zero_memory", [ptr, ctx.emit(ConstInt(str(struct.size), I64))], VOID, ctx)
         ptr = ctx.emit(SlotAddr(ptr.instruction.name, struct_name))
-        for (fname, ftype, offset), value in zip(struct.fields, args):
-            ctx.emit(Store(ftype, ptr, offset, value))
+        for fname, op, value in zip(field_names, inst.operands, args):
+            if (struct_name, fname) in self.embedded_fields:
+                self._store_embedded(ptr, struct_name, fname, op, value, ctx, drop_old=False)
+                continue
+            _, ftype, offset = struct.field(fname)
+            ctx.emit(Store(ftype, ptr, offset, self._to_heap(op, value, ctx)))
         self.set_val(inst, ptr, ctx)
 
     def lower_construct_variant(self, inst: ConstructVariantInst, ctx: _FuncCtx) -> None:
@@ -2071,13 +2206,37 @@ class FIRToFLIRLowering:
     def lower_load_field(self, inst: LoadFieldInst, ctx: _FuncCtx) -> None:
         obj_value = self.val(inst.operands[0], ctx)
         base, struct_name = self._object_base(inst.operands[0], obj_value, ctx)
+        embedded = self._embedded_layout(struct_name, inst.field)
+        if embedded is not None:
+            # An embedded class field: its interior address (see "Embedded class fields").
+            child, offset, flag_off = embedded
+            ctx.interior[id(inst)] = (base, flag_off)
+            ptr_t = ptr_to(child)
+            res = ctx.temp("fld")
+            self.ensure_slot(res, ptr_t, ctx)
+            ctx.emit(SlotStore(res, ctx.emit(ConstNull())))
+            present = ctx.emit(Load(BOOL, base, flag_off))
+            some = ctx.func.new_block()
+            join = ctx.func.new_block()
+            ctx.emit(Br(present, some.id, join.id))
+            ctx.block = some
+            ctx.emit(SlotStore(res, self._raw_addr_at(base, offset, ctx)))
+            ctx.emit(Jmp(join.id))
+            ctx.block = join
+            self.set_val(inst, ctx.emit(SlotLoad(res, ptr_t)), ctx)
+            return
         _, ftype, offset = self.flir.struct(struct_name).field(inst.field)
         self.set_val(inst, ctx.emit(Load(ftype, base, offset)), ctx)
 
     def lower_store_field(self, inst: StoreFieldInst, ctx: _FuncCtx) -> None:
         obj_value = self.val(inst.operands[0], ctx)
-        value = self._to_heap(inst.operands[1], self.val(inst.operands[1], ctx), ctx)
+        value = self.val(inst.operands[1], ctx)
         base, struct_name = self._object_base(inst.operands[0], obj_value, ctx)
+        if (struct_name, inst.field) in self.embedded_fields:
+            # Assigning an embedded class field drops its old value in place first.
+            self._store_embedded(base, struct_name, inst.field, inst.operands[1], value, ctx, drop_old=True)
+            return
+        value = self._to_heap(inst.operands[1], value, ctx)
         _, ftype, offset = self.flir.struct(struct_name).field(inst.field)
         ctx.emit(Store(ftype, base, offset, value))
 
@@ -2335,6 +2494,12 @@ class FIRToFLIRLowering:
         if any(td.drop_hook for td in self._class_chain(type_def)):
             return True  # a drop hook (own or a base class's) must run when the value is dropped
         for fname, ftype in self.class_fields_full(type_def):
+            embedded = self.embedded_fields.get((struct_name, fname))
+            if embedded is not None:
+                # An embedded value needs dropping only if its own class does.
+                if self._struct_needs_destructor(embedded):
+                    return True
+                continue
             concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
             if self._type_str_is_owned(concrete):
                 return True
@@ -2463,7 +2628,7 @@ class FIRToFLIRLowering:
 
     def ensure_destructor(self, struct_name: str) -> str:
         """Generate (once) and return the destructor for a concrete class held in a heap object
-        (a field, element, payload, module-level or generator frame variable): drop the value in
+        (an element, payload, module-level or generator frame variable): drop the value in
         place, then free the object. Null (a `C?` holding null) is a no-op."""
         if struct_name in self.destructors:
             return self.destructors[struct_name]
@@ -2529,6 +2694,13 @@ class FIRToFLIRLowering:
                 ctx.emit(Call(hook_fn, [self_for_hook], VOID))
                 continue
             _, fname, ftype = step
+            embedded = self._embedded_layout(struct_name, fname)
+            if embedded is not None:
+                # An embedded class value: drop it in place at its offset when present.
+                child, offset, flag_off = embedded
+                self_val = ctx.emit(SlotLoad("self", ptr_to(struct_name)))
+                self._drop_embedded(self_val, child, offset, flag_off, ctx)
+                continue
             concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
             if not self._type_str_is_owned(concrete):
                 continue
@@ -2960,6 +3132,25 @@ class FIRToFLIRLowering:
 
         owns = type_def.array_length_fields  # `@owns_elements` array field -> its length field
         for fname, ftype in self.class_fields_full(type_def):
+            embedded = self._embedded_layout(struct_name, fname)
+            if embedded is not None:
+                # An embedded class value: copy the flag, and the value through its own
+                # copy_into (its `copy` hook, if it has one) when present.
+                child, offset, flag_off = embedded
+                present = ctx.emit(Load(BOOL, src(), flag_off))
+                ctx.emit(Store(BOOL, dst(), flag_off, present))
+                copy_block = func.new_block()
+                join = func.new_block()
+                ctx.emit(Br(present, copy_block.id, join.id))
+                ctx.block = copy_block
+                ctx.emit(Call(
+                    self.ensure_copy_into(child),
+                    [self._raw_addr_at(dst(), offset, ctx), self._raw_addr_at(src(), offset, ctx)],
+                    VOID,
+                ))
+                ctx.emit(Jmp(join.id))
+                ctx.block = join
+                continue
             concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
             _, lowered_ftype, offset = struct.field(fname)
             length = capacity = None
@@ -3054,6 +3245,13 @@ class FIRToFLIRLowering:
             return
         value = self.val(operand, ctx)
         class_struct = self._class_struct_of(operand, ctx)
+        interior = self._interior_source(operand, ctx)
+        if class_struct is not None and interior is not None:
+            # An embedded field's value: drop it in place and mark the field absent.
+            if self._struct_needs_destructor(class_struct):
+                ctx.emit(Call(self.ensure_drop_in_place(class_struct), [value], VOID))
+            self._clear_moved_out(operand, ctx)
+            return
         if class_struct is not None and not self._fir_heap_origin(operand, ctx):
             # An inline value (a local, a by-value parameter, a temporary): drop it in place.
             if self._struct_needs_destructor(class_struct):

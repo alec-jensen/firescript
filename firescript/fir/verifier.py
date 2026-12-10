@@ -696,7 +696,9 @@ class _FunctionVerifier:
             self.emit("FIRV-T7", f"class '{class_name}' has no field '{inst.field}'", block, index, inst)
         elif _is_generic_param(field_type, set(type_def.generic_params)):
             pass  # field's declared type is the class's own unresolved generic parameter
-        elif value_t is not None and value_t != field_type:
+        elif value_t is not None and not _type_assignable(value_t, field_type):
+            # (Assignable, not equal: a `string?`/`C?` field keeps a plain FIR type, as a
+            # nullable parameter does, so a nullable value such as `null` may be stored in it.)
             self.emit("FIRV-T7", f"StoreField value type '{value_t.render()}' does not match field type '{field_type.render()}'", block, index, inst)
 
     def _resolve_field_type(self, type_def: TypeDef, field: str) -> Optional[FIRType]:

@@ -52,8 +52,9 @@ def test_trivially_copyable_class_is_a_bitwise_copy():
 
 
 def test_class_nested_in_another_copies_through_its_own_helper():
-    # Tag has a string field, so it is not trivially copyable: it lives on the heap and the
-    # holder's copy calls Tag's own copy helper for that field.
+    # Tag has a string field, so it is not trivially copyable: it is embedded in the holder
+    # (T-IF-05b-7b) and the holder's copy calls Tag's own copy_into at the field's offset
+    # (not the heap `__copy_Tag`).
     tag = TypeDef("Tag", fields=[("text", STRING)])
     holder = TypeDef("Holder", fields=[("tag", make_simple("Tag")), ("n", INT32)])
     lowering = _lowering_with(tag, holder)
@@ -61,7 +62,8 @@ def test_class_nested_in_another_copies_through_its_own_helper():
     struct = lowering.ensure_struct("Holder", [])
     name = lowering.ensure_copy_into(struct)
     callees = _callees(lowering, name)
-    t.require(any(c.startswith("__copy_Tag") for c in callees), callees)
+    t.require("__copy_into_Tag" in callees, callees)
+    t.require(not any(c.startswith("__copy_Tag") for c in callees), callees)
 
 
 def test_class_of_primitives_is_inline_per_instantiation():
