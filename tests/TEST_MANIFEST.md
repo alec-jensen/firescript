@@ -454,6 +454,7 @@ Each heading below is a directory under `tests/sources/`.
 - **generators_regression_return_from_for_in.fire** - Regression: `return` out of a for-in over a generator (previously FIRV-O3), `break` out of a nested for-in inside a generator, repeated in a loop
 - **generators_regression_by_value_argument_copy.fire** - Regression: a by-value argument to a generator is copied (class with copy/drop hook counters, `move` variant, generic `T`, string, `ArrayList`, array); the caller's original is unchanged and every value is dropped exactly once (previously a bitwise duplicate / shared storage with double drops)
 - **generators_regression_stored_in_variable.fire** - Regression: a generator stored in a variable (module level, function local, nested scope) is dropped at the end of its scope (previously FIRV-O3)
+- **generators_regression_break_owned_yield.fire** - Regression: `break`/`continue` out of a for-in over a generator yielding a class or string drop the current element once, and moving it out of the loop variable does not drop it again (drop/copy hook counters; previously FIRV-O3 / double drop)
 - **generators_drop_end_of_scope.fire** - Locals of a generator body are dropped at the end of their scope (a loop body's guard each iteration after resuming past `yield`, every live guard on `return` and at the end of the body)
 
 ### `enums/`

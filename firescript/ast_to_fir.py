@@ -2265,36 +2265,32 @@ class ASTToFIRConverter:
         gen_in_body = self.builder.load_var(gen_local, gen_type)
         element = self.builder.gen_value(gen_in_body, elem_type)
         loop_local = self._declare(loop_var, loop_var_type_str, False, None)
-        self.builder.declare_local(loop_local, self._fir_type(loop_var_type_str), element)
+        loop_local_type = self._fir_type(loop_var_type_str)
+        self.builder.declare_local(loop_local, loop_local_type, element)
 
-        self.loop_stack.append((header.id, exit_block.id, None))
+        # `loop_local` is declared directly here, bypassing the preprocessor's
+        # owned-local drop insertion (preprocessor.py's FOR_IN_STATEMENT handling
+        # skips the loop variable itself), so an Owned yielded value is dropped
+        # here: at the end of each iteration and on break/continue (through the
+        # loop_stack cleanup entry, _drop_loop_cleanup), except on a path that
+        # moved it out -- the same per-path scheme as a for-in-string loop
+        # (_convert_for_in_string_body; its target block here is the header).
+        loop_cleanup = (loop_local, loop_local_type, loop_var) if loop_local_type.is_owned() else None
+        self.loop_stack.append((header.id, exit_block.id, loop_cleanup))
         self._active_generators.append((gen_local, gen_type))
-        if body.node_type == NodeTypes.SCOPE:
-            self._convert_statements(body.children)
+        if loop_cleanup is not None:
+            body_stmts = list(body.children) if body.node_type == NodeTypes.SCOPE else [body]
+            self._convert_for_in_string_body(body_stmts, 0, loop_var, loop_local, loop_local_type, header.id)
         else:
-            self._convert_statement(body)
+            if body.node_type == NodeTypes.SCOPE:
+                self._convert_statements(body.children)
+            else:
+                self._convert_statement(body)
+            if not self.builder.current_block.is_terminated():
+                self.builder.jump(header.id)
         self._active_generators.pop()
         self.loop_stack.pop()
         self._pop_scope()
-        if not self.builder.current_block.is_terminated():
-            # `loop_local` is declared directly here (line ~1454), bypassing
-            # the preprocessor's usual owned-local auto-drop insertion --
-            # preprocessor.py's FOR_IN_STATEMENT handling explicitly skips
-            # the loop variable itself, trusting codegen to manage it (see
-            # its comment there). Every existing for-in-over-generator test
-            # only yields a primitive type (int32), so dropping a fresh value
-            # each iteration was never needed until a generator yielding an
-            # Owned type (e.g. ArrayList<T>'s `enumerate` yielding Pair<int32,T>)
-            # exposed it as a real gap (FIRV-O3: unconsumed on the loop-back
-            # path). Only the normal fallthrough path is handled -- break/
-            # continue out of a for-in-over-generator loop with an Owned
-            # yield type remains an unhandled case, same as it was before
-            # this fix (no existing test exercises it).
-            loop_local_fir_type = self._fir_type(loop_var_type_str)
-            if loop_local_fir_type.is_owned():
-                loop_final = self.builder.load_var(loop_local, loop_local_fir_type)
-                self.builder.drop(loop_final)
-            self.builder.jump(header.id)
 
         self.builder.position_at(exit_block)
         # __gen_<var> is always a fresh generator object (the collection
