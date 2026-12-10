@@ -531,7 +531,7 @@ fixed on the way (module-level drops exposed it): a class `__destroy` ran on a n
 destruction of inline locals can hang off the same points; the per-branch moved-binding drop is still a whole-value
 drop; module-level variables are now dropped (a nullable-class global that was never initialized is a null drop).
 
-##### T-IF-05b-7a: Inline class layout: locals, parameters, returns (M, riskiest) — `done (uncommitted)`
+##### T-IF-05b-7a: Inline class layout: locals, parameters, returns (M, riskiest) — `done (1325566)`
 
 Depends on: T-IF-05b-6. Start with an audit of std and tests for recursive classes and class-typed
 `T?`/`null` (see decisions above). Class locals and parameters live in slots; by-value parameters
