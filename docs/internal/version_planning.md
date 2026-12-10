@@ -465,7 +465,7 @@ T-IF-05b-5: copyable-class reads are still bitwise (no CopyInst); `HashMap`/`Set
 (switch to `Pair`); the preprocessor's `_generic_class_copyable` and the `copyable` checks in `_implicit_copy` /
 `is_owned()` are what to delete.
 
-##### T-IF-05b-5: Remove `copyable` (M) — `done (uncommitted)`
+##### T-IF-05b-5: Remove `copyable` (M) — `done (d03a8d3)`
 
 Depends on: T-IF-05b-4b. Delete the keyword, `CopyablePair`/`CopyableOption`/`CopyableResult` and the
 "borrowing is only allowed for Owned types" rule (also for primitives and arrays). Interim layout
