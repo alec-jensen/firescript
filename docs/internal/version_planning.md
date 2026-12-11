@@ -583,7 +583,7 @@ Existing expectations changed: none (EXPECT blocks); FLIR snapshots regenerated 
 slot instead of `fs_rt_alloc_zeroed`, locals become `<name>`/`<name>__p` slot pairs with `fs_rt_mem_copy` moves and
 null guards, `__destroy` splits into `__drop_in_place` + free, field stores box, renumbering. `tests/python/flir/test_owns_elements_destructor.py` now looks for the element loop in `<S>__drop_in_place` (the list in it is a local, so no `__destroy` is generated).
 
-##### T-IF-05b-7b: Inline class layout: fields (M) — `done (uncommitted)`
+##### T-IF-05b-7b: Inline class layout: fields (M) — `done (962c134)`
 
 Depends on: T-IF-05b-7a. Class fields are embedded in their parent; copy and drop in place.
 **Done:** the suite passes; nested-class allocation-count test.
