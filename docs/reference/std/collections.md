@@ -64,6 +64,9 @@ println(v.size());   // 2
 `ArrayList<T>` itself always needs cleanup. Its destructor always frees its own backing buffer,
 and (via a compiler-internal `@owns_elements` mechanism) also drops each live element
 first when `T` itself needs cleanup (a `string`, an array, an enum, or a class that is not plain data) [IMPLEMENTED].
+Class elements are stored inside the buffer itself, not in an allocation each [IMPLEMENTED]: an
+`ArrayList<Doc>` (and a `HashMap` or `Set` of class values) allocates only its buffer, and growing
+it moves the elements to the bigger buffer without running their `copy` or `drop` hooks.
 
 Reading an element by value **copies it** [IMPLEMENTED]: `get(i)` (and `enumerate<T>`, which calls
 `get()`) returns an independent copy, so the list keeps its own element and drops it exactly once

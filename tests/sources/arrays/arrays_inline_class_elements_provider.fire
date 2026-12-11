@@ -1,0 +1,34 @@
+//@ helper
+// Provider for arrays_inline_class_elements_imported.fire: an exported class with copy and drop
+// hooks, and an exported generator yielding it.
+import @firescript/std.io.println;
+
+export class Leaf
+{
+    public name: string;
+    public n: int32;
+
+    public fn bump(&mut this) -> void
+    {
+        this.n = this.n + 1;
+    }
+
+    fn copy(&this) -> Leaf
+    {
+        return Leaf(this.name + "'", this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        println("drop " + this.name + " " + (this.n as string));
+    }
+}
+
+export fn leaves(prefix: string, count: int32) -> generator<Leaf>
+{
+    i: int32 = 0;
+    while (i < count) {
+        yield Leaf(prefix + (i as string), i);
+        i = i + 1;
+    }
+}

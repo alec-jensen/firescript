@@ -1,0 +1,135 @@
+// A fixed array of class values stores its elements inline, one after another (T-IF-05b-7c): an
+// element read is the element itself, so `arr[i].bump()` and a `&mut` borrow change it in place,
+// while a by-value read copies; storing an element drops the value it replaces; copying the array
+// copies every element; and dropping the array drops every element exactly once, in index order
+// (`live` is 0).
+import @firescript/std.io.println;
+
+made: int32 = 0;
+drops: int32 = 0;
+
+class Counter
+{
+    public name: string;
+    public n: int32;
+
+    public fn Counter(&mut this, name: string, n: int32)
+    {
+        this.name = name;
+        this.n = n;
+        made = made + 1;
+    }
+
+    public fn bump(&mut this) -> void
+    {
+        this.n = this.n + 1;
+    }
+
+    fn copy(&this) -> Counter
+    {
+        return Counter(this.name + "'", this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+        println("drop " + this.name + " " + (this.n as string));
+    }
+}
+
+fn report(label: string) -> void
+{
+    println(label + " live=" + ((made - drops) as string));
+}
+
+fn twice(&mut c: Counter) -> void
+{
+    c.bump();
+    c.bump();
+}
+
+fn sum(items: Counter[]) -> int32
+{
+    s: int32 = 0;
+    for (c: Counter in items) {
+        s = s + c.n;
+    }
+    items[0].bump();
+    return s;
+}
+
+fn names(&items: Counter[]) -> string
+{
+    text: string = "";
+    for (c: Counter in items) {
+        text = text + c.name;
+    }
+    return text;
+}
+
+fn pair() -> Counter[]
+{
+    made2: Counter[2] = [Counter("p", 1), Counter("q", 2)];
+    return made2;
+}
+
+fn elements() -> void
+{
+    arr: Counter[3] = [Counter("a", 1), Counter("b", 2), Counter("c", 3)];
+    arr[1].bump();
+    twice(arr[1]);
+    println(arr[1].n);
+    t: Counter = arr[0];
+    t.bump();
+    println(arr[0].n);
+    println(t.n);
+    arr[2] = Counter("z", 26);
+    println(names(arr));
+    println(arr[-1].n);
+}
+
+fn copies() -> void
+{
+    arr: Counter[2] = [Counter("a", 1), Counter("b", 2)];
+    other: Counter[2] = arr;
+    other[0].bump();
+    println(arr[0].n);
+    println(other[0].n);
+    println(sum(arr));
+    println(arr[0].n);
+    p: Counter[] = pair();
+    println(names(p));
+}
+
+elements();
+report("elements");
+copies();
+report("copies");
+
+/* EXPECT
+5
+1
+2
+drop c 3
+abz
+26
+drop a' 2
+drop a 1
+drop b 5
+drop z 26
+elements live=0
+1
+2
+drop a' 2
+drop b' 2
+3
+1
+pq
+drop p 1
+drop q 2
+drop a' 2
+drop b' 2
+drop a 1
+drop b 2
+copies live=0
+*/

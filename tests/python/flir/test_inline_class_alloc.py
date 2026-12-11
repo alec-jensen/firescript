@@ -6,7 +6,12 @@ sources are the run tests that show the same programs' behaviour end to end
 Since T-IF-05b-7b a class-typed field is embedded in its parent, so constructing, copying, reading,
 mutating, reassigning and dropping a class with class-typed fields (nested three deep, generic,
 inherited, nullable) allocates nothing per field either (tests/sources/classes/embedded_class_fields*.fire,
-tests/sources/nullable/nullable_class_field_embedded.fire)."""
+tests/sources/nullable/nullable_class_field_embedded.fire). Since T-IF-05b-7c array and buffer elements,
+generator frame variables and yielded values are inline too: an array of class values is one
+allocation (its buffer), an `ArrayList<C>` allocates only its buffer (on construction and growth),
+and generators allocate nothing per value (tests/sources/arrays/arrays_inline_class_elements.fire,
+tests/sources/std/collections/arraylist_inline_class_elements.fire,
+tests/sources/generators/generators_inline_class_values.fire)."""
 from __future__ import annotations
 
 import logging
@@ -139,3 +144,59 @@ def test_class_fields_are_embedded_in_the_parent_struct():
     t.require(mid_t["mid"].kind == "struct" and mid_t["mid"].struct_name == "Mid", outer.fields)
     t.require("mid__has" in mid_t, outer.fields)
     t.require(outer.size > flir.struct("Mid").size, (outer.size, flir.struct("Mid").size))
+
+
+# (category.test name, lowered function, allocations allowed: the buffers themselves)
+_CELL_CASES = [
+    # a fixed array of class values: the literal's buffer, nothing per element
+    ("arrays.arrays_inline_class_elements", "elements", 1),
+    ("arrays.arrays_inline_class_elements", "copies", 1),
+    ("arrays.arrays_inline_class_elements", "pair", 1),
+    ("arrays.arrays_inline_class_elements", "sum", 0),
+    ("arrays.arrays_inline_class_elements", "names", 0),
+    ("arrays.arrays_inline_class_elements", "__copy_arr_Counter", 1),
+    # ArrayList<C>: one buffer on construction and on each growth, nothing per element
+    ("std/collections.arraylist_inline_class_elements", "run", 0),
+    ("std/collections.arraylist_inline_class_elements", "show", 0),
+    ("std/collections.arraylist_inline_class_elements", "ArrayList__ArrayList__Counter", 1),
+    ("std/collections.arraylist_inline_class_elements", "ArrayList__add__Counter", 1),
+    ("std/collections.arraylist_inline_class_elements", "ArrayList__get__Counter", 0),
+    ("std/collections.arraylist_inline_class_elements", "ArrayList__set__Counter", 0),
+    ("std/collections.arraylist_inline_class_elements", "ArrayList__removeLast__Counter", 0),
+    ("std/collections.arraylist_inline_class_elements", "ArrayList__Counter__drop_in_place", 0),
+    ("std/collections.arraylist_inline_class_elements", "__copy_into_ArrayList__Counter", 0),
+    # generators taking, holding and yielding class values, and their consumers
+    ("generators.generators_inline_class_values", "run", 0),
+    ("generators.generators_inline_class_values", "counters__init", 0),
+    ("generators.generators_inline_class_values", "counters__next", 0),
+    ("generators.generators_inline_class_values", "relay__init", 0),
+    ("generators.generators_inline_class_values", "relay__next", 0),
+    ("generators.generators_inline_class_values", "peek__next", 0),
+    ("generators.generators_inline_class_values", "enumerate__Counter__next", 0),
+]
+
+
+@t.params(_CELL_CASES)
+def test_inline_elements_and_generator_values_do_not_allocate_per_value(case):
+    test, name, allowed = case
+    category, stem = test.split(".", 1)
+    flir = _lower(f"tests/sources/{category}/{stem}.fire")
+    func = _function(flir, name)
+    allocations = _allocations(func)
+    t.require(len(allocations) == allowed, f"{name} allocates {allocations}, expected {allowed}")
+
+
+def test_array_elements_are_cells_of_the_class_struct():
+    flir = _lower("tests/sources/arrays/arrays_inline_class_elements.fire")
+    cell = flir.struct("__cell_Counter")
+    fields = {n: (ft, o) for n, ft, o in cell.fields}
+    t.require(fields["value"][0].kind == "struct" and fields["value"][0].struct_name == "Counter", cell.fields)
+    t.require(fields["has"][1] >= flir.struct("Counter").size, cell.fields)
+
+
+def test_generator_frame_holds_class_values_inline():
+    flir = _lower("tests/sources/generators/generators_inline_class_values.fire")
+    frame = flir.struct("__gen_counters")
+    fields = {n: ft for n, ft, _o in frame.fields}
+    t.require(fields["base"].kind == "struct" and fields["base"].struct_name == "Counter", frame.fields)
+    t.require("base__has" in fields, frame.fields)

@@ -1,0 +1,91 @@
+// An `ArrayList` of class values keeps its elements inline in one buffer (T-IF-05b-7c): `add` and
+// `set` move a value in (`set` drops the one it replaces), `get` copies one out, `removeLast`
+// copies the last one out and drops the original, growth moves the elements to a bigger buffer
+// byte for byte (no copy or drop hook runs), copying the list copies each element, and dropping
+// the list drops each element exactly once. The list stays intact throughout (`live` ends at 0).
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+made: int32 = 0;
+copies: int32 = 0;
+drops: int32 = 0;
+
+class Counter
+{
+    public name: string;
+    public n: int32;
+
+    public fn Counter(&mut this, name: string, n: int32)
+    {
+        this.name = name;
+        this.n = n;
+        made = made + 1;
+    }
+
+    fn copy(&this) -> Counter
+    {
+        copies = copies + 1;
+        return Counter(this.name + "'", this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn report(label: string) -> void
+{
+    println(label + " made=" + (made as string) + " copies=" + (copies as string) + " live=" + ((made - drops) as string));
+}
+
+fn show(&l: ArrayList<Counter>) -> void
+{
+    text: string = "";
+    i: int32 = 0;
+    while (i < l.size()) {
+        c: Counter = l.get(i);
+        text = text + c.name + "=" + (c.n as string) + " ";
+        i = i + 1;
+    }
+    println(text);
+}
+
+fn run() -> void
+{
+    l: ArrayList<Counter> = ArrayList<Counter>();
+    i: int32 = 0;
+    while (i < 9) {
+        l.add(Counter("c" + (i as string), i));
+        i = i + 1;
+    }
+    report("added");
+    g: Counter = l.get(3);
+    g.n = 300;
+    println(g.name + " " + (g.n as string));
+    l.set(4, Counter("four", 44));
+    last: Counter = l.removeLast();
+    println(last.name + " " + (last.n as string));
+    println(l.size());
+    show(l);
+    copy: ArrayList<Counter> = l;
+    copy.set(0, Counter("zero", 0));
+    show(l);
+    show(copy);
+    report("copied");
+}
+
+run();
+report("end");
+
+/* EXPECT
+added made=9 copies=0 live=9
+c3' 300
+c8' 8
+8
+c0'=0 c1'=1 c2'=2 c3'=3 four'=44 c5'=5 c6'=6 c7'=7
+c0'=0 c1'=1 c2'=2 c3'=3 four'=44 c5'=5 c6'=6 c7'=7
+zero'=0 c1''=1 c2''=2 c3''=3 four''=44 c5''=5 c6''=6 c7''=7
+copied made=45 copies=34 live=18
+end made=45 copies=34 live=0
+*/

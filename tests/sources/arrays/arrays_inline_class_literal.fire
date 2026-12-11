@@ -1,0 +1,80 @@
+// Array literals of class values (T-IF-05b-7c): each element moves into the array's inline
+// storage. A literal iterated directly or passed by value is a temporary owned by the loop or the
+// callee and dropped with its elements; a literal of a class with an embedded class field keeps
+// the field inside the element; a module-level array is dropped (with its elements) at the end
+// of the program.
+import @firescript/std.io.println;
+
+drops: int32 = 0;
+
+class Tag
+{
+    public label: string;
+
+    fn copy(&this) -> Tag
+    {
+        return Tag(this.label + "'");
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+        println("drop tag " + this.label);
+    }
+}
+
+class Item
+{
+    public tag: Tag;
+    public n: int32;
+
+    public fn grow(&mut this) -> void
+    {
+        this.n = this.n * 10;
+        this.tag.label = this.tag.label + "!";
+    }
+}
+
+shared: Item[2] = [Item(Tag("g1"), 1), Item(Tag("g2"), 2)];
+
+fn total(items: Item[]) -> int32
+{
+    s: int32 = 0;
+    for (it: Item in items) {
+        s = s + it.n;
+    }
+    return s;
+}
+
+fn run() -> void
+{
+    for (it: Item in [Item(Tag("t1"), 1), Item(Tag("t2"), 2)]) {
+        println(it.tag.label);
+    }
+    println(total([Item(Tag("v1"), 3), Item(Tag("v2"), 4)]));
+    local: Item[2] = [Item(Tag("l1"), 5), Item(Tag("l2"), 6)];
+    local[0].grow();
+    println(local[0].tag.label + " " + (local[0].n as string));
+    shared[1].grow();
+    println(shared[1].tag.label);
+}
+
+run();
+println(drops);
+
+/* EXPECT
+t1
+t2
+drop tag t1
+drop tag t2
+drop tag v1
+drop tag v2
+7
+l1! 50
+g2!
+drop tag l1!
+drop tag l2
+6
+drop tag g1
+drop tag g2!
+*/

@@ -633,11 +633,63 @@ through `_to_heap` / `_unbox` / `__destroy` / `__copy_<T>`, and `_fir_heap_origi
 that can be null (`C?[]`, `Option<C>` payloads) needs a per-element flag; an element read should become an interior
 address recorded like `ctx.interior` so drops and move-outs can clear its flag.
 
-##### T-IF-05b-7c: Inline class layout: arrays, buffers, generators (M) — `todo`
+##### T-IF-05b-7c: Inline class layout: arrays, buffers, generators (M) — `done (uncommitted)`
 
 Depends on: T-IF-05b-7b. Arrays and `ArrayList` buffers of inline elements (`fs_rt_array_new`
 element size) and generator frames. Enums stay heap-allocated (out of scope).
 **Done:** the suite passes; allocation-count test for a list of objects.
+**Notes for later tasks:** Design (`flir/lowering.py`, "Inline cells"): a not trivially copyable class value held in an
+array or `fs_rt_array_new` buffer element, a generator frame variable (by-value parameter or local) or a generator's out
+value sits in a *cell*: the class struct by value plus a `bool` presence flag. Elements use the cell struct
+`__cell_<S>` (`ensure_cell`: fields `value`, `has`; struct kind `"cell"`), so an array's stride is the cell size
+(`_elem_cell`/`_elem_stride`, used by array literals, `ArrayAlloc`, `ArrayCopy`, `IndexArray`, `StoreArray`, the copy
+helper `__copy_arr_<E>` and the `@owns_elements` drop loop); a frame variable is laid out as `<name>` (struct) +
+`<name>__has` in the frame (`ctx.frame_class_vars`, `var_load`/`var_store`); a generator's out storage is a cell
+(`_gen_out_type`, `_out_cell`). The flag plays the null pointer's old part: clear in zeroed memory (`fs_rt_array_new`
+buffers and literals are zeroed, generator `__init` clears frame flags), for a null `C?`, after `__drop(a[i])` and after a
+move-out. `IndexArray` of a class element yields the cell's interior address or null (`_cell_value`) and is recorded in
+`ctx.interior` like an embedded field, so `__drop(this.data[i])` drops in place and clears the flag; `StoreArray` goes
+through `_store_inline_at` (the generalized `_store_embedded`) with `drop_old=True` (drop the old element in place when
+present, move the bytes in, set the flag): std's `__drop(a[i]); a[i] = move v;` stays correct because the drop clears the
+flag. `ArrayCopy` (list growth) moves cells byte for byte, no hooks. A by-value generator argument is the caller's slot;
+`__init` moves the bytes into the frame (`_gen_init_args` unboxes only a heap-origin operand). `yield` moves into the
+consumer's out cell (`_store_inline_at`); `GenValue` takes it out into a fresh slot and clears the flag (`_take_cell`).
+`_fir_heap_origin` now counts only `ExtractPayloadField`, module-level variables and `borrowed_view` locals (kept
+conservatively; a for-in view of an array element is an interior address, never dropped or stored without a copy);
+`_moves_out_of_heap` only module-level variables. Array drop (behaviour fix): `lower_drop` of an array whose length is
+known (`_array_length_value`: a sized or length-tracked local or parameter, a call result, a module-level array) drops
+each present class element in place, in index order (`_drop_cells`, null-guarded), then frees the buffer; an array
+reached through a field (`__drop(this.data)` after growth, a class's plain `C[]` field) stays a shallow free, which the
+std grow paths rely on (their elements were moved bytewise). Arrays of strings, arrays and enums still drop shallow.
+Not done, left for T-IF-05b-7d: (4) module-level class variables are still heap-boxed (`_to_heap` on `GlobalStore`,
+`_unbox` on `move g`): storing them inline needs a global-address FLIR instruction (there is no `GlobalAddr`; `GlobalLoad`/
+`GlobalStore` move whole values) and backend support for struct-typed data cells. (5) Enum payloads stay heap per the
+plan: a class value in a payload is boxed (`lower_construct_variant` -> `_to_heap`), destroyed by `<enum>__destroy` and
+copied by `__copy_<T>`. (6) The whole-program nullable-use rule (`OwnershipKinds.nullable_classes`,
+`TypeDef.nullable_used`, `_is_inline_str`) is KEPT: elements, frames and fields no longer need it (every cell has a
+flag), but a plain-data class lowers to a by-value struct everywhere (locals, params, returns without `__sret`, elements
+stored without a cell, enum payloads, globals, frames) with no flag, so `C?` of a plain-data class still needs its own
+representation at all those places plus `C` <-> `C?` conversions. `C?[]` and `ArrayList<C?>` do not parse (`Expected '='`
+/ `Expected '>'`), so a nullable element is reachable only through a generic `T?` element (none in std). Existing
+expectations changed: none (EXPECT blocks); `memory/element_read_copies_array.fire`'s source no longer subtracts the 2
+elements its array used to leak (the `report` helper lost its `arrayOwned` argument; EXPECT unchanged). For T-IF-06:
+`Set<C>`/`HashMap<C, V>` storage is already inline cells; `_probe`'s `this._items[idx] == value` compares the interior
+address in place, so a `Hashable.hash(&this)` call on `this._items[i]` works on the element in place; `keys()`/`items()`
+still use `fs_rt_dup<K>(this._keys[i])`, which is now redundant with the implicit copy of an element read
+(`result.add(this._keys[i])` copies) and can be replaced by that. Found, not fixed: declaring a `unique class` (even an unused
+one) in a program that also uses `ArrayList<int32>` reports a spurious FS-VAL-0001 "'U' cannot be copied; use move" at the
+end of the class body (pre-existing at 763f753; without the `ArrayList` it compiles).
+
+##### T-IF-05b-7d: Inline class layout: module-level variables; drop the nullable-use rule (M) — `todo`
+
+Depends on: T-IF-05b-7c. Split off 7c (items 4 and 6 of its scope; see its notes). Store a not trivially copyable
+module-level class variable inline in the global data area (a global-address FLIR instruction and backend support for
+struct-typed mutable globals, a presence flag; replaces `_to_heap`/`_unbox` for globals). Then give a plain-data class's
+`C?` a presence flag at every place a by-value struct is stored (locals, parameters, returns, array elements, enum
+payloads, globals, generator frames) and remove `OwnershipKinds.nullable_classes` / `TypeDef.nullable_used`. Enum
+payloads stay heap-allocated.
+**Done:** the suite passes; allocation-count test for a module-level class variable; a plain-data class used as `C?`
+is stored inline and copied bitwise.
 
 #### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
 

@@ -197,7 +197,7 @@ The table below reflects the **current implementation status** of major language
 | `@firescript/std.types` — `Result` | [IMPLEMENTED] |
 | `copyable class` modifier, `CopyablePair` / `CopyableOption` / `CopyableResult` | Removed (copying and inline storage are derived: a class of only primitives is inline) |
 | Borrowing any type (`&x: int32`, `&mut` of primitives and inline classes reaches the caller) | [IMPLEMENTED] |
-| Inline class storage for locals, by-value parameters and return values (stack slot, hidden result pointer; nullable `C?` as presence flag + inline value) | [IMPLEMENTED]; fields, elements, payloads, module-level variables, generator frames [PLANNED] |
+| Inline class storage for locals, by-value parameters and return values (stack slot, hidden result pointer; nullable `C?` as presence flag + inline value) | [IMPLEMENTED]; fields, array/buffer elements and generator frames see below; payloads, module-level variables [PLANNED] |
 | A class containing itself (directly, `C?`, `Option<C>`, other classes, base class) is `FS-DECL-0053` | [IMPLEMENTED] (`Box<T>` [PLANNED]) |
 | `@firescript/std.text` (`StringBuilder`, `split`) | [IMPLEMENTED] |
 | `@firescript/std.fs` (`File`, `FileResult`) | [IMPLEMENTED] |
@@ -220,7 +220,7 @@ The table below reflects the **current implementation status** of major language
 | Built-in `input()` function | Removed in 0.5.0 |
 | `enum` declarations, tag-only and named-data-payload variants (`Circle(float64 radius)`) | [IMPLEMENTED] |
 | Generic enums (`enum Option<T>`) | [PLANNED] |
-| Inline class storage (locals, parameters, returns, class fields embedded in their parent; elements, payloads, globals, generator frames) | locals/params/returns/fields [IMPLEMENTED]; elements, payloads, globals, generators [PLANNED] |
+| Inline class storage (locals, parameters, returns, class fields embedded in their parent, array and `ArrayList`/`HashMap`/`Set` buffer elements, generator frames and yielded values; payloads, globals) | locals/params/returns/fields/elements/generators [IMPLEMENTED]; enum payloads, module-level variables [PLANNED] |
 | `unique class`, `copy` / `drop` hook declarations (parsed and checked; hooks not yet called) | [IN DEVELOPMENT] |
 | `match` expressions, statement and value-producing forms | [IMPLEMENTED] |
 | Explicit `move x` (reserved word; local or by-value parameter operand; `a = b` still moves owned values until implicit copy) | [IMPLEMENTED] |

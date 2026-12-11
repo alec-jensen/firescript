@@ -1,0 +1,114 @@
+// Generators keep class values inline (T-IF-05b-7c): a by-value class argument and a class local
+// live in the generator's frame, a yielded class value is handed to the consumer through its out
+// storage, and a generator consuming another generator keeps the inner one's frame and out value
+// inside its own frame. Every value is dropped exactly once (`live` returns to 0).
+import @firescript/std.io.println;
+import @firescript/std.collections.{ArrayList, enumerate};
+import @firescript/std.types.Pair;
+
+made: int32 = 0;
+drops: int32 = 0;
+
+class Counter
+{
+    public name: string;
+    public n: int32;
+
+    public fn Counter(&mut this, name: string, n: int32)
+    {
+        this.name = name;
+        this.n = n;
+        made = made + 1;
+    }
+
+    public fn bump(&mut this) -> void
+    {
+        this.n = this.n + 1;
+    }
+
+    fn copy(&this) -> Counter
+    {
+        return Counter(this.name + "'", this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn report(label: string) -> void
+{
+    println(label + " live=" + ((made - drops) as string));
+}
+
+fn counters(base: Counter, count: int32) -> generator<Counter>
+{
+    i: int32 = 0;
+    while (i < count) {
+        base.bump();
+        yield Counter(base.name + (i as string), base.n);
+        i = i + 1;
+    }
+    yield move base;
+}
+
+fn relay(first: Counter) -> generator<Counter>
+{
+    held: Counter = Counter("held", 0);
+    for (c: Counter in counters(first, 2)) {
+        held.bump();
+        yield c;
+    }
+    yield move held;
+}
+
+fn peek(&mut c: Counter) -> generator<int32>
+{
+    yield c.n;
+    c.bump();
+    yield c.n;
+}
+
+fn run() -> void
+{
+    b: Counter = Counter("b", 10);
+    for (c: Counter in counters(b, 3)) {
+        println(c.name + " " + (c.n as string));
+    }
+    println(b.name + " " + (b.n as string));
+    for (c: Counter in relay(Counter("r", 0))) {
+        println(c.name + " " + (c.n as string));
+    }
+    for (k: int32 in peek(b)) {
+        println(k);
+    }
+    println(b.n);
+    l: ArrayList<Counter> = ArrayList<Counter>();
+    l.add(Counter("x", 1));
+    l.add(Counter("y", 2));
+    for (p: Pair<int32, Counter> in enumerate(l)) {
+        println((p.first as string) + " " + p.second.name);
+    }
+}
+
+run();
+report("end");
+
+/* EXPECT
+b'0 11
+b'1 12
+b'2 13
+b' 13
+b 10
+r'0' 1
+r'1' 2
+r'' 2
+held 3
+10
+11
+11
+0 x''
+1 y''
+end live=0
+*/

@@ -394,6 +394,10 @@ class _FuncCtx:
         # id(fir LoadField) of an embedded class field -> (parent base address, offset of the
         # field's presence flag): the value is an interior address of the parent.
         self.interior: dict[int, tuple[FValue, int]] = {}
+        # Generator `next` lowering: frame variables (by-value parameters and locals) holding a
+        # class value inline, with a presence flag `<name>__has` (see "Inline cells"):
+        # name -> class struct.
+        self.frame_class_vars: dict[str, str] = {}
 
     def temp(self, prefix: str) -> str:
         self.temp_counter += 1
@@ -939,13 +943,13 @@ class FIRToFLIRLowering:
     #   - dropping such a value runs `<S>__drop_in_place` (the hook and field drops) and frees
     #     nothing.
     #
-    # A class-typed field is embedded in its parent (see "Embedded class fields" below). Array
-    # and `ArrayList` elements, enum payloads, module-level variables and generator frames still
-    # hold a heap pointer (T-IF-05b-7c): storing an inline value there moves it into a fresh heap
-    # object (`_to_heap`), and moving a module-level variable or a generator frame variable out
-    # moves its object back into a slot and frees it (`_unbox`). Reading such a place by value is
-    # always a copy (CopyInst), which produces a slot. Dropping a value read from such a place
-    # runs `<S>__destroy` (drop in place, then free).
+    # A class-typed field is embedded in its parent (see "Embedded class fields" below); array and
+    # buffer elements, generator frame variables and yielded values sit in cells (see "Inline
+    # cells"). Enum payloads and module-level variables still hold a heap pointer: storing an
+    # inline value there moves it into a fresh heap object (`_to_heap`), and moving a module-level
+    # variable out moves its object back into a slot and frees it (`_unbox`). Reading such a place
+    # by value is always a copy (CopyInst), which produces a slot. Dropping a value read from such
+    # a place runs `<S>__destroy` (drop in place, then free).
 
     def _class_ptr_struct(self, lowered: Optional[FLIRType]) -> Optional[str]:
         """The struct of a lowered type that is a (not trivially copyable) class pointer, else None."""
@@ -993,11 +997,11 @@ class FIRToFLIRLowering:
         return ctx.emit(SlotLoad(res, ptr_t))
 
     def _fir_heap_origin(self, fir_value: Value, ctx: _FuncCtx) -> bool:
-        """Whether a class value is a heap object owned by a container (an element, payload,
-        module-level variable or generator frame variable) rather than an inline value (a slot,
-        or an embedded field's interior address)."""
+        """Whether a class value is a heap object owned by a container (an enum payload or a
+        module-level variable) rather than an inline value (a slot, or the interior address of
+        an embedded field, an array element cell or a generator frame variable)."""
         if isinstance(fir_value, ParamValue):
-            return ctx.frame_struct is not None  # a generator's parameters live in its frame
+            return False  # a parameter (also a generator's, kept in its frame) is inline
         if not isinstance(fir_value, FIRValue):
             return False
         inst = fir_value.instruction
@@ -1006,32 +1010,28 @@ class FIRToFLIRLowering:
         if isinstance(inst, MoveInst):
             operand = inst.operands[0]
             return self._fir_heap_origin(operand, ctx) and not self._moves_out_of_heap(operand, ctx)
-        if isinstance(inst, (IndexArrayInst, ExtractPayloadFieldInst)):
+        if isinstance(inst, ExtractPayloadFieldInst):
             return True
-        # (A class field is embedded in its parent: reading it yields an interior address, not
-        # a heap object.)
+        # (A class field, an array element and a generator frame variable are stored inline:
+        # reading one yields an interior address, not a heap object.)
         if isinstance(inst, LoadVarInst):
             name = inst.name
             if name in ctx.class_locals:
                 return False
-            if name in ctx.borrowed_views or self._is_global_var(name, ctx):
+            if name in ctx.borrowed_views:
                 return True
-            return ctx.frame_struct is not None and self._frame_has(ctx, name)
+            return self._is_global_var(name, ctx)
         return False
 
     def _moves_out_of_heap(self, fir_value: Value, ctx: _FuncCtx) -> bool:
         """Whether `move` of this operand takes a heap object out of its owner (a module-level
-        variable, or a generator's frame variable or parameter)."""
-        if isinstance(fir_value, ParamValue):
-            return ctx.frame_struct is not None
+        variable)."""
         if not isinstance(fir_value, FIRValue) or not isinstance(fir_value.instruction, LoadVarInst):
             return False
         name = fir_value.instruction.name
         if name in ctx.class_locals or name in ctx.borrowed_views:
             return False
-        if self._is_global_var(name, ctx):
-            return True
-        return ctx.frame_struct is not None and self._frame_has(ctx, name)
+        return self._is_global_var(name, ctx)
 
     def _box(self, value: FValue, struct_name: str, ctx: _FuncCtx) -> FValue:
         """Move an inline value into a fresh heap object (null stays null)."""
@@ -1165,6 +1165,16 @@ class FIRToFLIRLowering:
         """Move a class value into the embedded field `fname` of the object at `base` (null
         clears the field). `drop_old` drops the field's old value in place first."""
         child, offset, flag_off = self._embedded_layout(struct_name, fname)
+        self._store_inline_at(base, offset, flag_off, child, fir_value, value, ctx, drop_old)
+
+    def _store_inline_at(
+        self, base: FValue, offset: int, flag_off: int, child: str, fir_value: Value,
+        value: FValue, ctx: "_FuncCtx", drop_old: bool,
+    ) -> None:
+        """Move a class value into inline storage at `base + offset` whose presence flag sits at
+        `base + flag_off` (an embedded field, an array element cell, a generator frame variable
+        or a generator's out cell); null clears the flag. `drop_old` drops the old value in place
+        first."""
         if drop_old:
             self._drop_embedded(base, child, offset, flag_off, ctx)
         if isinstance(value.instruction, ConstNull):
@@ -1194,6 +1204,159 @@ class FIRToFLIRLowering:
             ctx.emit(Jmp(join.id))
             ctx.block = join
         self._clear_moved_out(fir_value, ctx)
+
+    # ------------------------------------------------------------------
+    # Inline cells: array elements and generator values
+    # ------------------------------------------------------------------
+    #
+    # Array and buffer elements (fixed arrays, array literals, `fs_rt_array_new` buffers such as
+    # `ArrayList`, `HashMap` and `Set` storage), generator frame variables and parameters, and a
+    # generator's yielded value hold a not trivially copyable class value inline, in a *cell*:
+    # the class's struct by value followed by a `bool` presence flag (`__cell_<S>`: `value`,
+    # `has`). The flag works exactly like an embedded field's (see above): clear in zeroed
+    # memory (a fresh buffer or frame), for a null `C?` and after the value was dropped or moved
+    # out. So an array of such values has stride `sizeof(__cell_<S>)`:
+    #
+    #   - reading an element yields the cell's interior address (or null while the flag is
+    #     clear), recorded in `ctx.interior` like an embedded field: a borrow, a receiver and
+    #     `&mut` use it in place, a by-value read copies, `__drop(a[i])` drops in place and
+    #     clears the flag;
+    #   - storing an element drops the old value in place (when present), moves the bytes in and
+    #     sets the flag; moving a whole buffer's bytes (`fs_rt_array_copy`, the growth of a list)
+    #     moves the elements without running copy or drop hooks;
+    #   - dropping or copying an array of known length drops or copies each present element in
+    #     place; an `@owns_elements` buffer is dropped element by element by its class.
+    #
+    # Enum payloads and module-level variables still hold heap objects (`_to_heap` / `_unbox`).
+
+    def ensure_cell(self, struct_name: str) -> str:
+        """The cell struct holding one inline value of the class struct plus its presence flag."""
+        name = f"__cell_{struct_name}"
+        if self.flir.has_struct(name):
+            return name
+        cell = FLIRStruct(name, kind="cell")
+        self.flir.add_struct(cell)
+        cell.add_field("value", struct_type(struct_name), self.flir)
+        cell.add_field("has", BOOL, self.flir)
+        cell.finalize()
+        return name
+
+    def _cell_info(self, lowered: Optional[FLIRType]) -> Optional[tuple[str, str, int, int]]:
+        """(class struct, cell struct, cell size, flag offset) when a value of this lowered type
+        is stored in a cell (a not trivially copyable class), else None."""
+        child = self._class_ptr_struct(lowered)
+        if child is None:
+            return None
+        cell = self.ensure_cell(child)
+        struct = self.flir.struct(cell)
+        return child, cell, struct.size, struct.field("has")[2]
+
+    def _elem_cell(self, elem_str: str, type_map: dict[str, str]) -> Optional[tuple[str, str, int, int]]:
+        """`_cell_info` of an array element type given as concrete type text (`C`, `C?`)."""
+        t = self.subst(elem_str, type_map).strip()
+        if t.endswith("?"):
+            t = t[:-1].strip()
+        if t.endswith("[]"):
+            return None
+        return self._cell_info(self.lower_type_str(t, type_map))
+
+    def _elem_stride(self, elem_str: str, type_map: dict[str, str]) -> int:
+        """Bytes per element of an array of `elem_str`."""
+        cell = self._elem_cell(elem_str, type_map)
+        if cell is not None:
+            return cell[2]
+        return self.lower_type_str(elem_str, type_map).size(self.flir)
+
+    def _array_elem_str(self, array_fir: Value, ctx: "_FuncCtx") -> Optional[str]:
+        t = array_fir.result_type
+        if isinstance(t, ArrayType):
+            return self.render_concrete(t.element_type, ctx.type_map)
+        if isinstance(t, SimpleType):
+            concrete = self.subst(t.name, ctx.type_map)
+            if concrete.endswith("[]"):
+                return concrete[:-2]
+        return None
+
+    def _cell_value(
+        self, cell_addr: FValue, child: str, flag_off: int, ctx: "_FuncCtx", offset: int = 0
+    ) -> FValue:
+        """The interior address `cell_addr + offset` of an inline value, or null while its flag
+        (at `cell_addr + flag_off`) is clear."""
+        ptr_t = ptr_to(child)
+        res = ctx.temp("cellv")
+        self.ensure_slot(res, ptr_t, ctx)
+        ctx.emit(SlotStore(res, ctx.emit(ConstNull())))
+        present = ctx.emit(Load(BOOL, cell_addr, flag_off))
+        some = ctx.func.new_block()
+        join = ctx.func.new_block()
+        ctx.emit(Br(present, some.id, join.id))
+        ctx.block = some
+        ctx.emit(SlotStore(res, self._raw_addr_at(cell_addr, offset, ctx)))
+        ctx.emit(Jmp(join.id))
+        ctx.block = join
+        return ctx.emit(SlotLoad(res, ptr_t))
+
+    def _take_cell(self, cell_addr: FValue, child: str, flag_off: int, ctx: "_FuncCtx") -> FValue:
+        """Move the value out of a cell into a fresh slot and clear the flag; null when absent."""
+        ptr_t = ptr_to(child)
+        res = ctx.temp("take")
+        self.ensure_slot(res, ptr_t, ctx)
+        ctx.emit(SlotStore(res, ctx.emit(ConstNull())))
+        present = ctx.emit(Load(BOOL, cell_addr, flag_off))
+        some = ctx.func.new_block()
+        join = ctx.func.new_block()
+        ctx.emit(Br(present, some.id, join.id))
+        ctx.block = some
+        dst = self._new_obj_slot(child, ctx)
+        self._move_bytes(dst, self._raw_addr_at(cell_addr, 0, ctx), child, ctx)
+        ctx.emit(Store(BOOL, cell_addr, flag_off, ctx.emit(ConstBool(False))))
+        ctx.emit(SlotStore(res, ctx.emit(SlotAddr(dst.instruction.name, child))))
+        ctx.emit(Jmp(join.id))
+        ctx.block = join
+        return ctx.emit(SlotLoad(res, ptr_t))
+
+    def _for_each_index(self, length: FValue, ctx: "_FuncCtx", body) -> None:
+        """Emit `for (i = 0; i < length; i++) body(i64 index)`; `length` is an int32."""
+        i_slot = ctx.temp("ei")
+        self.ensure_slot(i_slot, I32, ctx)
+        len_slot = ctx.temp("elen")
+        self.ensure_slot(len_slot, I32, ctx)
+        ctx.emit(SlotStore(len_slot, length))
+        ctx.emit(SlotStore(i_slot, ctx.emit(ConstInt("0", I32))))
+        cond = ctx.func.new_block()
+        loop = ctx.func.new_block()
+        done = ctx.func.new_block()
+        ctx.emit(Jmp(cond.id))
+        ctx.block = cond
+        more = ctx.emit(BinOp("lt", I32, ctx.emit(SlotLoad(i_slot, I32)), ctx.emit(SlotLoad(len_slot, I32)), BOOL))
+        ctx.emit(Br(more, loop.id, done.id))
+        ctx.block = loop
+        body(self._cvt_to(ctx.emit(SlotLoad(i_slot, I32)), I32, I64, ctx))
+        nxt = ctx.emit(BinOp("add", I32, ctx.emit(SlotLoad(i_slot, I32)), ctx.emit(ConstInt("1", I32)), I32))
+        ctx.emit(SlotStore(i_slot, nxt))
+        ctx.emit(Jmp(cond.id))
+        ctx.block = done
+
+    def _drop_cells(self, buffer: FValue, length: FValue, child: str, stride: int, flag_off: int, ctx: "_FuncCtx") -> None:
+        """Drop each present element of a buffer of cells in place (the buffer is left alone)."""
+        if not self._struct_needs_destructor(child):
+            return
+        buf_slot = ctx.temp("ebuf")
+        self.ensure_slot(buf_slot, PTR, ctx)
+        ctx.emit(SlotStore(buf_slot, buffer))
+        non_null = ctx.emit(BinOp("ne", PTR, buffer, ctx.emit(ConstNull()), BOOL))
+        work = ctx.func.new_block()
+        join = ctx.func.new_block()
+        ctx.emit(Br(non_null, work.id, join.id))
+        ctx.block = work
+
+        def body(idx: FValue) -> None:
+            cell = ctx.emit(PtrAdd(ctx.emit(SlotLoad(buf_slot, PTR)), idx, stride))
+            self._drop_embedded(cell, child, 0, flag_off, ctx)
+
+        self._for_each_index(length, ctx, body)
+        ctx.emit(Jmp(join.id))
+        ctx.block = join
 
     def lower_function(self, fir_func: FIRFunction, type_map: dict[str, str], lowered_name: str) -> None:
         self._cur_type_map = type_map
@@ -1276,15 +1439,26 @@ class FIRToFLIRLowering:
         if ctx.frame_struct is not None and self._frame_has(ctx, name):
             fname, ftype, offset = ctx.frame_struct.field(name)
             frame = ctx.emit(SlotLoad(ctx.frame_param, PTR))
+            if name in ctx.frame_class_vars:
+                # A class value held inline in the frame: its address, or null when absent.
+                flag_off = ctx.frame_struct.field(self._flag_name(name))[2]
+                return self._cell_value(frame, ctx.frame_class_vars[name], flag_off, ctx, offset)
             return ctx.emit(Load(ftype, frame, offset))
         if name in ctx.class_locals:
             return ctx.emit(SlotLoad(f"{name}__p", ptr_to(ctx.class_locals[name])))
         return ctx.emit(SlotLoad(name, value_type))
 
-    def var_store(self, name: str, value: FValue, ctx: _FuncCtx) -> None:
+    def var_store(self, name: str, value: FValue, ctx: _FuncCtx, fir_value: Optional[Value] = None) -> None:
         if ctx.frame_struct is not None and self._frame_has(ctx, name):
             fname, ftype, offset = ctx.frame_struct.field(name)
             frame = ctx.emit(SlotLoad(ctx.frame_param, PTR))
+            if name in ctx.frame_class_vars:
+                # Move the value into the frame (null clears the flag).
+                flag_off = ctx.frame_struct.field(self._flag_name(name))[2]
+                self._store_inline_at(
+                    frame, offset, flag_off, ctx.frame_class_vars[name], fir_value, value, ctx, drop_old=False
+                )
+                return
             ctx.emit(Store(ftype, frame, offset, value))
             return
         if name in ctx.class_locals:
@@ -1399,9 +1573,7 @@ class FIRToFLIRLowering:
                 value = self._to_heap(inst.operands[0], value, ctx)
                 ctx.emit(GlobalStore(self.global_vars[inst.name], value))
                 return
-            if ctx.frame_struct is not None and self._frame_has(ctx, inst.name):
-                value = self._to_heap(inst.operands[0], value, ctx)
-            self.var_store(inst.name, value, ctx)
+            self.var_store(inst.name, value, ctx, inst.operands[0])
             return
         if isinstance(inst, MoveInst):
             value = self.val(inst.operands[0], ctx)
@@ -1519,14 +1691,23 @@ class FIRToFLIRLowering:
         assert isinstance(array_type, ArrayType)
         elem_str = self.render_concrete(array_type.element_type, ctx.type_map)
         elem_type = self.lower_type_str(elem_str, ctx.type_map)
-        elem_size = elem_type.size(self.flir)
+        cell = self._elem_cell(elem_str, ctx.type_map)
+        elem_size = cell[2] if cell is not None else elem_type.size(self.flir)
         count = array_type.size if array_type.size is not None else len(inst.operands)
 
         total = ctx.emit(ConstInt(str(max(count, 1) * elem_size), I64))
         ptr = self.rt_call("fs_rt_alloc_zeroed", [total], PTR, ctx)
+        if cell is None:
+            for i, operand in enumerate(inst.operands):
+                ctx.emit(Store(elem_type, ptr, i * elem_size, self.val(operand, ctx)))
+            self.set_val(inst, ptr, ctx)
+            return
+        # Class elements move into their cells (see "Inline cells").
+        child, _cell, _size, flag_off = cell
         for i, operand in enumerate(inst.operands):
-            value = self._to_heap(operand, self.val(operand, ctx), ctx)
-            ctx.emit(Store(elem_type, ptr, i * elem_size, value))
+            value = self.val(operand, ctx)
+            cell_addr = self._raw_addr_at(ptr, i * elem_size, ctx)
+            self._store_inline_at(cell_addr, 0, flag_off, child, operand, value, ctx, drop_old=False)
         self.set_val(inst, ptr, ctx)
 
     def lower_array_alloc(self, inst: ArrayAllocInst, ctx: _FuncCtx) -> None:
@@ -1538,8 +1719,7 @@ class FIRToFLIRLowering:
         array_type = inst.result_type
         assert isinstance(array_type, ArrayType)
         elem_str = self.render_concrete(array_type.element_type, ctx.type_map)
-        elem_type = self.lower_type_str(elem_str, ctx.type_map)
-        elem_size = elem_type.size(self.flir)
+        elem_size = self._elem_stride(elem_str, ctx.type_map)
         count = self.val(inst.operands[0], ctx)
         count64 = self._cvt_to(count, I32, I64, ctx)
         size_const = ctx.emit(ConstInt(str(elem_size), I64))
@@ -1559,8 +1739,7 @@ class FIRToFLIRLowering:
         dst_type = dst_fir.result_type
         assert isinstance(dst_type, ArrayType)
         elem_str = self.render_concrete(dst_type.element_type, ctx.type_map)
-        elem_type = self.lower_type_str(elem_str, ctx.type_map)
-        elem_size = elem_type.size(self.flir)
+        elem_size = self._elem_stride(elem_str, ctx.type_map)
         count64 = self._cvt_to(count, I32, I64, ctx)
         size_const = ctx.emit(ConstInt(str(elem_size), I64))
         total64 = ctx.emit(BinOp("mul", I64, count64, size_const, I64))
@@ -2278,6 +2457,16 @@ class FIRToFLIRLowering:
     def lower_index_array(self, inst: IndexArrayInst, ctx: _FuncCtx) -> None:
         array = self.val(inst.operands[0], ctx)
         index = self.val(inst.operands[1], ctx)
+        elem_str = self._array_elem_str(inst.operands[0], ctx) or self.render_concrete(inst.result_type, ctx.type_map)
+        cell = self._elem_cell(elem_str, ctx.type_map)
+        if cell is not None:
+            # A class element: the interior address of its cell (see "Inline cells").
+            child, _cell, stride, flag_off = cell
+            index = self._normalize_index(inst.operands[0], inst.operands[1], index, ctx)
+            cell_addr = ctx.emit(PtrAdd(array, index, stride))
+            ctx.interior[id(inst)] = (cell_addr, flag_off)
+            self.set_val(inst, self._cell_value(cell_addr, child, flag_off, ctx), ctx)
+            return
         elem_str = self.render_concrete(inst.result_type, ctx.type_map)
         elem_type = self.lower_type_str(elem_str, ctx.type_map)
         elem_size = elem_type.size(self.flir)
@@ -2288,6 +2477,16 @@ class FIRToFLIRLowering:
     def lower_store_array(self, inst: StoreArrayInst, ctx: _FuncCtx) -> None:
         array = self.val(inst.operands[0], ctx)
         index = self.val(inst.operands[1], ctx)
+        elem_str = self._array_elem_str(inst.operands[0], ctx) or self.fir_type_str_of(inst.operands[2], ctx)
+        cell = self._elem_cell(elem_str, ctx.type_map)
+        if cell is not None:
+            # A class element: drop the old value in place, move the new one into the cell.
+            child, _cell, stride, flag_off = cell
+            value = self.val(inst.operands[2], ctx)
+            index = self._normalize_index(inst.operands[0], inst.operands[1], index, ctx)
+            cell_addr = ctx.emit(PtrAdd(array, index, stride))
+            self._store_inline_at(cell_addr, 0, flag_off, child, inst.operands[2], value, ctx, drop_old=True)
+            return
         value = self._to_heap(inst.operands[2], self.val(inst.operands[2], ctx), ctx)
         elem_str = self.fir_type_str_of(inst.operands[2], ctx)
         elem_type = self.lower_type_str(elem_str, ctx.type_map)
@@ -2422,9 +2621,7 @@ class FIRToFLIRLowering:
         if inst.operands:
             value = self.val(inst.operands[0], ctx)
             value = self._dup_if_literal_string(inst.operands[0], value, ctx)
-            if ctx.frame_struct is not None and self._frame_has(ctx, inst.name):
-                value = self._to_heap(inst.operands[0], value, ctx)
-            self.var_store(inst.name, value, ctx)
+            self.var_store(inst.name, value, ctx, inst.operands[0])
         else:
             zero = self._zero_value(lowered_type, ctx)
             if zero is not None:
@@ -2711,7 +2908,8 @@ class FIRToFLIRLowering:
                 elem_concrete = concrete[:-2]  # strip the "[]" suffix
                 if self._type_str_is_owned(elem_concrete):
                     elem_type = self.lower_type_str(elem_concrete, ctx.type_map)
-                    elem_size = elem_type.size(self.flir)
+                    elem_cell = self._elem_cell(elem_concrete, ctx.type_map)
+                    elem_size = elem_cell[2] if elem_cell is not None else elem_type.size(self.flir)
                     _, len_ftype, len_offset = struct.field(length_field)
                     self_val = ctx.emit(SlotLoad("self", ptr_to(struct_name)))
                     length = ctx.emit(Load(len_ftype, self_val, len_offset))
@@ -2751,8 +2949,12 @@ class FIRToFLIRLowering:
 
                     i_val_for_addr = ctx.emit(SlotLoad(i_slot, I32)) if states_buffer is not None else i_val2
                     addr = ctx.emit(PtrAdd(buffer, i_val_for_addr, elem_size))
-                    elem_val = ctx.emit(Load(elem_type, addr, 0))
-                    self._emit_free_value(func, ctx, elem_val, elem_concrete)
+                    if elem_cell is not None:
+                        # An inline class element: drop it in place when present.
+                        self._drop_embedded(addr, elem_cell[0], 0, elem_cell[3], ctx)
+                    else:
+                        elem_val = ctx.emit(Load(elem_type, addr, 0))
+                        self._emit_free_value(func, ctx, elem_val, elem_concrete)
                     if states_buffer is not None:
                         ctx.emit(Jmp(increment_block.id))
                         ctx.block = increment_block
@@ -2994,7 +3196,8 @@ class FIRToFLIRLowering:
             return name
         self.copy_helpers[name] = name
         elem_lowered = self.lower_type_str(elem, {})
-        elem_size = elem_lowered.size(self.flir)
+        cell = self._elem_cell(elem, {})
+        elem_size = cell[2] if cell is not None else elem_lowered.size(self.flir)
         ctx = self._new_helper(name, [("src", PTR), ("len", I32), ("cap", I32)], PTR)
         func = ctx.func
         len64 = self._cvt_to(ctx.emit(SlotLoad("len", I32)), I32, I64, ctx)
@@ -3039,7 +3242,24 @@ class FIRToFLIRLowering:
             idx = self._cvt_to(ctx.emit(SlotLoad(i_slot, I32)), I32, I64, ctx)
             dst_i = ctx.emit(PtrAdd(ctx.emit(SlotLoad(dst_slot, PTR)), idx, elem_size))
             src_i = ctx.emit(PtrAdd(ctx.emit(SlotLoad("src", PTR)), idx, elem_size))
-            self._emit_copy_at(elem, dst_i, src_i, 0, ctx)
+            if cell is not None:
+                # A class element cell: copy the flag, and the value in place when present.
+                child, _cell, _size, flag_off = cell
+                present = ctx.emit(Load(BOOL, src_i, flag_off))
+                ctx.emit(Store(BOOL, dst_i, flag_off, present))
+                copy_block = func.new_block()
+                join = func.new_block()
+                ctx.emit(Br(present, copy_block.id, join.id))
+                ctx.block = copy_block
+                ctx.emit(Call(
+                    self.ensure_copy_into(child),
+                    [self._raw_addr_at(dst_i, 0, ctx), self._raw_addr_at(src_i, 0, ctx)],
+                    VOID,
+                ))
+                ctx.emit(Jmp(join.id))
+                ctx.block = join
+            else:
+                self._emit_copy_at(elem, dst_i, src_i, 0, ctx)
             nxt = ctx.emit(BinOp("add", I32, ctx.emit(SlotLoad(i_slot, I32)), ctx.emit(ConstInt("1", I32)), I32))
             ctx.emit(SlotStore(i_slot, nxt))
             ctx.emit(Jmp(cond.id))
@@ -3265,6 +3485,19 @@ class FIRToFLIRLowering:
             if self._struct_needs_destructor(struct_name):
                 ctx.emit(Call(self._ensure_destructor_for(struct_name), [value], VOID))
                 return
+        if type_str.endswith("[]"):
+            cell = self._elem_cell(type_str[:-2], ctx.type_map)
+            length = self._array_length_value(operand, ctx) if cell is not None else None
+            if cell is not None and length is not None:
+                # An array of known length owns its class elements: drop each present one in
+                # place before the buffer (see "Inline cells"). A buffer reached through a field
+                # (an `@owns_elements` list's old storage after growth) is released shallow.
+                child, _cell, stride, flag_off = cell
+                buf_slot = ctx.temp("dropbuf")
+                self.ensure_slot(buf_slot, PTR, ctx)
+                ctx.emit(SlotStore(buf_slot, value))
+                self._drop_cells(ctx.emit(SlotLoad(buf_slot, PTR)), length, child, stride, flag_off, ctx)
+                value = ctx.emit(SlotLoad(buf_slot, PTR))
         self.rt_call("fs_rt_free", [value], VOID, ctx)
 
     # -- calls ----------------------------------------------------------------
@@ -3636,9 +3869,24 @@ class FIRToFLIRLowering:
         self.flir.add_struct(frame)
         frame.add_field("_state", I32, self.flir)
         param_types: list[tuple[str, FLIRType]] = []
-        for pname, ptype in fir_func.params:
+        # A by-value class parameter or class local lives inline in the frame with a presence
+        # flag (see "Inline cells"); a borrowed parameter and a `borrowed_view` local keep the
+        # address they were given.
+        frame_class_vars: dict[str, str] = {}
+        modes = list(fir_func.param_modes or [])
+
+        def add_class_var(vname: str, child: str) -> None:
+            frame.add_field(vname, struct_type(child), self.flir)
+            frame.add_field(self._flag_name(vname), BOOL, self.flir)
+            frame_class_vars[vname] = child
+
+        for i, (pname, ptype) in enumerate(fir_func.params):
             lowered = self.lower_type(ptype, type_map)
-            frame.add_field(pname, lowered, self.flir)
+            child = self._class_ptr_struct(lowered)
+            if child is not None and (i >= len(modes) or modes[i] == "own"):
+                add_class_var(pname, child)
+            else:
+                frame.add_field(pname, lowered, self.flir)
             param_types.append((pname, lowered))
         # Collect locals from DeclareLocal instructions.
         local_decls: list[tuple[str, FLIRType]] = []
@@ -3657,12 +3905,18 @@ class FIRToFLIRLowering:
                         frame.add_field(f"{inst.name}__out", nested_out, self.flir)
                         continue
                     lowered = self.lower_type(inst.var_type, type_map)
+                    child = self._class_ptr_struct(lowered)
+                    if child is not None and not inst.metadata.get("borrowed_view"):
+                        if not any(f[0] == inst.name for f in frame.fields):
+                            add_class_var(inst.name, child)
+                            local_decls.append((inst.name, lowered))
+                        continue
                     frame.add_field(inst.name, lowered, self.flir)
                     local_decls.append((inst.name, lowered))
         frame.finalize()
 
         yield_type = fir_func.metadata.get("yield_type", "int32")
-        out_type = self.lower_type_str(self.subst(yield_type, type_map), type_map)
+        out_type = self._gen_out_type(yield_type, type_map)
 
         # -- init function: fills the frame ------------------------------
         init = FLIRFunction(
@@ -3683,8 +3937,18 @@ class FIRToFLIRLowering:
             _, ftype, offset = frame.field(pname)
             value = ictx.emit(SlotLoad(pname, ptype))
             fp = ictx.emit(SlotLoad("frame", ptr_to(frame_name)))
+            if pname in frame_class_vars:
+                # The caller's value (a slot it handed over) moves into the frame.
+                flag_off = frame.field(self._flag_name(pname))[2]
+                self._store_inline_at(fp, offset, flag_off, frame_class_vars[pname], None, value, ictx, drop_old=False)
+                continue
             ictx.emit(Store(ftype, fp, offset, value))
         for lname, ltype in local_decls:
+            if lname in frame_class_vars:
+                fp = ictx.emit(SlotLoad("frame", ptr_to(frame_name)))
+                flag_off = frame.field(self._flag_name(lname))[2]
+                ictx.emit(Store(BOOL, fp, flag_off, ictx.emit(ConstBool(False))))
+                continue
             zero = self._zero_value(ltype, ictx)
             if zero is not None:
                 _, ftype, offset = frame.field(lname)
@@ -3701,6 +3965,7 @@ class FIRToFLIRLowering:
         self.flir.add_function(next_fn)
         nctx = _FuncCtx(next_fn, type_map)
         nctx.frame_struct = frame
+        nctx.frame_class_vars = frame_class_vars
         nctx.frame_param = "frame"
         nctx.out_param = "out"
         nctx.slot_types["frame"] = ptr_to(frame_name)
@@ -3776,8 +4041,26 @@ class FIRToFLIRLowering:
         lowered_name = self.request_function(gen_new.generator_ref, type_args)
         gen_type_map = dict(zip(gen_func.generic_params, type_args))
         yield_type = gen_func.metadata.get("yield_type", "int32")
-        out_type = self.lower_type_str(self.subst(yield_type, gen_type_map), gen_type_map)
+        out_type = self._gen_out_type(yield_type, gen_type_map)
         return lowered_name, self.gen_frame_name(lowered_name), out_type
+
+    def _gen_out_type(self, yield_type: str, type_map: dict[str, str]) -> FLIRType:
+        """The type of a generator's out-value storage: a cell for a class value (see "Inline
+        cells"), else the yielded type itself."""
+        lowered = self.lower_type_str(self.subst(yield_type, type_map), type_map)
+        cell = self._cell_info(lowered)
+        if cell is not None:
+            return struct_type(cell[1])
+        return lowered
+
+    def _out_cell(self, out_type: FLIRType) -> Optional[tuple[str, int]]:
+        """(class struct, flag offset) when a generator's out storage is a cell."""
+        if out_type.kind != "struct" or not self.flir.has_struct(out_type.struct_name):
+            return None
+        cell = self.flir.struct(out_type.struct_name)
+        if cell.kind != "cell":
+            return None
+        return cell.field("value")[1].struct_name, cell.field("has")[2]
 
     def _gen_field_addr(self, name: str, ctx: _FuncCtx) -> FValue:
         """Address of a nested generator's frame / out-value field inside the
@@ -3793,8 +4076,14 @@ class FIRToFLIRLowering:
         args: list[FValue] = []
         for i, op in enumerate(gen_new.operands):
             value = self.val(op, ctx)
-            if i >= len(modes) or modes[i] == "own":
-                value = self._to_heap(op, value, ctx)
+            struct_name = self._class_struct_of(op, ctx)
+            if (
+                (i >= len(modes) or modes[i] == "own")
+                and struct_name is not None
+                and self._fir_heap_origin(op, ctx)
+            ):
+                # The frame takes an inline value (its init moves the bytes in).
+                value = self._unbox(value, struct_name, ctx)
             args.append(value)
         return args
 
@@ -3830,7 +4119,7 @@ class FIRToFLIRLowering:
 
         out_slot = f"{slot}__out"
         yield_type = gen_func.metadata.get("yield_type", "int32")
-        out_type = self.lower_type_str(self.subst(yield_type, gen_type_map), gen_type_map)
+        out_type = self._gen_out_type(yield_type, gen_type_map)
         ctx.slot_types[out_slot] = out_type
         ctx.emit(SlotDecl(out_slot, out_type))
 
@@ -3867,26 +4156,37 @@ class FIRToFLIRLowering:
         out_slot = f"{slot}__out"
         if ctx.frame_struct is not None:
             _, out_type, offset = ctx.frame_struct.field(out_slot)
+        else:
+            out_type = ctx.slot_types[out_slot]
+        out_cell = self._out_cell(out_type)
+        if out_cell is not None:
+            # A yielded class value sits in the out cell (lower_yield); the consumer takes it.
+            if ctx.frame_struct is not None:
+                cell_addr = self._gen_field_addr(out_slot, ctx)
+            else:
+                cell_addr = ctx.emit(SlotAddr(out_slot))
+            self.set_val(inst, self._take_cell(cell_addr, out_cell[0], out_cell[1], ctx), ctx)
+            return
+        if ctx.frame_struct is not None:
             frame_ptr = ctx.emit(SlotLoad(ctx.frame_param, PTR))
             value = ctx.emit(Load(out_type, frame_ptr, offset))
         else:
-            out_type = ctx.slot_types[out_slot]
             value = ctx.emit(SlotLoad(out_slot, out_type))
-        class_struct = self._class_ptr_struct(out_type)
-        if class_struct is not None:
-            # A yielded class value arrives in a heap object (lower_yield); the consumer takes it
-            # as an inline value.
-            value = self._unbox(value, class_struct, ctx)
         self.set_val(inst, value, ctx)
 
     def lower_yield(self, inst: YieldInst, ctx: _FuncCtx) -> None:
         if ctx.frame_struct is None:
             raise LoweringError("yield outside generator")
-        # A class value outlives this call of `next`, so it is handed over in a heap object.
-        value = self._to_heap(inst.operands[0], self.val(inst.operands[0], ctx), ctx)
+        value = self.val(inst.operands[0], ctx)
         out_type = ctx.func.metadata["out_type"]
         out_ptr = ctx.emit(SlotLoad("out", PTR))
-        ctx.emit(Store(out_type, out_ptr, 0, value))
+        out_cell = self._out_cell(out_type)
+        if out_cell is not None:
+            # A class value moves into the consumer's out cell (see "Inline cells").
+            child, flag_off = out_cell
+            self._store_inline_at(out_ptr, 0, flag_off, child, inst.operands[0], value, ctx, drop_old=False)
+        else:
+            ctx.emit(Store(out_type, out_ptr, 0, value))
         ctx.yield_counter += 1
         frame_ptr = ctx.emit(SlotLoad("frame", PTR))
         _, _, state_off = ctx.frame_struct.field("_state")

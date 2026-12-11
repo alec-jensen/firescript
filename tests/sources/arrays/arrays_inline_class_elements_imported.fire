@@ -1,0 +1,34 @@
+// Inline class elements (T-IF-05b-7c) with a class imported from another module: a fixed array,
+// an `ArrayList` and a generator of the imported class, each element dropped exactly once.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+import arrays_inline_class_elements_provider.{Leaf, leaves};
+
+fn run() -> void
+{
+    arr: Leaf[2] = [Leaf("a", 1), Leaf("b", 2)];
+    arr[0].bump();
+    println(arr[0].n);
+    l: ArrayList<Leaf> = ArrayList<Leaf>();
+    for (x: Leaf in leaves("g", 2)) {
+        l.add(move x);
+    }
+    l.set(1, Leaf("s", 7));
+    got: Leaf = l.get(0);
+    println(got.name + " " + (l.size() as string));
+}
+
+run();
+println("end");
+
+/* EXPECT
+2
+drop g1 1
+g0' 2
+drop g0' 0
+drop g0 0
+drop s 7
+drop a 2
+drop b 2
+end
+*/

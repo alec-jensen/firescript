@@ -26,11 +26,11 @@ class Tracked
     }
 }
 
-// The elements an array owns are not dropped with the array yet (a fixed array drops its buffer
-// only), so `elementRead` leaves the 2 originals live; every copy made by a read is dropped.
-fn report(label: string, arrayOwned: int32) -> void
+// An array drops the elements it owns with it (since T-IF-05b-7c), and every copy made by a read
+// is dropped too.
+fn report(label: string) -> void
 {
-    println(label + " live=" + ((created - drops - arrayOwned) as string));
+    println(label + " live=" + ((created - drops) as string));
 }
 
 fn first(&items: Tracked[]) -> Tracked
@@ -57,9 +57,9 @@ fn stringRead() -> void
 }
 
 elementRead();
-report("elementRead", 2);
+report("elementRead");
 stringRead();
-report("stringRead", 2);
+report("stringRead");
 
 /* EXPECT
 2

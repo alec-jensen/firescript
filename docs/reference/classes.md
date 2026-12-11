@@ -416,8 +416,16 @@ its old value first; copying the parent copies each embedded value through its o
 `copy` hook), and dropping the parent runs its `drop` hook and then drops each embedded value. An
 embedded field has a presence flag, which is how a `C?` field holds `null`.
 
-A class value held in an array or `ArrayList` element, an enum payload, a module-level variable or a
-generator is still a pointer to a heap object of its own; storing it inline there is [PLANNED].
+Array and `ArrayList` elements are stored inline as well: an array of `Doc` (and the buffer of an
+`ArrayList<Doc>`, `HashMap<K, Doc>` or `Set`) holds the values one after another in one allocation,
+each with a presence flag. `docs[i].bump()` changes the element in place, `d: Doc = docs[i];` copies
+it, assigning `docs[i]` drops the element it replaces, copying the array copies each element, and
+dropping it drops each element once, in index order; a growing list moves its elements without
+running their `copy` or `drop` hooks. A generator holds a by-value class argument and its class
+locals in its frame and yields class values without allocating.
+
+A class value held in an enum payload or a module-level variable is still a pointer to a heap object
+of its own; storing it inline there is [PLANNED].
 
 A class cannot contain itself, directly or through other classes, a nullable field (`next: Node?`,
 `Option<Node>`) or its base class: that is the compile error `FS-DECL-0053`. A class may hold an
