@@ -633,7 +633,7 @@ through `_to_heap` / `_unbox` / `__destroy` / `__copy_<T>`, and `_fir_heap_origi
 that can be null (`C?[]`, `Option<C>` payloads) needs a per-element flag; an element read should become an interior
 address recorded like `ctx.interior` so drops and move-outs can clear its flag.
 
-##### T-IF-05b-7c: Inline class layout: arrays, buffers, generators (M) — `done (uncommitted)`
+##### T-IF-05b-7c: Inline class layout: arrays, buffers, generators (M) — `done (d6d44eb)`
 
 Depends on: T-IF-05b-7b. Arrays and `ArrayList` buffers of inline elements (`fs_rt_array_new`
 element size) and generator frames. Enums stay heap-allocated (out of scope).
