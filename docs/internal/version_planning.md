@@ -680,7 +680,7 @@ still use `fs_rt_dup<K>(this._keys[i])`, which is now redundant with the implici
 one) in a program that also uses `ArrayList<int32>` reports a spurious FS-VAL-0001 "'U' cannot be copied; use move" at the
 end of the class body (pre-existing at 763f753; without the `ArrayList` it compiles).
 
-##### T-IF-05b-7d: Inline class layout: module-level variables; drop the nullable-use rule (M) — `partly done (uncommitted): module-level variables done, nullable-use rule kept`
+##### T-IF-05b-7d: Inline class layout: module-level variables; drop the nullable-use rule (M) — `partly done (2a1a496): module-level variables done, nullable-use rule kept`
 
 Depends on: T-IF-05b-7c. Split off 7c (items 4 and 6 of its scope; see its notes). Store a not trivially copyable
 module-level class variable inline in the global data area (a global-address FLIR instruction and backend support for
