@@ -104,7 +104,7 @@ parameter is an error. `move` is a reserved word. See [07-values](../spec/07-val
 ### 5c. Assignment copies [IMPLEMENTED]
 
 `b = a`, `T b = a;`, a field or element assignment `o.f = a;`, a by-value argument (function, method,
-constructor, `this.super(...)`, enum variant payload) and `yield a` **copy** a value named by a bare
+constructor, `this.super(...)`, enum variant payload), an array literal element (`[a]`) and `yield a` **copy** a value named by a bare
 local or parameter: the copy is independent of `a` (a `string` is duplicated, an array element by element,
 a class field by field or through its `copy` hook, an enum by its active variant), `a` stays usable and each
 of the two is dropped once. A value that is not named (a call or constructor result) becomes the new value

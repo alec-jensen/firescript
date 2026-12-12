@@ -2712,22 +2712,9 @@ class ASTToFIRConverter:
     # ------------------------------------------------------------------
 
     def _array_element(self, node: ASTNode) -> Optional[Value]:
-        """One element of an array literal. A module-level class variable is copied: the
-        array holds its own value, and the variable (stored in place, see flir/lowering.py)
-        keeps its value."""
-        value = self._require_value(node)
-        if node.node_type == NodeTypes.IDENTIFIER and self._is_module_class_variable(node.name, value):
-            return self._implicit_copy(node, value)
-        return value
-
-    def _is_module_class_variable(self, name: str, value: Optional[Value]) -> bool:
-        symbol = self._lookup(name)
-        if symbol is None or symbol is not self.global_symbols.get(name):
-            return False
-        value_type = getattr(value, "result_type", None)
-        if isinstance(value_type, GenericInstanceType):
-            return True
-        return isinstance(value_type, SimpleType) and value_type.name in self.class_categories
+        """One element of an array literal. An element naming a place is copied (see
+        _implicit_copy): the array holds its own value."""
+        return self._implicit_copy(node, self._require_value(node))
 
     def _require_value(self, node: ASTNode) -> Value:
         value = self._convert_expression(node)
@@ -2883,12 +2870,17 @@ class ASTToFIRConverter:
                     type_args = self._split_type_args(class_name.split("<", 1)[1][:-1])
                 else:
                     type_args = self._infer_class_method_type_args(base_name, method_def, node)
-            args = [self._convert_expression(arg) for arg in node.children]
+            params = [
+                c
+                for c in (method_def.children if method_def is not None else [])
+                if c.node_type == NodeTypes.PARAMETER and not getattr(c, "is_receiver", False)
+            ]
+            args, modes = self._by_param_args(node.children, params)
             return_type_str = self._expr_type(node)
             call = self.builder.call(
                 f"{base_name}.{node.name}",
                 args,
-                ["own"] * len(args),
+                modes,
                 self._fir_type(return_type_str) if return_type_str != "void" else None,
             )
             if call is not None and type_args:
@@ -3632,7 +3624,11 @@ class ASTToFIRConverter:
             return self._array_length_value(object_node)
 
         receiver = self._convert_expression(object_node)
-        user_args = [self._require_value(arg) for arg in node.children[1:]]
+        # A by-value argument naming a place is copied (see _implicit_copy).
+        user_args = [
+            self._implicit_copy(arg, self._require_value(arg)) if mode == "own" else self._require_value(arg)
+            for arg, mode in zip(node.children[1:], spec.public_param_modes)
+        ]
 
         call_args = [receiver]
         modes = [spec.receiver_mode]
@@ -3653,13 +3649,37 @@ class ASTToFIRConverter:
             call.instruction.metadata["type_args"] = type_args
         return call
 
+    def _by_param_args(
+        self, arg_nodes: list[ASTNode], params: list[ASTNode]
+    ) -> tuple[list[Optional[Value]], list[str]]:
+        """Convert call arguments against the callee's parameters: a by-value argument is
+        copied (see _implicit_copy), a `&`/`&mut` parameter only borrows it."""
+        args: list[Optional[Value]] = []
+        modes: list[str] = []
+        for i, arg_node in enumerate(arg_nodes):
+            value = self._convert_expression(arg_node)
+            param = params[i] if i < len(params) else None
+            if param is not None and getattr(param, "is_borrowed", False):
+                modes.append("borrow_mut" if getattr(param, "is_mutable_borrow", False) else "borrow")
+            else:
+                value = self._implicit_copy(arg_node, value)
+                modes.append("own")
+            args.append(value)
+        return args, modes
+
     def _convert_super_call(self, node: ASTNode) -> Optional[Value]:
         super_class = getattr(node, "super_class", None)
         if not super_class:
             raise FIRConversionError("super() call without resolved super class", node)
-        args = [self._implicit_copy(arg, self._convert_expression(arg)) for arg in (node.children or [])]
+        ctor_def = self.class_method_defs.get((super_class, super_class))
+        params = [
+            c
+            for c in (ctor_def.children if ctor_def is not None else [])
+            if c.node_type == NodeTypes.PARAMETER and c.name != "this"
+        ]
+        args, modes = self._by_param_args(node.children or [], params)
         base = self.builder.call(
-            f"{super_class}.{super_class}", args, ["own"] * len(args), self._fir_type(super_class)
+            f"{super_class}.{super_class}", args, modes, self._fir_type(super_class)
         )
         # Copy base fields onto this, then release the temporary base object
         # without running its destructor (fields now belong to this).

@@ -715,6 +715,8 @@ exported function is an internal FIRV-L1 error; a local class value used as an a
 (`[l]` leaves `l` and the element sharing it, dropped twice); a move-only value passed to a constructor
 (`Holder(g)`) is not diagnosed; `Wrap(N(..), 2)` as a module-level initializer can fail to type the nested
 constructor ("expected N, got None"); `g.x += 1;` on a field does not parse.
+(The array-literal and constructor-argument bugs were fixed after this task: every array literal element naming
+a place is copied, and every by-value argument position is checked for move-only values.)
 
 #### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
 

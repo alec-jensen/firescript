@@ -1,0 +1,204 @@
+// A local, parameter, borrow, field or element named in an array literal is copied into the
+// array (it used to be shared, and dropped twice). `[move x]` hands the value over instead.
+// Every value constructed or copied is dropped exactly once.
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class T
+{
+    public id: int32;
+
+    public fn T(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> T
+    {
+        return T(this.id + 100);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+        println("drop " + (this.id as string));
+    }
+
+    public fn selfArray(&this) -> void
+    {
+        a: T[1] = [this];
+        println(a[0].id);
+    }
+}
+
+class Holder
+{
+    public t: T;
+}
+
+fn report(label: string) -> void
+{
+    println(label + " created=" + (created as string) + " drops=" + (drops as string));
+}
+
+fn local() -> void
+{
+    a: T = T(1);
+    b: T = T(2);
+    xs: T[3] = [a, b, a];
+    println(a.id + b.id + xs[0].id + xs[2].id);
+}
+
+fn make() -> T[]
+{
+    a: T = T(3);
+    return [a];
+}
+
+fn returned() -> void
+{
+    xs: T[] = make();
+    println(xs[0].id);
+}
+
+fn byValue(p: T) -> void
+{
+    xs: T[1] = [p];
+    println(xs[0].id);
+}
+
+fn borrowed(&p: T) -> void
+{
+    xs: T[1] = [p];
+    println(xs[0].id);
+}
+
+fn parameters() -> void
+{
+    a: T = T(4);
+    byValue(a);
+    borrowed(a);
+    println(a.id);
+}
+
+fn places() -> void
+{
+    h: Holder = Holder(T(5));
+    fromField: T[1] = [h.t];
+    fromElement: T[1] = [fromField[0]];
+    println(h.t.id + fromField[0].id + fromElement[0].id);
+}
+
+fn receiver() -> void
+{
+    a: T = T(6);
+    a.selfArray();
+}
+
+fn generic<U>(v: U) -> void
+{
+    xs: U[2] = [v, v];
+}
+
+fn generated(v: T) -> generator<int32>
+{
+    xs: T[1] = [v];
+    yield xs[0].id;
+}
+
+fn others() -> void
+{
+    a: T = T(7);
+    generic<T>(a);
+    for (id: int32 in generated(a))
+    {
+        println(id);
+    }
+    for (e: T in [a])
+    {
+        println(e.id);
+    }
+    println(a.id);
+}
+
+fn strings() -> string[]
+{
+    s: string = "ab" + "cd";
+    return [s];
+}
+
+fn moved() -> void
+{
+    a: T = T(8);
+    xs: T[1] = [move a];
+    println(xs[0].id);
+}
+
+local();
+report("local");
+returned();
+report("returned");
+parameters();
+report("parameters");
+places();
+report("places");
+receiver();
+report("receiver");
+others();
+report("others");
+kept: string[] = strings();
+noise: string = "zz" + "zz";
+println(kept[0]);
+println(noise);
+moved();
+report("moved");
+
+/* EXPECT
+205
+drop 101
+drop 102
+drop 101
+drop 2
+drop 1
+local created=5 drops=5
+drop 3
+103
+drop 103
+returned created=7 drops=7
+204
+drop 204
+drop 104
+104
+drop 104
+4
+drop 4
+parameters created=11 drops=11
+315
+drop 205
+drop 105
+drop 5
+places created=14 drops=14
+106
+drop 106
+drop 6
+receiver created=16 drops=16
+drop 207
+drop 207
+drop 107
+207
+drop 207
+drop 107
+107
+drop 107
+7
+drop 7
+others created=23 drops=23
+abcd
+zzzz
+8
+drop 8
+moved created=24 drops=24
+*/

@@ -1,0 +1,85 @@
+// A move-only value written without `move` in any by-value argument position or array literal is
+// FS-VAL-0001 (all declarations in this file; the imported form is move_only_positions_imported).
+unique class H { public id: int32; fn drop(&mut this) { } }
+class Implicit { public h: H; }
+class Explicit { public h: H;
+    public fn Explicit(&mut this, h: H) { this.h = move h; }
+    public fn set(&mut this, h: H) -> void { this.h = move h; }
+    public static fn make(h: H) -> Explicit { return Explicit(move h); }
+}
+class Generic<T> { public v: T;
+    public fn Generic(&mut this, v: T) { this.v = move v; }
+    public fn set(&mut this, v: T) -> void { this.v = move v; }
+    public static fn make(v: T) -> Generic<T> { return Generic<T>(move v); }
+}
+class Plain<T> { public v: T; }
+class Outer { public box: Implicit; public items: H[]; }
+fn eat(h: H) -> void { }
+fn eatGeneric<T>(v: T) -> void { }
+enum E { Has(h: H), None }
+
+class Derived from Explicit {
+    public fn Derived(&mut this, h: H) {
+        this.super(h); //~ ERROR FS-VAL-0001
+    }
+}
+
+fn gen(h: H) -> generator<int32> { yield 1; }
+
+fn positions() -> void {
+    g: H = H(1);
+    x: Explicit = Explicit(H(2));
+    gg: Generic<H> = Generic<H>(H(3));
+    o: Implicit = Implicit(H(4));
+    arr: H[1] = [H(5)];
+    a: Implicit = Implicit(g); //~ ERROR FS-VAL-0001
+    b: Explicit = Explicit(g); //~ ERROR FS-VAL-0001
+    c: Explicit = new Explicit(g); //~ ERROR FS-VAL-0001
+    d: Generic<H> = Generic<H>(g); //~ ERROR FS-VAL-0001
+    e: Plain<H> = Plain<H>(g); //~ ERROR FS-VAL-0001
+    f: Generic<H> = Generic(g); //~ ERROR FS-VAL-0001
+    x.set(g); //~ ERROR FS-VAL-0001
+    gg.set(g); //~ ERROR FS-VAL-0001
+    i: Explicit = Explicit.make(g); //~ ERROR FS-VAL-0001
+    j: Generic<H> = Generic.make(g); //~ ERROR FS-VAL-0001
+    k: Generic<H> = Generic<H>.make(g); //~ ERROR FS-VAL-0001
+    eat(g); //~ ERROR FS-VAL-0001
+    eatGeneric(g); //~ ERROR FS-VAL-0001
+    for (n: int32 in gen(g)) { } //~ ERROR FS-VAL-0001
+    l: Implicit = Implicit(o.h); //~ ERROR FS-VAL-0001
+    m: Implicit = Implicit(arr[0]); //~ ERROR FS-VAL-0001
+    x.set(x.h); //~ ERROR FS-VAL-0001
+    eat(x.h); //~ ERROR FS-VAL-0001
+    p: H[1] = [g]; //~ ERROR FS-VAL-0001
+    q: H[1] = [o.h]; //~ ERROR FS-VAL-0001
+    r: H[1] = [arr[0]]; //~ ERROR FS-VAL-0001
+}
+
+fn reached(&p: H, outer: Outer, objs: Implicit[1], hs: H[]) -> void {
+    eat(p); //~ ERROR FS-VAL-0001
+    a: H[1] = [p]; //~ ERROR FS-VAL-0001
+    eat(outer.box.h); //~ ERROR FS-VAL-0001
+    eat(outer.items[0]); //~ ERROR FS-VAL-0001
+    eat(objs[0].h); //~ ERROR FS-VAL-0001
+    b: H[1] = [outer.box.h]; //~ ERROR FS-VAL-0001
+    for (y: H in hs) {
+        eat(y); //~ ERROR FS-VAL-0001
+    }
+}
+
+unique class Own {
+    public id: int32;
+    public fn give(&this) -> void {
+        xs: Own[1] = [this]; //~ ERROR FS-VAL-0001
+    }
+}
+
+fn variants(e: E) -> void {
+    g: H = H(6);
+    n: E = E.Has(g); //~ ERROR FS-VAL-0001
+    eatGeneric<H>(g); //~ ERROR FS-VAL-0001
+    match e {
+        E.Has(h) -> eat(h), //~ ERROR FS-VAL-0001
+        E.None -> { },
+    }
+}

@@ -1,0 +1,52 @@
+// The imported form of move_only_positions: the classes and functions come from another module. (`new` and inheriting from an imported class do not parse
+// yet, so those positions are only in the same-file test.)
+import move_only_provider.{H, Implicit, Explicit, Generic, Plain, Outer, eat, eatGeneric};
+
+fn gen(h: H) -> generator<int32> { yield 1; }
+
+fn positions() -> void {
+    g: H = H(1);
+    x: Explicit = Explicit(H(2));
+    gg: Generic<H> = Generic<H>(H(3));
+    o: Implicit = Implicit(H(4));
+    arr: H[1] = [H(5)];
+    a: Implicit = Implicit(g); //~ ERROR FS-VAL-0001
+    b: Explicit = Explicit(g); //~ ERROR FS-VAL-0001
+    d: Generic<H> = Generic<H>(g); //~ ERROR FS-VAL-0001
+    e: Plain<H> = Plain<H>(g); //~ ERROR FS-VAL-0001
+    f: Generic<H> = Generic(g); //~ ERROR FS-VAL-0001
+    x.set(g); //~ ERROR FS-VAL-0001
+    gg.set(g); //~ ERROR FS-VAL-0001
+    i: Explicit = Explicit.make(g); //~ ERROR FS-VAL-0001
+    j: Generic<H> = Generic.make(g); //~ ERROR FS-VAL-0001
+    k: Generic<H> = Generic<H>.make(g); //~ ERROR FS-VAL-0001
+    eat(g); //~ ERROR FS-VAL-0001
+    eatGeneric(g); //~ ERROR FS-VAL-0001
+    for (n: int32 in gen(g)) { } //~ ERROR FS-VAL-0001
+    l: Implicit = Implicit(o.h); //~ ERROR FS-VAL-0001
+    m: Implicit = Implicit(arr[0]); //~ ERROR FS-VAL-0001
+    x.set(x.h); //~ ERROR FS-VAL-0001
+    eat(x.h); //~ ERROR FS-VAL-0001
+    p: H[1] = [g]; //~ ERROR FS-VAL-0001
+    q: H[1] = [o.h]; //~ ERROR FS-VAL-0001
+    r: H[1] = [arr[0]]; //~ ERROR FS-VAL-0001
+}
+
+fn reached(&p: H, outer: Outer, objs: Implicit[1], hs: H[]) -> void {
+    eat(p); //~ ERROR FS-VAL-0001
+    a: H[1] = [p]; //~ ERROR FS-VAL-0001
+    eat(outer.box.h); //~ ERROR FS-VAL-0001
+    eat(outer.items[0]); //~ ERROR FS-VAL-0001
+    eat(objs[0].h); //~ ERROR FS-VAL-0001
+    b: H[1] = [outer.box.h]; //~ ERROR FS-VAL-0001
+    for (y: H in hs) {
+        eat(y); //~ ERROR FS-VAL-0001
+    }
+}
+
+unique class Own {
+    public id: int32;
+    public fn give(&this) -> void {
+        xs: Own[1] = [this]; //~ ERROR FS-VAL-0001
+    }
+}

@@ -1,0 +1,17 @@
+//@ helper
+export unique class H { public id: int32; fn drop(&mut this) { } }
+export class Implicit { public h: H; }
+export class Explicit { public h: H;
+    public fn Explicit(&mut this, h: H) { this.h = move h; }
+    public fn set(&mut this, h: H) -> void { this.h = move h; }
+    public static fn make(h: H) -> Explicit { return Explicit(move h); }
+}
+export class Generic<T> { public v: T;
+    public fn Generic(&mut this, v: T) { this.v = move v; }
+    public fn set(&mut this, v: T) -> void { this.v = move v; }
+    public static fn make(v: T) -> Generic<T> { return Generic<T>(move v); }
+}
+export class Plain<T> { public v: T; }
+export class Outer { public box: Implicit; public items: H[]; }
+export fn eat(h: H) -> void { }
+export fn eatGeneric<T>(v: T) -> void { }

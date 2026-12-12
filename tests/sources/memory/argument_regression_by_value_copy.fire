@@ -1,0 +1,125 @@
+// A by-value argument of a static method, an array builtin (`count`, `index`) or a base
+// constructor is copied like any other; a `&` parameter of those only borrows. These used to
+// share the value (dropped twice) or fail inside the compiler.
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class T implements Equatable
+{
+    public id: int32;
+    public name: string;
+
+    public fn T(&mut this, id: int32)
+    {
+        this.id = id;
+        this.name = "n";
+        created = created + 1;
+    }
+
+    fn copy(&this) -> T
+    {
+        return T(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.id == other.id;
+    }
+}
+
+class Holder
+{
+    public t: T;
+
+    public fn Holder(&mut this, t: T)
+    {
+        this.t = move t;
+    }
+
+    public static fn make(t: T, &seen: T) -> Holder
+    {
+        return Holder(move t);
+    }
+}
+
+class Sub from Holder
+{
+    public fn Sub(&mut this, t: T)
+    {
+        this.super(t);
+    }
+}
+
+class Base
+{
+    public id: int32;
+    public name: string;
+
+    public fn Base(&mut this, &t: T)
+    {
+        this.id = t.id;
+        this.name = "base";
+    }
+}
+
+class Derived from Base
+{
+    public fn Derived(&mut this, &t: T)
+    {
+        this.super(t);
+    }
+}
+
+fn report(label: string) -> void
+{
+    println(label + " created=" + (created as string) + " drops=" + (drops as string));
+}
+
+fn staticMethod() -> void
+{
+    a: T = T(1);
+    h: Holder = Holder.make(a, a);
+    println(a.id + h.t.id);
+}
+
+fn builtins() -> void
+{
+    a: T = T(2);
+    xs: T[2] = [a, a];
+    println(xs.count(a));
+    println(xs.index(a));
+    println(a.id);
+}
+
+fn superCall() -> void
+{
+    a: T = T(3);
+    s: Sub = Sub(a);
+    d: Derived = Derived(a);
+    println(a.id + s.t.id + d.id);
+}
+
+staticMethod();
+report("static");
+builtins();
+report("builtins");
+superCall();
+report("super");
+
+/* EXPECT
+2
+static created=2 drops=2
+2
+0
+2
+builtins created=7 drops=7
+9
+super created=10 drops=10
+*/

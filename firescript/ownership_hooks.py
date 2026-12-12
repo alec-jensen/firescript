@@ -186,9 +186,7 @@ class OwnershipHooksMixin:
                 return  # already reported as a use after move
             full = binding.var_type + ("[]" if binding.is_array and not binding.var_type.endswith("[]") else "")
         elif expr.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS):
-            full = self._type_of(expr)
-            if not full and expr.node_type == NodeTypes.FIELD_ACCESS and expr.children:
-                full = self._imported_field_type(expr)
+            full = self._place_type(expr)
         else:
             return
         if not full:
@@ -202,11 +200,26 @@ class OwnershipHooksMixin:
                 expr,
             )
 
+    def _place_type(self, expr) -> Optional[str]:
+        """The type of a variable, field or element read, also when it passes through a
+        class that came from an import; None if unknown."""
+        full = self._type_of(expr)
+        if full or not expr.children:
+            return full
+        if expr.node_type == NodeTypes.FIELD_ACCESS:
+            return self._imported_field_type(expr)
+        if expr.node_type == NodeTypes.ARRAY_ACCESS:
+            array_type = self._place_type(expr.children[0])
+            if array_type and array_type.endswith("[]"):
+                return array_type[:-2]
+        return None
+
     def _imported_field_type(self, expr) -> Optional[str]:
         """The declared type of `obj.field` when the parser left it unresolved because the
         class came from an import: looked up in the merged class definition (None when the
         receiver type is unknown or the field type mentions a type parameter)."""
-        receiver_type = self._resolve_deferred_expr_type(expr.children[0])
+        receiver = expr.children[0]
+        receiver_type = self._resolve_deferred_expr_type(receiver) or self._place_type(receiver)
         if not receiver_type:
             return None
         cdef = self.class_defs.get(receiver_type.split("<", 1)[0])
@@ -269,12 +282,32 @@ class OwnershipHooksMixin:
                     # A returned local or parameter is moved; a returned field or element is copied.
                     if n.children[0].node_type != NodeTypes.IDENTIFIER:
                         srcs.append(n.children[0])
-                elif nt in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
-                    sig = self.function_signatures.get(n.name) or self.method_signatures.get((n.name, n.name))
-                    if sig:
-                        for arg, p in zip(n.children, sig):
-                            if not p[3]:
-                                srcs.append(arg)
+                elif nt == NodeTypes.ARRAY_LITERAL:
+                    srcs.extend(n.children or [])
+                elif nt == NodeTypes.ENUM_VARIANT_CONSTRUCT:
+                    srcs.extend(n.children or [])
+                else:
+                    args, sig = n.children, None
+                    if nt in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
+                        sig = self.function_signatures.get(n.name) or self._constructor_signature(n.name, args)
+                    elif nt == NodeTypes.SUPER_CALL:
+                        sig = self._constructor_signature(getattr(n, "super_class", None) or "", args)
+                    elif nt == NodeTypes.TYPE_METHOD_CALL:
+                        base = (getattr(n, "class_name", None) or "").split("<", 1)[0]
+                        sig = self.method_signatures.get((base, n.name))
+                    elif nt == NodeTypes.METHOD_CALL and n.children:
+                        receiver, args = n.children[0], n.children[1:]
+                        if receiver.node_type == NodeTypes.IDENTIFIER and receiver.name == "this":
+                            receiver_type = getattr(owner, "name", None)
+                        elif receiver.node_type == NodeTypes.IDENTIFIER:
+                            receiver_type = types.get(receiver.name)
+                        else:
+                            receiver_type = getattr(receiver, "return_type", None)
+                        if receiver_type and not receiver_type.endswith("[]"):
+                            sig = self.method_signatures.get((receiver_type.split("<", 1)[0], n.name))
+                    for arg, p in zip(args, sig or []):
+                        if not p[3]:
+                            srcs.append(arg)
                 for e in srcs:
                     t = source_type(e)
                     if t:

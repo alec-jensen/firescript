@@ -931,20 +931,17 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             self._promoted_globals = names
         return names
 
-    def _check_module_variable_elements(self, literal: ASTNode) -> None:
-        """A module-level class variable used as an array literal element is copied (it keeps
-        its value), so a move-only one is FS-VAL-0001."""
-        for element in literal.children or []:
-            if element is None or element.node_type != NodeTypes.IDENTIFIER:
-                continue
-            if not (
-                self._binding_is_module_level(element.name)
-                and element.name in self._promoted_global_names()
-            ):
-                continue
-            binding = self._lookup_binding(element.name)
-            if binding is not None and (binding.var_type or "").split("<")[0] in self.class_defs:
-                self._check_implicit_copy(element)
+    def _constructor_signature(
+        self, class_name: str, args: List[ASTNode]
+    ) -> Optional[List[Tuple[str, str, bool, bool]]]:
+        """Parameter signature of constructing `class_name` (type arguments allowed) with
+        `args`: the explicit constructor's, else the implicit all-fields one, which takes
+        every argument by value. None if `class_name` is not a class."""
+        base = class_name.split("<", 1)[0]
+        sig = self.method_signatures.get((base, base))
+        if sig is None and base in self.class_defs:
+            sig = [("", "", False, False) for _ in args]
+        return sig
 
     def _binding_is_module_level(self, name: str) -> bool:
         """True if `name` resolves to a binding in the outermost (module) scope."""
@@ -1350,9 +1347,6 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
         self._check_member_visibility(node)
         
-        if node.node_type == NodeTypes.ARRAY_LITERAL:
-            self._check_module_variable_elements(node)
-
         # Variable declaration: register binding and check for moves in initializer
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
             # `Type b = a;` copies a (a `move a` initializer was marked moved when analyzed).
@@ -1374,6 +1368,18 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             # Register the new binding
             self._register_binding(node.name, node.var_type, node.is_array, node)
         
+        # Array literal: every element naming a place is copied into the array
+        elif node.node_type == NodeTypes.ARRAY_LITERAL:
+            for child in node.children:
+                self._analyze_node(child)
+            for child in node.children:
+                self._check_implicit_copy(child)
+
+        # `this.super(...)`: by-value arguments of the base constructor are copied
+        elif node.node_type == NodeTypes.SUPER_CALL:
+            sig = self._constructor_signature(getattr(node, "super_class", None) or "", node.children)
+            self._analyze_call_args_with_signature(node.children, sig, node)
+
         # Variable assignment: check for Owned type reassignment (drop old value)
         elif node.node_type == NodeTypes.VARIABLE_ASSIGNMENT:
             # Assigning to a moved variable is allowed: it gets a new value (value.move.4).
@@ -1446,7 +1452,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
                 # Constructor calls via Type(args) route through FUNCTION_CALL in the AST.
                 if func_sig is None:
-                    func_sig = self.method_signatures.get((node.name, node.name))
+                    func_sig = self._constructor_signature(node.name, node.children)
 
                 self._analyze_call_args_with_signature(node.children, func_sig, node)
 
@@ -1516,7 +1522,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 elif bound_param is not None:
                     method_sig = bound_sig
                 else:
-                    method_sig = self.method_signatures.get((receiver_type, node.name))
+                    method_sig = self.method_signatures.get((receiver_type.split("<", 1)[0], node.name))
+            else:
+                # The receiver's type was not known before the imports were merged.
+                late_type = self._resolve_deferred_expr_type(receiver) or self._type_of(receiver)
+                if late_type and not late_type.endswith("[]"):
+                    method_sig = self.method_signatures.get((late_type.split("<", 1)[0], node.name))
 
             args = node.children[1:]
             self._analyze_call_args_with_signature(args, method_sig, node)
@@ -1528,7 +1539,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             sig = None
             self._check_inferred_class_call(node)
             if class_name:
-                sig = self.method_signatures.get((class_name, method_name))
+                sig = self.method_signatures.get((class_name.split("<", 1)[0], method_name))
             # type_system.py rejects Type.method(...) when 'method' is
             # neither static nor a constructor -- but it defers that check
             # (along with the rest of this node's validation) whenever the
@@ -1577,8 +1588,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
         # Java-like constructor call: new Type(args)
         elif node.node_type == NodeTypes.CONSTRUCTOR_CALL:
-            class_name = node.name
-            sig = self.method_signatures.get((class_name, class_name))
+            sig = self._constructor_signature(node.name, node.children)
             self._analyze_call_args_with_signature(node.children, sig, node)
 
         # Enum variant construction: EnumName.Variant(args). Payload fields

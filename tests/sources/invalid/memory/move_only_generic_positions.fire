@@ -1,0 +1,24 @@
+// A generic function that copies its type parameter into an array literal, a constructor, a
+// method or a static method cannot be instantiated with a move-only type.
+unique class H { public id: int32; }
+class Plain<T> { public v: T; }
+class Sink<T> { public v: T;
+    public fn Sink(&mut this, v: T) { this.v = move v; }
+    public fn put(&mut this, v: T) -> void { this.v = move v; }
+    public static fn make(v: T) -> Sink<T> { return Sink<T>(move v); }
+}
+
+fn literal<T>(v: T) -> void { a: T[1] = [v]; }
+fn implicit<T>(v: T) -> void { p: Plain<T> = Plain<T>(v); }
+fn explicit<T>(v: T) -> void { s: Sink<T> = Sink<T>(v); }
+fn method<T>(s: Sink<T>, v: T) -> void { s.put(v); }
+fn statically<T>(v: T) -> void { s: Sink<T> = Sink<T>.make(v); }
+
+fn main() -> int32 {
+    literal<H>(H(1)); //~ ERROR FS-VAL-0002
+    implicit<H>(H(2)); //~ ERROR FS-VAL-0002
+    explicit<H>(H(3)); //~ ERROR FS-VAL-0002
+    method<H>(Sink<H>(H(4)), H(5)); //~ ERROR FS-VAL-0002
+    statically<H>(H(6)); //~ ERROR FS-VAL-0002
+    return 0;
+}

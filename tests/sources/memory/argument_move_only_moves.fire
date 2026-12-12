@@ -1,0 +1,167 @@
+// A move-only value is accepted in every by-value argument position when written `move x`, and
+// is dropped exactly once.
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+unique class H
+{
+    public id: int32;
+
+    public fn H(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+class Implicit
+{
+    public h: H;
+}
+
+class Explicit
+{
+    public h: H;
+
+    public fn Explicit(&mut this, h: H)
+    {
+        this.h = move h;
+    }
+
+    public fn set(&mut this, h: H) -> void
+    {
+        this.h = move h;
+    }
+
+    public static fn make(h: H) -> Explicit
+    {
+        return Explicit(move h);
+    }
+}
+
+class Derived from Explicit
+{
+    public fn Derived(&mut this, h: H)
+    {
+        this.super(move h);
+    }
+}
+
+class Generic<T>
+{
+    public v: T;
+
+    public fn Generic(&mut this, v: T)
+    {
+        this.v = move v;
+    }
+
+    public fn set(&mut this, v: T) -> void
+    {
+        this.v = move v;
+    }
+}
+
+class Plain<T>
+{
+    public v: T;
+}
+
+enum E
+{
+    Has(h: H),
+    None,
+}
+
+fn eat(h: H) -> void { }
+
+fn eatGeneric<T>(v: T) -> void { }
+
+fn gen(h: H) -> generator<int32>
+{
+    yield h.id;
+}
+
+fn report(label: string) -> void
+{
+    println(label + " created=" + (created as string) + " drops=" + (drops as string));
+}
+
+fn constructors() -> void
+{
+    a: H = H(1);
+    x: Implicit = Implicit(move a);
+    b: H = H(2);
+    y: Explicit = Explicit(move b);
+    c: H = H(3);
+    z: Explicit = new Explicit(move c);
+    d: H = H(4);
+    s: Derived = Derived(move d);
+    e: H = H(5);
+    g: Generic<H> = Generic<H>(move e);
+    f: H = H(6);
+    p: Plain<H> = Plain<H>(move f);
+    println(x.h.id + y.h.id + z.h.id + s.h.id + g.v.id + p.v.id);
+}
+
+fn methods() -> void
+{
+    y: Explicit = Explicit(H(7));
+    a: H = H(8);
+    y.set(move a);
+    g: Generic<H> = Generic<H>(H(9));
+    b: H = H(10);
+    g.set(move b);
+    c: H = H(11);
+    s: Explicit = Explicit.make(move c);
+    println(y.h.id + g.v.id + s.h.id);
+}
+
+fn functions() -> void
+{
+    a: H = H(12);
+    eat(move a);
+    b: H = H(13);
+    eatGeneric<H>(move b);
+    c: H = H(14);
+    for (id: int32 in gen(move c))
+    {
+        println(id);
+    }
+}
+
+fn containers() -> void
+{
+    a: H = H(15);
+    e: E = E.Has(move a);
+    b: H = H(16);
+    xs: H[1] = [move b];
+    println(xs[0].id);
+}
+
+constructors();
+report("constructors");
+methods();
+report("methods");
+functions();
+report("functions");
+containers();
+report("containers");
+
+/* EXPECT
+21
+constructors created=6 drops=6
+29
+methods created=11 drops=11
+14
+functions created=14 drops=14
+16
+containers created=16 drops=16
+*/
