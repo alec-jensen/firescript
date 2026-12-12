@@ -680,7 +680,7 @@ still use `fs_rt_dup<K>(this._keys[i])`, which is now redundant with the implici
 one) in a program that also uses `ArrayList<int32>` reports a spurious FS-VAL-0001 "'U' cannot be copied; use move" at the
 end of the class body (pre-existing at 763f753; without the `ArrayList` it compiles).
 
-##### T-IF-05b-7d: Inline class layout: module-level variables; drop the nullable-use rule (M) — `todo`
+##### T-IF-05b-7d: Inline class layout: module-level variables; drop the nullable-use rule (M) — `partly done (uncommitted): module-level variables done, nullable-use rule kept`
 
 Depends on: T-IF-05b-7c. Split off 7c (items 4 and 6 of its scope; see its notes). Store a not trivially copyable
 module-level class variable inline in the global data area (a global-address FLIR instruction and backend support for
@@ -690,6 +690,28 @@ payloads, globals, generator frames) and remove `OwnershipKinds.nullable_classes
 payloads stay heap-allocated.
 **Done:** the suite passes; allocation-count test for a module-level class variable; a plain-data class used as `C?`
 is stored inline and copied bitwise.
+**Notes for later tasks:** Module-level variables: a not trivially copyable class global is a cell
+(`__cell_<S>`, `FIRToFLIRLowering.global_cells`) in `.bss`, addressed by the new FLIR `GlobalAddr` (`gaddr`, verifier
+FLIRV-T6/A3; the backend now pads `.bss` cells to their alignment). Reading it yields the interior address or null and
+is recorded in `ctx.interior` (so `__drop(g)` drops in place and clears the flag), a store goes through
+`_store_inline_at(drop_old=True)`, `_fir_heap_origin` no longer counts globals (only enum payloads and `borrowed_view`
+locals), and a by-value generator argument read from a global is copied. A by-value struct (plain-data) global is now
+borrowed and field-stored in place through `gaddr` (it was spilled to a temporary, losing the write). Array literal
+elements naming a module-level class variable are copied (`ASTToFIRConverter._array_element`; move-only is
+FS-VAL-0001, `_check_module_variable_elements`). Existing expectations changed: none.
+NOT done: the whole-program nullable-use rule (`OwnershipKinds.nullable_classes`, `TypeDef.nullable_used`,
+`_is_inline_str`) is kept. With globals inline, every storage place except enum payloads already gives such a class a
+flag and inline storage (`nullable/nullable_plain_class_everywhere.fire`), so the rule costs only the plain-data
+optimisation for that class. Removing it needs `C?` to be a representation of its own, which needs (a) FIR types that
+record `?` everywhere (`GenericInstanceType` has no nullability; `ast_to_fir` keeps `?` on fields only for scalar and
+type-parameter fields, so also check parameters, returns, elements, payloads, yields), including `T?` after
+substituting a class for `T`; (b) `C` <-> `C?` conversions at every boundary (store, argument, return, field, element,
+payload, yield, narrowed read); (c) a lowering and verifier for that representation. Split it as its own task.
+Found, not fixed (all pre-existing at 5ec60e7): a module-level variable of an imported module used by that module's
+exported function is an internal FIRV-L1 error; a local class value used as an array literal element is not copied
+(`[l]` leaves `l` and the element sharing it, dropped twice); a move-only value passed to a constructor
+(`Holder(g)`) is not diagnosed; `Wrap(N(..), 2)` as a module-level initializer can fail to type the nested
+constructor ("expected N, got None"); `g.x += 1;` on a field does not parse.
 
 #### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
 

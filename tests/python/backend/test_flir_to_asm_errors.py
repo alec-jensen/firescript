@@ -29,11 +29,17 @@ from flir.ir import (  # noqa: E402
     FInst,
     FLIRFunction,
     FLIRModule,
+    FLIRStruct,
+    GlobalAddr,
     I32,
+    I64,
+    ensure_f128_struct,
+    struct_type,
     Ret,
     U64,
     VOID,
 )
+from backend.x86_64.assembler import assemble  # noqa: E402
 from codegen.x86_64.flir_to_asm import AsmError, FLIRToAsmBackend  # noqa: E402
 from support import float128_oracle as oracle  # noqa: E402
 
@@ -54,6 +60,49 @@ def test_mutable_global_emits_bss_section():
     t.require(".section .bss" in asm, asm)
     t.require("fsg_mut___fs_runtime_state:" in asm, asm)
     t.require(".space 8" in asm, asm)
+
+
+def test_global_addr_takes_the_address_of_the_bss_cell():
+    module = FLIRModule("test")
+    cell = FLIRStruct("Cell")
+    module.add_struct(cell)
+    cell.add_field("value", I64, module)
+    cell.add_field("has", BOOL, module)
+    cell.finalize()
+    module.mutable_globals.append(("cell", struct_type("Cell")))
+    func = FLIRFunction("fs_main", return_type=VOID)
+    module.add_function(func)
+    block = func.new_block()
+    block.add(GlobalAddr("cell", "Cell"))
+    block.add(Ret())
+    asm = FLIRToAsmBackend(module).generate()
+    t.require("lea rax, [rip + fsg_mut_cell]" in asm, asm)
+    t.require("fsg_mut_cell:\n    .space 16" in asm, asm)
+    obj = assemble(asm)
+    t.require_eq(obj.symbols["fsg_mut_cell"], ("bss", 0))
+
+
+def test_struct_globals_are_sized_and_aligned_in_bss():
+    """An f128 field makes the struct 16-byte aligned: its cell is padded to a multiple of 16
+    from the section start, and every cell has its full struct size."""
+    module = FLIRModule("test")
+    ensure_f128_struct(module)
+    wide = FLIRStruct("Wide")
+    module.add_struct(wide)
+    wide.add_field("v", F128, module)
+    wide.add_field("has", BOOL, module)
+    wide.finalize()
+    module.mutable_globals.append(("flag", U64))
+    module.mutable_globals.append(("wide", struct_type("Wide")))
+    module.mutable_globals.append(("after", U64))
+    func = FLIRFunction("fs_main", return_type=VOID)
+    module.add_function(func)
+    func.new_block().add(Ret())
+    obj = assemble(FLIRToAsmBackend(module).generate())
+    t.require_eq(obj.symbols["fsg_mut_flag"], ("bss", 0))
+    t.require_eq(obj.symbols["fsg_mut_wide"], ("bss", 16))
+    t.require_eq(obj.symbols["fsg_mut_after"], ("bss", 16 + wide.size))
+    t.require_eq(obj.bss_size, 16 + wide.size + 8)
 
 
 def test_f32_and_f64_globals_use_distinct_encoding_paths():

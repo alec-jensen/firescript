@@ -42,6 +42,7 @@ from flir.ir import (
     FLIRModule,
     FLIRType,
     FValue,
+    GlobalAddr,
     GlobalLoad,
     GlobalStore,
     Jmp,
@@ -212,12 +213,22 @@ class FLIRToAsmBackend:
         if not self.module.mutable_globals:
             return
         self.rodata.append(".section .bss")
+        # The section is zero-initialised and page aligned, so a cell is aligned when its offset
+        # from the section start is (the assembler ignores `.align` here: pad explicitly).
+        offset = 0
         for name, gtype in self.module.mutable_globals:
-            self.rodata.append(f"fsg_mut_{name}:")
             if gtype.kind == "struct":
-                self.rodata.append(f"    .space {align_up(self._struct_size(gtype), 8)}")
+                align = max(8, gtype.align(self.module))
+                size = align_up(self._struct_size(gtype), 8)
             else:
-                self.rodata.append(f"    .space {max(8, _SIZES.get(gtype.kind, 8))}")
+                align = 8
+                size = max(8, _SIZES.get(gtype.kind, 8))
+            padding = align_up(offset, align) - offset
+            if padding:
+                self.rodata.append(f"    .space {padding}")
+            self.rodata.append(f"fsg_mut_{name}:")
+            self.rodata.append(f"    .space {size}")
+            offset += padding + size
 
     # -- primitives ----------------------------------------------------------
 
@@ -502,6 +513,12 @@ class FLIRToAsmBackend:
                 self._emit_copy_regs(self._struct_size(inst.result_type))
                 return
             out.append(f"    mov rax, qword ptr [rip + {label}]")
+            out.append(f"    mov qword ptr [rbp{off:+d}], rax")
+            return
+
+        if isinstance(inst, GlobalAddr):
+            off = ctx.value_offsets[id(inst)]
+            out.append(f"    lea rax, [rip + fsg_mut_{inst.name}]")
             out.append(f"    mov qword ptr [rbp{off:+d}], rax")
             return
 

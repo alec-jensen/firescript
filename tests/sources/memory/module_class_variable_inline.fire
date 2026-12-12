@@ -1,0 +1,113 @@
+// A module-level class variable is stored in place in the global data area (T-IF-05b-7d):
+// reads copy, borrows and methods mutate in place, assignment drops the old value, `move` into
+// it takes the local's value, and it is dropped once, at program end, in reverse declaration order.
+import @firescript/std.io.println;
+
+class G {
+    public name: string;
+    public hits: int32;
+
+    public fn hit(&mut this) -> void {
+        this.hits = this.hits + 1;
+    }
+
+    fn drop(&mut this) {
+        println("drop " + this.name);
+    }
+
+    fn copy(&this) -> G {
+        return G(this.name + "'", this.hits);
+    }
+}
+
+class Holder {
+    public inner: G;
+}
+
+first: G = G("first", 0);
+maybe: G? = null;
+holder: Holder = Holder(G("held", 0));
+
+fn bump(&mut g: G) -> void {
+    g.hits = g.hits + 10;
+}
+
+fn read(&g: G) -> int32 {
+    return g.hits;
+}
+
+fn fresh() -> G {
+    return first;
+}
+
+fn run() -> void {
+    first.hit();
+    bump(first);
+    println(read(first));
+    first.name = "first" + "!";
+    println(first.name);
+
+    holder.inner.hit();
+    bump(holder.inner);
+    println(holder.inner.hits);
+
+    copy: G = first;
+    copy.hit();
+    println(copy.hits);
+    println(first.hits);
+
+    returned: G = fresh();
+    println(returned.name);
+
+    first = first;
+    println(first.name);
+    first = G("second", 100);
+    println("assigned");
+
+    println(maybe == null);
+    maybe = first;
+    println(maybe.name);
+    maybe.hit();
+    println(maybe.hits);
+    println(first.hits);
+    maybe = null;
+    println(maybe == null);
+
+    local: G = G("moved", 5);
+    maybe = move local;
+    println(maybe.name);
+    println("end run");
+}
+
+fn main() -> int32 {
+    run();
+    println("end main " + first.name);
+    return 0;
+}
+
+/* EXPECT
+11
+first!
+11
+12
+11
+first!'
+drop first!
+first!'
+drop first!'
+assigned
+true
+second'
+101
+100
+drop second'
+true
+moved
+end run
+drop first!'
+drop first!'
+end main second
+drop held
+drop moved
+drop second
+*/

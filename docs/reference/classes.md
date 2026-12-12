@@ -424,8 +424,11 @@ dropping it drops each element once, in index order; a growing list moves its el
 running their `copy` or `drop` hooks. A generator holds a by-value class argument and its class
 locals in its frame and yields class values without allocating.
 
-A class value held in an enum payload or a module-level variable is still a pointer to a heap object
-of its own; storing it inline there is [PLANNED].
+A module-level class variable is stored in place too, in the program's global data: initialising,
+assigning and dropping it allocates nothing for the object, and `g.bump()` changes it in place.
+
+A class value held in an enum payload is still a pointer to a heap object of its own; storing it
+inline there is [PLANNED].
 
 A class cannot contain itself, directly or through other classes, a nullable field (`next: Node?`,
 `Option<Node>`) or its base class: that is the compile error `FS-DECL-0053`. A class may hold an
@@ -625,7 +628,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] Method overriding
 - [IMPLEMENTED] Generic classes
 - [IMPLEMENTED] Plain-data classes stored inline (derived from the fields, no modifier)
-- [IMPLEMENTED] Every class value stored inline as a local, by-value parameter, return value or class field (elements, payloads, module-level variables and generators [PLANNED])
+- [IMPLEMENTED] Every class value stored inline as a local, by-value parameter, return value or class field, array or buffer element, generator frame value and module-level variable (enum payloads [PLANNED])
 - [IMPLEMENTED] A class containing itself is `FS-DECL-0053`
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism

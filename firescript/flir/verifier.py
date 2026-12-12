@@ -29,6 +29,7 @@ from flir.ir import (
     FLIRType,
     FValue,
     FInst,
+    GlobalAddr,
     GlobalLoad,
     GlobalStore,
     Jmp,
@@ -342,6 +343,8 @@ class _FunctionVerifier:
             self._check_slot_store(inst, operand_types, block, index)
         elif isinstance(inst, SlotAddr):
             self._check_slot_addr(inst, block, index)
+        elif isinstance(inst, GlobalAddr):
+            self._check_global_addr(inst, block, index)
         elif isinstance(inst, GlobalLoad):
             self._check_global_load(inst, block, index)
         elif isinstance(inst, GlobalStore):
@@ -482,6 +485,18 @@ class _FunctionVerifier:
         declared = self.global_types.get(inst.name)
         if declared is not None and inst.result_type != declared:
             self.emit("FLIRV-T6", f"gload('@{inst.name}') result type '{inst.result_type.render()}' does not match declared type '{declared.render()}'", block, index, inst)
+
+    def _check_global_addr(self, inst, block, index) -> None:
+        if inst.name not in self.mutable_names:
+            what = "read-only global" if inst.name in self.global_names else "undeclared global"
+            self.emit("FLIRV-T6", f"gaddr references {what} '@{inst.name}' (only a mutable global has an address)", block, index, inst)
+            return
+        declared = self.global_types.get(inst.name)
+        pointee = inst.result_type.pointee
+        if declared is None or pointee is None:
+            return
+        if declared.kind != "struct" or declared.struct_name != pointee:
+            self.emit("FLIRV-T6", f"gaddr('@{inst.name}') pointee '{pointee}' does not match declared type '{declared.render()}'", block, index, inst)
 
     def _check_global_store(self, inst, operand_types, block, index) -> None:
         if inst.name not in self.mutable_names:

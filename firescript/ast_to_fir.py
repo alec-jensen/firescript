@@ -1936,7 +1936,7 @@ class ASTToFIRConverter:
             if init_node is not None and init_node.node_type == NodeTypes.ARRAY_LITERAL:
                 # Build the literal with the declared size so empty literals
                 # like `int16[1000] x = [];` allocate the full array.
-                elements = [self._require_value(c) for c in (init_node.children or [])]
+                elements = [self._array_element(c) for c in (init_node.children or [])]
                 init_value = self.builder.array_literal(elements, var_type)
             elif init_node is not None:
                 init_value = self._implicit_copy(init_node, self._convert_expression(init_node))
@@ -2711,6 +2711,24 @@ class ASTToFIRConverter:
     # Expressions
     # ------------------------------------------------------------------
 
+    def _array_element(self, node: ASTNode) -> Optional[Value]:
+        """One element of an array literal. A module-level class variable is copied: the
+        array holds its own value, and the variable (stored in place, see flir/lowering.py)
+        keeps its value."""
+        value = self._require_value(node)
+        if node.node_type == NodeTypes.IDENTIFIER and self._is_module_class_variable(node.name, value):
+            return self._implicit_copy(node, value)
+        return value
+
+    def _is_module_class_variable(self, name: str, value: Optional[Value]) -> bool:
+        symbol = self._lookup(name)
+        if symbol is None or symbol is not self.global_symbols.get(name):
+            return False
+        value_type = getattr(value, "result_type", None)
+        if isinstance(value_type, GenericInstanceType):
+            return True
+        return isinstance(value_type, SimpleType) and value_type.name in self.class_categories
+
     def _require_value(self, node: ASTNode) -> Value:
         value = self._convert_expression(node)
         if value is None:
@@ -2748,7 +2766,7 @@ class ASTToFIRConverter:
             return loaded
 
         if node_type == NodeTypes.ARRAY_LITERAL:
-            elements = [self._convert_expression(child) for child in (node.children or [])]
+            elements = [self._array_element(child) for child in (node.children or [])]
             elem_type_str = self._expr_type(node.children[0]) if node.children else "int32"
             array_type = self._fir_type(elem_type_str, True, len(elements))
             return self.builder.array_literal(elements, array_type)

@@ -11,7 +11,10 @@ generator frame variables and yielded values are inline too: an array of class v
 allocation (its buffer), an `ArrayList<C>` allocates only its buffer (on construction and growth),
 and generators allocate nothing per value (tests/sources/arrays/arrays_inline_class_elements.fire,
 tests/sources/std/collections/arraylist_inline_class_elements.fire,
-tests/sources/generators/generators_inline_class_values.fire)."""
+tests/sources/generators/generators_inline_class_values.fire). Since T-IF-05b-7d a module-level
+class variable is a cell in the global data area: initialising, reading, mutating, reassigning,
+copying, moving into and dropping it allocates nothing
+(tests/sources/memory/module_class_variable_inline.fire)."""
 from __future__ import annotations
 
 import logging
@@ -200,3 +203,18 @@ def test_generator_frame_holds_class_values_inline():
     fields = {n: ft for n, ft, _o in frame.fields}
     t.require(fields["base"].kind == "struct" and fields["base"].struct_name == "Counter", frame.fields)
     t.require("base__has" in fields, frame.fields)
+
+
+@t.params(["fs_main", "run", "read", "fresh", "G__drop_in_place"])
+def test_module_level_class_variables_do_not_allocate(name):
+    flir = _lower("tests/sources/memory/module_class_variable_inline.fire")
+    func = _function(flir, name)
+    t.require(not _allocations(func), f"{name} allocates: {_allocations(func)}")
+
+
+def test_module_level_class_variables_are_cells_in_the_global_data_area():
+    flir = _lower("tests/sources/memory/module_class_variable_inline.fire")
+    globals_ = dict(flir.mutable_globals)
+    for name, struct_name in (("gv_first", "__cell_G"), ("gv_maybe", "__cell_G"), ("gv_holder", "__cell_Holder")):
+        gtype = globals_[name]
+        t.require(gtype.kind == "struct" and gtype.struct_name == struct_name, (name, gtype.render()))

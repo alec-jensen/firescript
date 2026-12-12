@@ -50,6 +50,7 @@ from flir.ir import (
     FLIRType,
     FInst,
     FValue,
+    GlobalAddr,
     GlobalLoad,
     Load,
     PtrAdd,
@@ -271,7 +272,7 @@ class _HeapChecker:
             # (e.g. an owned string global being reassigned and its old
             # value freed); only read-only global constants are non-heap.
             return
-        if isinstance(origin, (ConstStr, SlotAddr, GlobalLoad, PtrAdd)):
+        if isinstance(origin, (ConstStr, SlotAddr, GlobalAddr, GlobalLoad, PtrAdd)):
             self.emit("FLIRV-A3", f"free/destroy argument is not a heap-allocation base pointer ({origin.opcode})", block, index, inst)
 
     def _check_readonly_store_base(self, base: FValue, state: _State, block: FLIRBlock, index: int, inst: FInst) -> None:

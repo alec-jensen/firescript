@@ -931,6 +931,21 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             self._promoted_globals = names
         return names
 
+    def _check_module_variable_elements(self, literal: ASTNode) -> None:
+        """A module-level class variable used as an array literal element is copied (it keeps
+        its value), so a move-only one is FS-VAL-0001."""
+        for element in literal.children or []:
+            if element is None or element.node_type != NodeTypes.IDENTIFIER:
+                continue
+            if not (
+                self._binding_is_module_level(element.name)
+                and element.name in self._promoted_global_names()
+            ):
+                continue
+            binding = self._lookup_binding(element.name)
+            if binding is not None and (binding.var_type or "").split("<")[0] in self.class_defs:
+                self._check_implicit_copy(element)
+
     def _binding_is_module_level(self, name: str) -> bool:
         """True if `name` resolves to a binding in the outermost (module) scope."""
         for index in range(len(self.scope_stack) - 1, -1, -1):
@@ -1335,6 +1350,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
         self._check_member_visibility(node)
         
+        if node.node_type == NodeTypes.ARRAY_LITERAL:
+            self._check_module_variable_elements(node)
+
         # Variable declaration: register binding and check for moves in initializer
         if node.node_type == NodeTypes.VARIABLE_DECLARATION:
             # `Type b = a;` copies a (a `move a` initializer was marked moved when analyzed).

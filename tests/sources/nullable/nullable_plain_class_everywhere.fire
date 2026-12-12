@@ -1,0 +1,117 @@
+// A plain-data class (only primitive fields) used as `C?`: null and non-null in a local, a
+// parameter, a return value, a field, an array element, a generator and a module-level variable.
+import @firescript/std.io.println;
+
+class P {
+    public x: int32;
+    public y: int32;
+}
+
+class Holder {
+    public p: P?;
+    public n: int32;
+}
+
+global: P? = null;
+globalHolder: Holder = Holder(null, 0);
+
+fn show(label: string, p: P?) -> void {
+    if (p == null) {
+        println(label + " null");
+    } else {
+        println(label + " " + p.x as string + "," + p.y as string);
+    }
+}
+
+fn find(found: bool) -> P? {
+    if (!found) {
+        return null;
+    }
+    return P(1, 2);
+}
+
+fn values() -> generator<int32> {
+    local: P? = null;
+    show("generator", local);
+    local = P(30, 31);
+    yield local.x;
+    show("generator", local);
+    local = null;
+    show("generator", local);
+}
+
+fn main() -> int32 {
+    a: P? = null;
+    show("local", a);
+    a = P(3, 4);
+    show("local", a);
+    b: P? = a;
+    a = null;
+    show("source", a);
+    show("copy", b);
+
+    show("return", find(false));
+    show("return", find(true));
+
+    h: Holder = Holder(null, 1);
+    show("field", h.p);
+    h.p = P(5, 6);
+    show("field", h.p);
+    c: Holder = h;
+    h.p = null;
+    show("field", h.p);
+    show("copied field", c.p);
+
+    arr: P[2] = [P(7, 8), P(9, 10)];
+    element: P? = arr[1];
+    show("element", element);
+    element = null;
+    show("element", element);
+    show("kept element", arr[1]);
+
+    for (v: int32 in values()) {
+        println(v);
+    }
+
+    show("global", global);
+    global = P(11, 12);
+    show("global", global);
+    read: P? = global;
+    global = null;
+    show("global", global);
+    show("read", read);
+
+    show("global field", globalHolder.p);
+    globalHolder.p = P(13, 14);
+    show("global field", globalHolder.p);
+    globalHolder.p = null;
+    show("global field", globalHolder.p);
+    return 0;
+}
+
+/* EXPECT
+local null
+local 3,4
+source null
+copy 3,4
+return null
+return 1,2
+field null
+field 5,6
+field null
+copied field 5,6
+element 9,10
+element null
+kept element 9,10
+generator null
+30
+generator 30,31
+generator null
+global null
+global 11,12
+global null
+read 11,12
+global field null
+global field 13,14
+global field null
+*/

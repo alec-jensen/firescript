@@ -227,6 +227,7 @@ from flir.ir import (
     BinOp,
     Br,
     Call,
+    GlobalAddr,
     GlobalLoad,
     ConstBool,
     ConstF128,
@@ -422,6 +423,9 @@ class FIRToFLIRLowering:
         self.global_vars: dict[str, str] = {
             g.name: "gv_" + sanitize(g.name) for g in fir_module.global_vars
         }
+        # FIR name -> class struct of a module-level variable stored inline in the global data
+        # area as a cell (see "Inline cells").
+        self.global_cells: dict[str, str] = {}
         # FIR name -> declared static array length, for LoadVar-based array
         # operands (length()/negative indexing/for-in/array-to-string).
         self.global_array_sizes: dict[str, int] = {
@@ -765,9 +769,14 @@ class FIRToFLIRLowering:
             const_type = self.lower_type(constant.const_type, {})
             self.flir.globals.append((sanitize(constant.name), const_type, constant.literal_text))
         for global_var in self.fir.global_vars:
-            self.flir.mutable_globals.append(
-                (self.global_vars[global_var.name], self.lower_type(global_var.var_type, {}))
-            )
+            lowered_type = self.lower_type(global_var.var_type, {})
+            cell = self._cell_info(lowered_type)
+            if cell is not None:
+                # A class value held inline: the cell is the global's storage, zeroed (absent)
+                # until the variable is initialised.
+                self.global_cells[global_var.name] = cell[0]
+                lowered_type = struct_type(cell[1])
+            self.flir.mutable_globals.append((self.global_vars[global_var.name], lowered_type))
 
         # Roots: every non-generic function (generators lower on demand).
         for func in self.fir.functions:
@@ -895,6 +904,9 @@ class FIRToFLIRLowering:
             return ctx.emit(SlotAddr(inst.name, pointee)), None
         if isinstance(inst, Load):
             return self._interior_addr(inst, ctx), None
+        if isinstance(inst, GlobalLoad) and pointee is not None and pointee != F128_STRUCT_NAME:
+            # A module-level struct value is borrowed in place.
+            return ctx.emit(GlobalAddr(inst.name, pointee)), None
         slot = ctx.temp("bref")
         self.ensure_slot(slot, value.value_type, ctx)
         ctx.emit(SlotStore(slot, value))
@@ -944,12 +956,11 @@ class FIRToFLIRLowering:
     #     nothing.
     #
     # A class-typed field is embedded in its parent (see "Embedded class fields" below); array and
-    # buffer elements, generator frame variables and yielded values sit in cells (see "Inline
-    # cells"). Enum payloads and module-level variables still hold a heap pointer: storing an
-    # inline value there moves it into a fresh heap object (`_to_heap`), and moving a module-level
-    # variable out moves its object back into a slot and frees it (`_unbox`). Reading such a place
-    # by value is always a copy (CopyInst), which produces a slot. Dropping a value read from such
-    # a place runs `<S>__destroy` (drop in place, then free).
+    # buffer elements, generator frame variables, yielded values and module-level variables sit in
+    # cells (see "Inline cells"). Only enum payloads still hold a heap pointer: storing an inline
+    # value there moves it into a fresh heap object (`_to_heap`). Reading such a place by value is
+    # always a copy (CopyInst), which produces a slot. Dropping a value read from it runs
+    # `<S>__destroy` (drop in place, then free).
 
     def _class_ptr_struct(self, lowered: Optional[FLIRType]) -> Optional[str]:
         """The struct of a lowered type that is a (not trivially copyable) class pointer, else None."""
@@ -997,9 +1008,9 @@ class FIRToFLIRLowering:
         return ctx.emit(SlotLoad(res, ptr_t))
 
     def _fir_heap_origin(self, fir_value: Value, ctx: _FuncCtx) -> bool:
-        """Whether a class value is a heap object owned by a container (an enum payload or a
-        module-level variable) rather than an inline value (a slot, or the interior address of
-        an embedded field, an array element cell or a generator frame variable)."""
+        """Whether a class value is a heap object owned by a container (an enum payload) rather
+        than an inline value (a slot, or the interior address of an embedded field, an array
+        element cell, a generator frame variable or a module-level variable)."""
         if isinstance(fir_value, ParamValue):
             return False  # a parameter (also a generator's, kept in its frame) is inline
         if not isinstance(fir_value, FIRValue):
@@ -1009,29 +1020,25 @@ class FIRToFLIRLowering:
             return self._fir_heap_origin(inst.operands[0], ctx)
         if isinstance(inst, MoveInst):
             operand = inst.operands[0]
-            return self._fir_heap_origin(operand, ctx) and not self._moves_out_of_heap(operand, ctx)
+            # (A module-level variable moved out goes to a slot, so it is inline.)
+            return self._fir_heap_origin(operand, ctx)
         if isinstance(inst, ExtractPayloadFieldInst):
             return True
-        # (A class field, an array element and a generator frame variable are stored inline:
-        # reading one yields an interior address, not a heap object.)
+        # (A class field, an array element, a generator frame variable and a module-level
+        # variable are stored inline: reading one yields an interior address, not a heap object.)
         if isinstance(inst, LoadVarInst):
-            name = inst.name
-            if name in ctx.class_locals:
-                return False
-            if name in ctx.borrowed_views:
-                return True
-            return self._is_global_var(name, ctx)
+            return inst.name not in ctx.class_locals and inst.name in ctx.borrowed_views
         return False
 
-    def _moves_out_of_heap(self, fir_value: Value, ctx: _FuncCtx) -> bool:
-        """Whether `move` of this operand takes a heap object out of its owner (a module-level
-        variable)."""
+    def _is_global_cell_read(self, fir_value: Value, ctx: _FuncCtx) -> bool:
+        """Whether this operand reads a module-level class variable (whose value `move` takes
+        out of its cell)."""
         if not isinstance(fir_value, FIRValue) or not isinstance(fir_value.instruction, LoadVarInst):
             return False
         name = fir_value.instruction.name
         if name in ctx.class_locals or name in ctx.borrowed_views:
             return False
-        return self._is_global_var(name, ctx)
+        return name in self.global_cells and self._is_global_var(name, ctx)
 
     def _box(self, value: FValue, struct_name: str, ctx: _FuncCtx) -> FValue:
         """Move an inline value into a fresh heap object (null stays null)."""
@@ -1046,9 +1053,8 @@ class FIRToFLIRLowering:
         return self._when_non_null(value, ptr_t, ctx, work)
 
     def _to_heap(self, fir_value: Value, value: FValue, ctx: _FuncCtx) -> FValue:
-        """The value to store in a place that holds a heap pointer (an element, payload,
-        module-level variable or generator frame variable): an inline class value moves into a
-        fresh heap object (moved out of an embedded field, the field becomes absent); anything
+        """The value to store in a place that holds a heap pointer (an enum payload): an inline
+        class value moves into a fresh heap object (moved out of an embedded field, the field becomes absent); anything
         else (a heap object being handed over, a non-class value) is stored as it is."""
         struct_name = self._class_struct_of(fir_value, ctx)
         if struct_name is None or self._fir_heap_origin(fir_value, ctx):
@@ -1227,7 +1233,17 @@ class FIRToFLIRLowering:
     #   - dropping or copying an array of known length drops or copies each present element in
     #     place; an `@owns_elements` buffer is dropped element by element by its class.
     #
-    # Enum payloads and module-level variables still hold heap objects (`_to_heap` / `_unbox`).
+    # A module-level variable of such a class is one cell in the global data area (zeroed, so
+    # absent until initialised): reading it yields the interior address (or null), storing drops
+    # the old value and moves the new one in, `__drop` drops in place and clears the flag. Only
+    # enum payloads still hold heap objects (`_to_heap`).
+
+    def _global_cell(self, name: str, ctx: "_FuncCtx") -> tuple[FValue, str, int]:
+        """(address, class struct, flag offset) of a module-level class variable's cell."""
+        child = self.global_cells[name]
+        cell = self.ensure_cell(child)
+        addr = ctx.emit(GlobalAddr(self.global_vars[name], cell))
+        return addr, child, self.flir.struct(cell).field("has")[2]
 
     def ensure_cell(self, struct_name: str) -> str:
         """The cell struct holding one inline value of the class struct plus its presence flag."""
@@ -1570,18 +1586,24 @@ class FIRToFLIRLowering:
             value = self.val(inst.operands[0], ctx)
             value = self._dup_if_literal_string(inst.operands[0], value, ctx)
             if self._is_global_var(inst.name, ctx):
-                value = self._to_heap(inst.operands[0], value, ctx)
+                if inst.name in self.global_cells:
+                    addr, child, flag_off = self._global_cell(inst.name, ctx)
+                    self._store_inline_at(
+                        addr, 0, flag_off, child, inst.operands[0], value, ctx, drop_old=True
+                    )
+                    return
                 ctx.emit(GlobalStore(self.global_vars[inst.name], value))
                 return
             self.var_store(inst.name, value, ctx, inst.operands[0])
             return
         if isinstance(inst, MoveInst):
-            value = self.val(inst.operands[0], ctx)
-            struct_name = self._class_struct_of(inst.operands[0], ctx)
-            if struct_name is not None and self._moves_out_of_heap(inst.operands[0], ctx):
-                # Moving a module-level or generator-frame variable out: its object becomes an
-                # inline value (see "Inline class values").
-                value = self._unbox(value, struct_name, ctx)
+            operand = inst.operands[0]
+            value = self.val(operand, ctx)
+            if self._is_global_cell_read(operand, ctx):
+                # Moving a module-level variable out: the value goes to a slot and the variable
+                # is left absent.
+                addr, child, flag_off = self._global_cell(operand.instruction.name, ctx)
+                value = self._take_cell(addr, child, flag_off, ctx)
             self.set_val(inst, value, ctx)
             return
         if isinstance(inst, BorrowInst):
@@ -2372,6 +2394,9 @@ class FIRToFLIRLowering:
             lowered = obj_value.instruction
             if isinstance(lowered, SlotLoad):
                 return ctx.emit(SlotAddr(lowered.name, struct_name)), struct_name
+            if isinstance(lowered, GlobalLoad):
+                # A module-level variable: address it in place, so a store reaches it.
+                return ctx.emit(GlobalAddr(lowered.name, struct_name)), struct_name
             if isinstance(lowered, Load):
                 # A struct read from memory (a field of an enclosing value, an element):
                 # address it in place, so a store reaches the original.
@@ -2660,6 +2685,13 @@ class FIRToFLIRLowering:
 
     def lower_load_var(self, inst: LoadVarInst, ctx: _FuncCtx) -> None:
         if self._is_global_var(inst.name, ctx):
+            if inst.name in self.global_cells:
+                # A class value held in the global data area: its interior address, or null
+                # when absent (see "Inline cells").
+                addr, child, flag_off = self._global_cell(inst.name, ctx)
+                ctx.interior[id(inst)] = (addr, flag_off)
+                self.set_val(inst, self._cell_value(addr, child, flag_off, ctx), ctx)
+                return
             result_type = self.lower_type(inst.result_type, ctx.type_map)
             self.set_val(inst, ctx.emit(GlobalLoad(self.global_vars[inst.name], result_type)), ctx)
             return
@@ -4070,20 +4102,20 @@ class FIRToFLIRLowering:
         return ctx.emit(PtrAdd(frame_ptr, ctx.emit(ConstInt(str(offset), I64)), 1))
 
     def _gen_init_args(self, gen_new: GenNewInst, ctx: _FuncCtx) -> list[FValue]:
-        """The generator's arguments: a by-value class argument moves into a heap object, since
-        the frame keeps it across calls of `next` (a borrowed one stays the caller's)."""
+        """The generator's arguments: a by-value class argument is a slot its `__init` moves into
+        the frame (a borrowed one stays the caller's). A heap object is taken out of its owner
+        first, and a module-level variable is copied, so it keeps its value."""
         modes = list(getattr(self.fir_funcs.get(gen_new.generator_ref), "param_modes", None) or [])
         args: list[FValue] = []
         for i, op in enumerate(gen_new.operands):
             value = self.val(op, ctx)
             struct_name = self._class_struct_of(op, ctx)
-            if (
-                (i >= len(modes) or modes[i] == "own")
-                and struct_name is not None
-                and self._fir_heap_origin(op, ctx)
-            ):
-                # The frame takes an inline value (its init moves the bytes in).
-                value = self._unbox(value, struct_name, ctx)
+            if (i >= len(modes) or modes[i] == "own") and struct_name is not None:
+                if self._fir_heap_origin(op, ctx):
+                    # The frame takes an inline value (its init moves the bytes in).
+                    value = self._unbox(value, struct_name, ctx)
+                elif self._is_global_cell_read(op, ctx):
+                    value = self._copy_value(self._concrete_of_struct(struct_name), value, ctx)
             args.append(value)
         return args
 

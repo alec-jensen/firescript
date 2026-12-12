@@ -451,6 +451,20 @@ class GlobalStore(FInst):
         return f"gstore @{self.name}, {resolve(self.operands[0])}"
 
 
+class GlobalAddr(FInst):
+    """Address of a mutable module-level global, for a value that is read and written in place
+    (a struct-typed global)."""
+
+    opcode = "gaddr"
+
+    def __init__(self, name: str, pointee: Optional[str] = None):
+        super().__init__(result_type=FLIRType("ptr", pointee=pointee))
+        self.name = name
+
+    def format(self, resolve: Resolver) -> str:
+        return f"gaddr @{self.name}"
+
+
 class Call(FInst):
     opcode = "call"
 

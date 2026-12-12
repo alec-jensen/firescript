@@ -24,7 +24,7 @@ FLIRType:
 
 ## Instructions & Functions
 
-FLIR instructions are low-level, primitive-focused, and dotted-mnemonic just like FIR's (see [fir_spec.md](fir_spec.md)): `const.i64`, `binop`-family ops rendered as `add.i64`/`sub.i64`/`le.i64`/etc., `load.<type>`, `store.<type>`, `slot`/`slotload`/`slotstore` for named locals, `call.<type>`, `br`, `jmp`, `ret`. Functions have primitive or pointer parameters only and are monomorphized; blocks are labeled `L0`, `L1`, ... and every function/global/extern symbol is `@`-prefixed.
+FLIR instructions are low-level, primitive-focused, and dotted-mnemonic just like FIR's (see [fir_spec.md](fir_spec.md)): `const.i64`, `binop`-family ops rendered as `add.i64`/`sub.i64`/`le.i64`/etc., `load.<type>`, `store.<type>`, `slot`/`slotload`/`slotstore` for named locals, `gload`/`gstore` to read and write a global as a whole value and `gaddr` for the address of a mutable global (a struct read and written in place), `call.<type>`, `br`, `jmp`, `ret`. Functions have primitive or pointer parameters only and are monomorphized; blocks are labeled `L0`, `L1`, ... and every function/global/extern symbol is `@`-prefixed.
 
 ## Lowering Examples
 
@@ -117,6 +117,12 @@ These are the concrete layouts the implemented lowering uses:
   classes are by-value structs. Classes with owned fields get a generated
   `<Struct>__destroy` function (null-checks each owned field, recursing into
   owned class fields, then frees self).
+- **Class storage and globals**: a not trivially copyable class value is a
+  pointer (`ptr<Struct>`) to inline storage: a stack slot, an embedded field
+  with a `bool` presence flag, or a cell (`__cell_<S>`: `value`, `has`) in an
+  array element, generator frame, generator out slot or mutable global
+  (addressed with `gaddr`). Enum payloads hold heap objects. Mutable globals
+  live in zero-initialised `.bss`, each aligned to its type (at least 8).
 - **Monomorphization**: deterministic name mangling `base__arg1_arg2` (e.g.
   `Pair__int32_string`, `println__int32`); methods are `Class__T__method`.
   Reachability-driven from non-generic roots via a FIFO worklist.

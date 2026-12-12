@@ -46,7 +46,10 @@ from flir.ir import (  # noqa: E402
     U64,
     VOID,
     ptr_to,
+    GlobalAddr,
+    struct_type,
 )
+from flir.textual import dump_flir_module  # noqa: E402
 
 
 def _violations(module: FLIRModule) -> list:
@@ -404,6 +407,53 @@ def test_t6_gstore_to_mutable_global_with_matching_type_is_clean():
     entry.add(GlobalStore("counter", entry.add(CI("1", I32))))
     entry.add(Ret(entry.add(GlobalLoad("counter", I32))))
     _expect_clean(module)
+
+
+def _cell_global(module: FLIRModule) -> None:
+    _box_struct(module)
+    module.mutable_globals.append(("cell", struct_type("Box")))
+
+
+def test_t6_gaddr_of_struct_global_is_clean():
+    module, _func, entry = _one_func()
+    _cell_global(module)
+    addr = entry.add(GlobalAddr("cell", "Box"))
+    entry.add(Store(I32, addr, 0, entry.add(ConstInt("1", I32))))
+    entry.add(Ret())
+    _expect_clean(module)
+
+
+@t.params([
+    ("nope", "Box", "undeclared global"),
+    ("ro", "Box", "read-only global"),
+    ("cell", "Other", "does not match declared type"),
+])
+def test_t6_gaddr_rejected(case):
+    name, pointee, fragment = case
+    module, _func, entry = _one_func()
+    _cell_global(module)
+    module.globals.append(("ro", I32, "1"))
+    entry.add(GlobalAddr(name, pointee))
+    entry.add(Ret())
+    _expect(module, "FLIRV-T6", fragment)
+
+
+def test_a3_freeing_a_global_address_is_rejected():
+    module, _func, entry = _one_func()
+    _cell_global(module)
+    entry.add(Call("fs_rt_free", [entry.add(GlobalAddr("cell", "Box"))], VOID))
+    entry.add(Ret())
+    _expect(module, "FLIRV-A3", "(gaddr)")
+
+
+def test_gaddr_textual_form():
+    module, _func, entry = _one_func()
+    _cell_global(module)
+    entry.add(GlobalAddr("cell", "Box"))
+    entry.add(Ret())
+    text = dump_flir_module(module)
+    t.require("global mut cell: %Box = 0" in text, text)
+    t.require("%0 = gaddr @cell" in text, text)
 
 
 # -- Tier gating and reporting --------------------------------------------------------------------

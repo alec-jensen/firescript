@@ -1,0 +1,62 @@
+// Regression: storing a field of a plain-data (bitwise copied) module-level class variable, or
+// calling a `&mut this` method on it, changed a temporary copy instead of the variable.
+import @firescript/std.io.println;
+
+class P {
+    public x: int32;
+
+    public fn inc(&mut this) -> void {
+        this.x = this.x + 1;
+    }
+}
+
+class Outer {
+    public p: P;
+}
+
+class Box<T> {
+    public v: T;
+}
+
+g: P = P(1);
+o: Outer = Outer(P(10));
+b: Box<int32> = Box<int32>(5);
+
+fn bump(&mut p: P) -> void {
+    p.x = p.x + 100;
+}
+
+fn main() -> int32 {
+    g.x = 5;
+    println(g.x);
+    g.inc();
+    println(g.x);
+    bump(g);
+    println(g.x);
+
+    o.p.x = 20;
+    println(o.p.x);
+    o.p.inc();
+    println(o.p.x);
+    bump(o.p);
+    println(o.p.x);
+
+    b.v = 9;
+    println(b.v);
+
+    c: P = g;
+    c.x = 0;
+    println(g.x);
+    return 0;
+}
+
+/* EXPECT
+5
+6
+106
+20
+21
+121
+9
+106
+*/

@@ -286,6 +286,7 @@ variant payload; being the operand of `Drop`; being the operand of `Move`
   most once per function; `slotload` result type and `slotstore` value type
   equal the declared slot type.
 - **T6** `gload`/`gstore` name a declared (mutable) global of the same type;
+  `gaddr` names a mutable global, and its pointee is that global's struct;
   `gstore` only targets `mutable_globals`.
 
 ### 5.3 Memory access (FLIRV-M) — Tier 1 (M1–M3), Tier 2 (M4–M5)
