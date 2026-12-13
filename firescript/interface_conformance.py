@@ -12,8 +12,11 @@ other modules as well as ones in the same file:
   marked `override`;
 - `override` on a method that overrides nothing is an error.
 
-Conditional conformance (`implements I where T: Bound`) is checked as if it were
-unconditional for now.
+Conditional conformance (`implements I where T: Bound`): every prototype must be declared
+whatever the clause. A method that implements prototypes only of conditional interfaces is
+itself conditional: its `conditions` (type parameter -> [(interface text, token)]) is the
+weakest clause among the groups that require it (interface_bounds.py gives it those bounds
+and rejects calls that do not meet them).
 """
 import logging
 import os
@@ -215,6 +218,56 @@ class ConformanceMixin:
         for parent in getattr(idef, "from_interfaces", None) or []:
             self._conf_collect(substitute_type(parent, subst), out, seen)
 
+    # -- conditional conformance --------------------------------------------------------
+
+    def _conf_guarantees(self, cdef, clause: Dict[str, list]) -> Set[tuple]:
+        """(type parameter, interface key) for everything that holds inside `cdef` when
+        `clause` does: its inline bounds and the clause, through `from`."""
+        out: Set[tuple] = set()
+        for bounds in (getattr(cdef, "interface_bounds", None) or {}, clause):
+            for tparam, items in bounds.items():
+                protos: List[Tuple[object, Dict[str, str]]] = []
+                for text, _tok in items:
+                    self._conf_collect(text, protos, set())
+                out.update((tparam, self._interface_key(idef, sub)) for idef, sub in protos)
+        return out
+
+    def _conf_set_method_conditions(self, cdef, own: Dict[str, object]) -> None:
+        """Record on each of `cdef`'s own interface methods the weakest `where` clause among
+        the `implements` groups that require it (none when one of them is unconditional)."""
+        clauses = getattr(cdef, "implements_where", None) or []
+        required: Dict[str, List[Dict[str, list]]] = {}
+        for ref, clause in zip(getattr(cdef, "implements", None) or [], clauses):
+            protos: List[Tuple[object, Dict[str, str]]] = []
+            self._conf_collect(ref, protos, set())
+            for idef, _subst in protos:
+                for proto in getattr(idef, "prototypes", None) or []:
+                    required.setdefault(proto.name, []).append(clause)
+        for name, candidates in required.items():
+            method = own.get(name)
+            if method is None:
+                continue
+            guarantees = [self._conf_guarantees(cdef, c) for c in candidates]
+            weakest = next(
+                (c for c, g in zip(candidates, guarantees) if all(g <= other for other in guarantees)), None
+            )
+            if weakest is None:
+                texts = sorted({_clause_text(c) for c in candidates})
+                sf = getattr(cdef, "source_file", None)
+                self._conf_report(
+                    InvalidTypeError(
+                        detail=(
+                            f"Method '{name}' of class '{cdef.name}' is required under unrelated conditions "
+                            f"({'; '.join(texts)}): one 'where' clause must be implied by all the others"
+                        ),
+                        source_file=sf,
+                    ),
+                    method.index, sf,
+                )
+                weakest = candidates[0]
+            if weakest:
+                setattr(method, "conditions", weakest)
+
     # -- classes ---------------------------------------------------------------------
 
     def _conf_base_has_method(self, cname: str, mname: str) -> bool:
@@ -277,6 +330,8 @@ class ConformanceMixin:
                         ),
                         idx, sf,
                     )
+
+        self._conf_set_method_conditions(cdef, own)
 
         required: Set[str] = set()
         reported_missing_override: Set[str] = set()
@@ -353,6 +408,10 @@ class ConformanceMixin:
                 ),
                 m.index, sf,
             )
+
+
+def _clause_text(clause: Dict[str, list]) -> str:
+    return ", ".join(f"{tp}: {' + '.join(t for t, _ in items)}" for tp, items in clause.items())
 
 
 def _mode(param_text: str) -> str:

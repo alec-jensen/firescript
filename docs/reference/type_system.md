@@ -646,6 +646,9 @@ fn same<T: Equatable>(&a: T, &b: T) -> bool {
 - `==` and `!=` on a class that does not implement `Equatable` is the compile error `FS-SEM-0014`: there is no comparison by identity.
 - Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
 - Inside a generic function or class, `==` and `!=` on a value of type `T` need `T: Equatable`; on an unbounded `T` they are `FS-TYPE-0017`.
+- A generic class may be `Equatable` or `Hashable` only for some type arguments, with a `where`
+  clause (see [Conditional conformance](classes.md#interfaces-in-development)). `Pair` is, and `Set` is
+  `Equatable`.
 - `HashMap<K: Hashable, V>` and `Set<T: Hashable>` require `Hashable`, which includes `Equatable`; a generic class that holds one declares the bound itself.
 - Calling `a.equals(b)` directly on a `string`, a primitive or an enum value (outside a bounded `T`) is not supported yet; write `a == b`.
 

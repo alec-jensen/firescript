@@ -242,7 +242,7 @@ compiler-level fix.
 [IMPLEMENTED]
 
 ```firescript
-class Set<T> {
+class Set<T: Hashable> implements Equatable {
     public fn Set(&mut this);
 
     public fn size(&this) -> int32;
@@ -252,6 +252,7 @@ class Set<T> {
     public fn remove(&mut this, &value: T) -> bool;
 
     public fn items(&this) -> ArrayList<T>;
+    public fn equals(&this, &other: Self) -> bool;
 }
 ```
 
@@ -264,6 +265,8 @@ A hash set: every element appears at most once.
 - `items()` returns a new `ArrayList<T>` with a copy of every element, in internal order (not
   insertion order). Use it to loop over a set.
 - `T` must be `Hashable`, like a `HashMap` key (see [Key type restrictions](#key-type-restrictions)).
+- `a == b` (and `a != b`) compares two sets of the same type: equal when they have the same size and
+  every element of one is in the other, whatever order they were added in. A `Set` is not `Hashable`.
 
 ```firescript
 import @firescript/std.collections.Set;

@@ -1,0 +1,89 @@
+// Conditional conformance errors: an instantiation that does not meet a `where` clause does not
+// implement the group's interfaces, and its conditional methods cannot be called.
+import @firescript/std.collections.Set;
+import @firescript/std.types.Pair;
+
+class Plain
+{
+    public fn Plain(&mut this) {}
+}
+
+class Box<T> implements Equatable where T: Equatable
+    implements Hashable where T: Hashable
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+}
+
+class Crate
+{
+    public box: Box<float64>;
+
+    public fn Crate(&mut this) { this.box = Box<float64>(1.0); }
+    public fn code(&this) -> int64
+    {
+        return this.box.hash(); //~ ERROR FS-TYPE-0012 @25
+    }
+}
+
+// `equals` exists where `T` is Equatable, but `hash` needs more.
+class Own<T> implements Equatable where T: Equatable
+    implements Hashable where T: Hashable
+{
+    item: T;
+
+    public fn Own(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        mine: int64 = this.hash(); //~ ERROR FS-TYPE-0012 @28
+        theirs: int64 = other.item.hash(); //~ ERROR FS-TYPE-0017 @36
+        return mine == theirs;
+    }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+}
+
+// The condition is met, so the method exists and its copy of `T` is checked.
+unique class Id implements Hashable
+{
+    public fn Id(&mut this) {}
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+    public override fn hash(&this) -> int64 { return 1i64; }
+}
+
+class Cell<T> implements Equatable where T: Hashable
+{
+    item: T;
+
+    public fn Cell(&mut this, item: T) { this.item = move item; }
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        mine: T = this.item;
+        return mine == other.item;
+    }
+}
+
+fn open<T>(&box: Box<T>) -> int64
+{
+    return box.hash(); //~ ERROR FS-TYPE-0012 @16
+}
+
+fn main() -> void
+{
+    a: Box<float64> = Box<float64>(1.0);
+    h: int64 = a.hash(); //~ ERROR FS-TYPE-0012 @18
+    p: Box<Plain> = Box<Plain>(Plain());
+    q: Box<Plain> = Box<Plain>(Plain());
+    same: bool = p == q; //~ ERROR FS-SEM-0014 @20
+    also: bool = p.equals(q); //~ ERROR FS-TYPE-0012 @20
+    s: Set<Box<float64>> = Set<Box<float64>>(); //~ ERROR FS-TYPE-0012 @5
+    u: Set<Pair<Plain, int32>> = Set<Pair<Plain, int32>>(); //~ ERROR FS-TYPE-0012 @5
+    v: Set<Pair<float64, float64>> = Set<Pair<float64, float64>>(); //~ ERROR FS-TYPE-0012 @5
+    w: Pair<Plain, int32> = Pair<Plain, int32>(Plain(), 1);
+    x: bool = w == w; //~ ERROR FS-SEM-0014 @17
+    f: Pair<float64, int32> = Pair<float64, int32>(1.0, 1);
+    y: int64 = f.hash(); //~ ERROR FS-TYPE-0012 @18
+    c: Cell<Id> = Cell<Id>(Id()); //~ ERROR FS-VAL-0002 @5
+}

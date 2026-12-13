@@ -133,8 +133,8 @@ There is no `friend`. Code that needs access to the internals of a class in the 
 
 r[decl.class.1]
 A class is declared with `class`, a name, optional type parameters, an optional `from` clause naming
-one base class, an optional `implements` clause naming interfaces, and a body of [[member|members]]
-in any order.
+one base class, any number of `implements` clauses naming interfaces, each with an optional `where`
+clause ([[decl.iface.9]]), and a body of [[member|members]] in any order.
 
 ```firescript valid
 class Student from Person implements Printable {
@@ -595,6 +595,27 @@ A class that implements an interface also implements every interface that interf
 r[decl.iface.4]
 In an interface, `Self` denotes the type that implements it; in a class, `Self` denotes that class.
 
+r[decl.iface.9]
+A `where` clause after an `implements` clause bounds type parameters of the class:
+`where T: A + B, U: C`. It applies to the interfaces of that `implements` clause. An
+[[instantiation]] of the class implements them only if every type argument meets its bounds; any other
+[[instantiation]] is a type that does not implement them.
+
+```firescript valid
+class Box<T> implements Equatable where T: Equatable implements Hashable where T: Hashable {
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+}
+```
+
+r[decl.iface.10]
+A method that implements prototypes only of interfaces under `where` clauses exists only in the
+instantiations that meet the clause, and in its body the type parameters have the bounds of that
+clause. Where several clauses require one method, the method takes the clause that all the others
+imply.
+
 #### Legality
 
 r[decl.iface.5]
@@ -629,6 +650,32 @@ type (FS-DECL-0037).
 
 ```firescript invalid FS-DECL-0037
 fn compareTo(a: &Comparable, b: &Comparable) -> int32 { return 0; }
+```
+
+r[decl.iface.11]
+A method that exists only under a `where` clause MUST NOT be called on an [[instantiation]] that does not
+meet the clause (FS-TBD).
+
+```firescript invalid FS-TBD
+class Box<T> implements Hashable where T: Hashable {
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+}
+h: int64 = Box<float64>(1.0).hash();
+```
+
+r[decl.iface.12]
+If several `where` clauses require one method, one of them MUST be implied by all the others
+(FS-TBD).
+
+```firescript invalid FS-TBD
+interface Left { fn pick(&this) -> int32; }
+interface Right { fn pick(&this) -> int32; }
+class Both<T, U> implements Left where T: Equatable implements Right where U: Equatable {
+    public override fn pick(&this) -> int32 { return 1; }
+}
 ```
 
 ## 6.5 Enums

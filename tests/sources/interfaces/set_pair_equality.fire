@@ -1,0 +1,160 @@
+// `Set` equality and `Pair`: sets are equal when they have the same elements, whatever the
+// insertion order and after removals (tombstones). Comparing sets of owned pairs copies nothing
+// that would be dropped twice: the drop counter does not move and every value is dropped once.
+import @firescript/std.io.println;
+import @firescript/std.collections.Set;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.types.Pair;
+
+drops: int32 = 0;
+created: int32 = 0;
+
+class Token implements Hashable
+{
+    id: int32;
+
+    public fn Token(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.id == other.id;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return this.id as int64;
+    }
+
+    fn copy(&this) -> Token
+    {
+        return Token(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn compare() -> void
+{
+    a: Set<Pair<Token, Token>> = Set<Pair<Token, Token>>();
+    b: Set<Pair<Token, Token>> = Set<Pair<Token, Token>>();
+    a.add(Pair<Token, Token>(Token(1), Token(2)));
+    a.add(Pair<Token, Token>(Token(3), Token(4)));
+    b.add(Pair<Token, Token>(Token(3), Token(4)));
+    b.add(Pair<Token, Token>(Token(1), Token(2)));
+    before: int32 = drops;
+    println(a == b);
+    println(a != b);
+    println(a.equals(b));
+    println(drops - before);
+    p: Pair<Token, Token> = Pair<Token, Token>(Token(1), Token(2));
+    q: Pair<Token, Token> = Pair<Token, Token>(Token(1), Token(2));
+    before = drops;
+    println(p == q);
+    println(p.equals(q));
+    println(p.hash() == q.hash());
+    println(drops - before);
+}
+
+fn strings() -> void
+{
+    a: Set<Pair<string, string>> = Set<Pair<string, string>>();
+    b: Set<Pair<string, string>> = Set<Pair<string, string>>();
+    i: int32 = 0;
+    while (i < 30)
+    {
+        a.add(Pair<string, string>("k" + (i as string), "v"));
+        b.add(Pair<string, string>("k" + ((29 - i) as string), "v"));
+        i = i + 1;
+    }
+    println(a == b);
+    x: Pair<string, string> = Pair<string, string>("k" + "3", "v");
+    println(b.remove(x));
+    println(a == b);
+    b.add(x);
+    println(a == b);
+    b.add(Pair<string, string>("extra", "v"));
+    a.add(Pair<string, string>("other", "v"));
+    println(a == b);
+    println(a.has(x));
+}
+
+fn goal() -> void
+{
+    a: Set<Pair<int32, int32>> = Set<Pair<int32, int32>>();
+    b: Set<Pair<int32, int32>> = Set<Pair<int32, int32>>();
+    i: int32 = 0;
+    while (i < 40)
+    {
+        a.add(Pair<int32, int32>(i, i * 2));
+        b.add(Pair<int32, int32>(39 - i, (39 - i) * 2));
+        i = i + 1;
+    }
+    println(a == b);
+    println(a != b);
+    gone: Pair<int32, int32> = Pair<int32, int32>(17, 34);
+    swapped: Pair<int32, int32> = Pair<int32, int32>(34, 17);
+    a.remove(gone);
+    println(a == b);
+    a.add(swapped);
+    println(a == b);
+    a.remove(swapped);
+    a.add(gone);
+    println(a == b);
+    x: float64 = 1.5;
+    f: Pair<float64, float64> = Pair<float64, float64>(x, 2.0);
+    g: Pair<float64, float64> = Pair<float64, float64>(x, 2.0);
+    println(f == g);
+    println(Pair<int32, int32>(1, 2) == Pair<int32, int32>(2, 1));
+    // Hashing large values wraps instead of trapping.
+    big: int64 = 9223372036854775807i64;
+    p: Pair<int64, int64> = Pair<int64, int64>(big, big);
+    println(p.hash() == p.hash());
+}
+
+fn main() -> void
+{
+    goal();
+    compare();
+    println(created - drops);
+    strings();
+    e: Set<int32> = Set<int32>();
+    f: Set<int32> = Set<int32>();
+    println(e == f);
+    e.add(1);
+    println(e == f);
+}
+
+/* EXPECT
+true
+false
+false
+false
+true
+true
+false
+true
+true
+false
+true
+0
+true
+true
+true
+0
+0
+true
+true
+false
+true
+false
+true
+true
+false
+*/

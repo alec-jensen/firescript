@@ -1,0 +1,24 @@
+// The conditional-conformance checks apply to an imported generic class and to `Pair`.
+import @firescript/std.collections.Set;
+import @firescript/std.types.Pair;
+import conditional_errors_provider.{Box, floatBox};
+
+class Plain
+{
+    public fn Plain(&mut this) {}
+}
+
+fn main() -> void
+{
+    a: Box<float64> = floatBox();
+    h: int64 = a.hash(); //~ ERROR FS-TYPE-0012 @18
+    k: int64 = floatBox().hash(); //~ ERROR FS-TYPE-0012 @27
+    p: Box<Plain> = Box<Plain>(Plain());
+    same: bool = p == p; //~ ERROR FS-SEM-0014 @20
+    s: Set<Box<float64>> = Set<Box<float64>>(); //~ ERROR FS-TYPE-0012 @5
+    x: Pair<float64, int32> = Pair<float64, int32>(1.0, 1);
+    y: int64 = x.hash(); //~ ERROR FS-TYPE-0012 @18
+    l: Pair<Plain, int32> = Pair<Plain, int32>(Plain(), 1);
+    z: bool = l != l; //~ ERROR FS-SEM-0014 @17
+    t: Set<Pair<Plain, Plain>> = Set<Pair<Plain, Plain>>(); //~ ERROR FS-TYPE-0012 @5
+}

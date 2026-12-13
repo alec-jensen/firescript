@@ -324,7 +324,8 @@ class OwnershipHooksMixin:
         cdef = self.class_defs.get(name)
         if cdef is not None and getattr(cdef, "type_params", None):
             methods = [m for m in cdef.children if m.node_type == NodeTypes.CLASS_METHOD_DEFINITION]
-            info = (list(cdef.type_params), self._gcm_copied_params(cdef, methods))
+            always = [m for m in methods if not getattr(m, "conditions", None)]
+            info = (list(cdef.type_params), self._gcm_copied_params(cdef, always))
         else:
             fdef = self.function_defs.get(name)
             if fdef is not None and getattr(fdef, "type_params", None):
@@ -332,14 +333,29 @@ class OwnershipHooksMixin:
         cache[name] = info
         return info
 
+    def _gcm_copied_in_instance(self, name: str, info, args, ctx) -> set:
+        """The type parameters copied by the instance `name<args>`: a conditional method counts
+        only where its condition holds (elsewhere it does not exist)."""
+        copied = set(info[1])
+        cdef = self.class_defs.get(name)
+        if cdef is None:
+            return copied
+        subst = dict(zip(info[0], args))
+        for m in cdef.children:
+            conditions = getattr(m, "conditions", None)
+            if conditions and self._clause_holds(conditions, subst, ctx):
+                copied |= set(self._gcm_copied_params(cdef, [m]))
+        return copied
+
     def _gcm_check(self, name: str, args, node, ctx) -> None:
         info = self._gcm_info(name)
         if info is None or len(args) != len(info[0]):
             return
         ctx_params = set(getattr(ctx, "type_params", None) or []) if ctx is not None else set()
         kinds = self.ownership_kinds()
+        copied = self._gcm_copied_in_instance(name, info, args, ctx)
         for tparam, concrete in zip(info[0], args):
-            if tparam not in info[1] or concrete in ctx_params:
+            if tparam not in copied or concrete in ctx_params:
                 continue
             if concrete.endswith("?"):
                 concrete = concrete[:-1]
@@ -383,6 +399,8 @@ class OwnershipHooksMixin:
         if not any(
             self._gcm_info(n) and self._gcm_info(n)[1]
             for n in [*self.class_defs, *self.function_defs]
+        ) and not any(
+            getattr(m, "conditions", None) for c in self.class_defs.values() for m in c.children
         ):
             return
         self._gcm_walk(self.ast, None)

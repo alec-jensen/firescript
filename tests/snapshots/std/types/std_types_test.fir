@@ -67,6 +67,45 @@ function<T, U> @Pair.Pair(first: T, second: U) -> Pair {
     ret %9
 }
 
+function<T, U> @Pair.equals(this: &Pair, other: &Pair<T, U>) -> bool {
+  L0:
+    %0 = loadvar.Pair this
+    %1 = loadfield.T %0, "first"
+    %2 = loadvar.Pair<T, U> other
+    %3 = loadfield.T %2, "first"
+    %4 = binop "==", %1, %3
+    local __sc_1: bool = %4
+    %5 = loadvar.bool __sc_1
+    br %5, L1, L2
+
+  L1:
+    %6 = loadvar.Pair this
+    %7 = loadfield.U %6, "second"
+    %8 = loadvar.Pair<T, U> other
+    %9 = loadfield.U %8, "second"
+    %10 = binop "==", %7, %9
+    storevar __sc_1, %10
+    jmp L2
+
+  L2:
+    %11 = loadvar.bool __sc_1
+    ret %11
+}
+
+function<T, U> @Pair.hash(this: &Pair) -> int64 {
+  L0:
+    %0 = loadvar.Pair this
+    %1 = loadfield.T %0, "first"
+    %2 = mcall.int64 %1, "hash"()
+    %3 = const.int64 1099511628211
+    %4 = binop "*", %2, %3
+    %5 = loadvar.Pair this
+    %6 = loadfield.U %5, "second"
+    %7 = mcall.int64 %6, "hash"()
+    %8 = binop "+", %4, %7
+    ret %8
+}
+
 function<T> @Option.Option(value: T?, value__hasval: bool) -> Option {
   L0:
     %0 = alloc.Option()

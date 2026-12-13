@@ -1,0 +1,36 @@
+//@ helper
+// Provider for conditional_imported.fire: a class with two conditional `implements` groups.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export class Box<T> implements Equatable where T: Equatable
+    implements Hashable where T: Hashable
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+    public fn size(&this) -> int32 { return 1; }
+}
+
+export class Label<T> implements Named where T: Named
+{
+    public item: T;
+
+    public fn Label(&mut this, item: T) { this.item = item; }
+    public override fn name(&this) -> string { return "label of " + this.item.name(); }
+}
+
+export class Cat implements Named
+{
+    public fn Cat(&mut this) {}
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+export fn makeBox() -> Box<int32>
+{
+    return Box<int32>(7);
+}

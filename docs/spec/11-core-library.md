@@ -491,6 +491,10 @@ r[lib.pair.1]
 r[lib.pair.2]
 `Pair<T, U>` is [[unpackable]]. Its parts are `first` and `second`, in that order.
 
+r[lib.pair.3]
+`Pair<T, U>` implements `Equatable` when `T` and `U` do, comparing `first` and then `second`. It
+implements `Hashable` when `T` and `U` do.
+
 #### Notes
 
 `Pair` is the only unpackable type in this draft. A type added later states its parts in its own rule, and

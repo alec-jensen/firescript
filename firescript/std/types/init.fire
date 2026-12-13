@@ -1,12 +1,26 @@
 // firescript std.types library
 
-export class Pair<T, U> {
+// Only `Pair.hash` below does arithmetic here; it wraps instead of trapping.
+directive enable_wrapping_arithmetic;
+
+// Equatable when both values are, and Hashable when both are.
+export class Pair<T, U> implements Equatable where T: Equatable, U: Equatable
+	implements Hashable where T: Hashable, U: Hashable
+{
 	public first: T;
 	public second: U;
 
 	public fn Pair(&mut this, first: T, second: U) {
 		this.first = first;
 		this.second = second;
+	}
+
+	public override fn equals(&this, &other: Self) -> bool {
+		return this.first == other.first && this.second == other.second;
+	}
+
+	public override fn hash(&this) -> int64 {
+		return this.first.hash() * 1099511628211i64 + this.second.hash();
 	}
 }
 

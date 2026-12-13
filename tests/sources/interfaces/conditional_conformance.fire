@@ -1,0 +1,133 @@
+// Conditional conformance: several `implements ... where` groups, each with its own condition.
+// A method exists where its group's condition holds, with those bounds inside its body; a method
+// required by two groups (`equals`, through `Equatable` and through `Hashable from Equatable`)
+// takes the weaker condition. Elsewhere the class is an ordinary class, and the unused methods
+// are not compiled.
+import @firescript/std.collections.Set;
+import @firescript/std.io.println;
+
+interface Describe
+{
+    fn describe(&this) -> string;
+}
+
+class Word implements Describe
+{
+    text: string;
+
+    public fn Word(&mut this, text: string) { this.text = text; }
+    public override fn describe(&this) -> string { return this.text; }
+}
+
+class Two<T, U> implements Describe where T: Describe, U: Describe
+    implements Equatable where T: Equatable, U: Equatable
+    implements Hashable where T: Hashable, U: Hashable
+{
+    public first: T;
+    public second: U;
+
+    public fn Two(&mut this, first: T, second: U)
+    {
+        this.first = first;
+        this.second = second;
+    }
+
+    public override fn describe(&this) -> string
+    {
+        return this.first.describe() + " and " + this.second.describe();
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.first.equals(other.first) && this.second == other.second;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return this.first.hash() - this.second.hash();
+    }
+
+    public fn count(&this) -> int32 { return 2; }
+}
+
+class Holder<T> implements Hashable where T: Hashable
+{
+    public two: Two<T, T>;
+
+    public fn Holder(&mut this, a: T, b: T) { this.two = Two<T, T>(a, b); }
+
+    // Both `this` and a field of a conditional type, inside a conditional method.
+    public override fn equals(&this, &other: Self) -> bool { return this.two == other.two; }
+    public override fn hash(&this) -> int64 { return this.two.hash(); }
+
+    public fn isSelf(&this) -> bool { return this.two.count() == 2; }
+}
+
+// `equals` copies an element, but only exists for a Hashable `T`: a `Cell` of a move-only type
+// that is not Hashable is fine.
+unique class Token
+{
+    public fn Token(&mut this) {}
+}
+
+class Cell<T> implements Equatable where T: Hashable
+{
+    item: T;
+
+    public fn Cell(&mut this, item: T) { this.item = move item; }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        mine: T = this.item;
+        return mine == other.item;
+    }
+}
+
+fn firstOf<A: Hashable>(&a: A) -> int64
+{
+    pair: Two<A, A> = Two<A, A>(a, a);
+    return pair.hash();
+}
+
+fn main() -> void
+{
+    words: Two<Word, Word> = Two<Word, Word>(Word("salt"), Word("pepper"));
+    println(words.describe());
+    println(words.count());
+
+    floats: Two<float64, int32> = Two<float64, int32>(1.5, 2);
+    other: Two<float64, int32> = Two<float64, int32>(1.5, 2);
+    println(floats == other);
+    println(floats != other);
+    println(floats.equals(other));
+
+    numbers: Two<int32, int32> = Two<int32, int32>(10, 3);
+    println(numbers.hash());
+    println(firstOf<int32>(5));
+
+    held: Set<Holder<string>> = Set<Holder<string>>();
+    held.add(Holder<string>("a", "b"));
+    held.add(Holder<string>("a", "b"));
+    held.add(Holder<string>("b", "a"));
+    println(held.size());
+
+    plain: Holder<float64> = Holder<float64>(1.0, 2.0);
+    println(plain.isSelf());
+
+    cell: Cell<Token> = Cell<Token>(Token());
+    five: Cell<int32> = Cell<int32>(5);
+    println(five == five);
+}
+
+/* EXPECT
+salt and pepper
+2
+true
+false
+true
+18581050327
+0
+2
+true
+true
+*/

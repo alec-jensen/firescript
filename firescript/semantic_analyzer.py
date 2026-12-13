@@ -1318,7 +1318,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         elif node.node_type == NodeTypes.CLASS_METHOD_DEFINITION:
             owner = self.class_defs.get(getattr(node, "class_name", None) or "")
             if owner is not None and getattr(owner, "type_params", None):
-                bounds_ctx = owner
+                bounds_ctx = self._method_bounds_ctx(owner, node)
         self._bounds_fn_stack.append(bounds_ctx)
         self.callable_stack.append((getattr(node, "return_type", None), borrowed_params, receiver_is_mutable))
         self._enter_scope()
@@ -1516,6 +1516,11 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             elif receiver_type is not None and not receiver_is_array:
                 self._check_method_call(node, receiver_type)
                 self._check_mutating_call_on_borrow(node, receiver, receiver_type)
+
+            if bound_param is None and not receiver_is_array:
+                full = receiver_type or self._resolve_deferred_expr_type(receiver) or self._type_of(receiver)
+                if full and not full.endswith("[]"):
+                    self._check_conditional_call(node, full)
 
             if receiver_type is not None:
                 # Array/string dot-methods are @builtin_method-registered

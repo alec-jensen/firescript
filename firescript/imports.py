@@ -362,9 +362,10 @@ def find_unimported_references(
             note_type(getattr(node, "base_class", None), node)
             for ref in getattr(node, "implements", None) or []:
                 note_type(ref, node)
-            for refs in (getattr(node, "where_bounds", None) or {}).values():
-                for ref in refs:
-                    note_type(ref, node)
+            for clause in getattr(node, "implements_where", None) or []:
+                for items in clause.values():
+                    for ref, _tok in items:
+                        note_type(ref, node)
         elif nt == NodeTypes.INTERFACE_DEFINITION:
             for ref in getattr(node, "from_interfaces", None) or []:
                 note_type(ref, node)

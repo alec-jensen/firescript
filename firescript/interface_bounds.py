@@ -25,6 +25,11 @@ constructor and static calls, nested type arguments, a base class) and every inf
 enclosing generic function or class meets a bound only if it is declared with it. Inside the
 class, a method call on `T` resolves through its bounds like a function's.
 
+Conditional conformance (T-IF-07): a `where` clause on an `implements` group makes an
+instantiation implement the group's interfaces only when the clause holds. A method that
+exists only under a clause (`conditions`, set by the conformance check) has the clause's
+bounds inside its body, and calling it where they do not hold is FS-TYPE-0012.
+
 `==` and `!=` (T-IF-05): both operands have one type, which must be Equatable: a primitive,
 `string`, an enum whose payloads are, a class implementing `Equatable` (FS-SEM-0014 otherwise),
 or a type parameter of the enclosing function or class bounded by `Equatable` (FS-TYPE-0017
@@ -32,6 +37,7 @@ otherwise, `type.gen.11`). Other operators on a `T` are not covered.
 """
 import os
 import re
+from types import SimpleNamespace
 from typing import Dict, List, Optional, Set, Tuple
 
 from builtin_interfaces import EQUATABLE_PRIMITIVES, HASHABLE_PRIMITIVES
@@ -74,9 +80,12 @@ class BoundsMixin:
 
     def _check_generic_bound_declarations(self) -> None:
         for fdef in [*self.function_defs.values(), *self.class_defs.values()]:
-            bounds = getattr(fdef, "interface_bounds", None) or {}
             sf = getattr(fdef, "source_file", None)
-            for tparam, items in bounds.items():
+            declared = [getattr(fdef, "interface_bounds", None) or {}]
+            for clause in getattr(fdef, "implements_where", None) or []:
+                if clause not in declared:
+                    declared.append(clause)
+            for tparam, items in [i for bounds in declared for i in bounds.items()]:
                 for text, tok in items:
                     base, args = self._split_type_args(text)
                     idx = getattr(tok, "index", fdef.index)
@@ -100,6 +109,67 @@ class BoundsMixin:
                         )
                     self._conf_report(InvalidBoundError(detail=detail, source_file=sf), idx, sf)
 
+    # -- conditional conformance (T-IF-07) -------------------------------------------------
+
+    def _method_bounds_ctx(self, cdef, method):
+        """The bounds context of a method of the generic class `cdef`: the class itself, or for
+        a conditional method a view of it with the `where` clause's bounds added."""
+        conditions = getattr(method, "conditions", None)
+        if not conditions:
+            return cdef
+        bounds = {k: list(v) for k, v in (getattr(cdef, "interface_bounds", None) or {}).items()}
+        for tparam, items in conditions.items():
+            bounds.setdefault(tparam, []).extend(items)
+        return SimpleNamespace(
+            name=cdef.name, type_params=cdef.type_params, interface_bounds=bounds,
+            source_file=getattr(cdef, "source_file", None),
+        )
+
+    def _clause_holds(self, clause: Dict[str, list], subst: Dict[str, str], ctx) -> bool:
+        """Whether a `where` clause holds with the class's type parameters replaced by `subst`."""
+        for tparam, items in clause.items():
+            concrete = subst.get(tparam, tparam)
+            for text, _tok in items:
+                base, args = self._split_type_args(text)
+                if base not in self.interface_defs:
+                    continue  # reported where the clause is declared
+                iargs = tuple(_norm(substitute_type(a, subst)) for a in args)
+                if not self._type_implements(concrete, base, iargs, ctx):
+                    return False
+        return True
+
+    def _instance_arguments(self, cdef, targs, ctx) -> List[str]:
+        """The type arguments of an instance of `cdef`; the bare class name inside the class
+        itself (`this`, `Self`) stands for its own parameters."""
+        cparams = list(getattr(cdef, "type_params", []) or [])
+        if not targs and ctx is not None and getattr(ctx, "name", None) == cdef.name:
+            return cparams
+        return list(targs)
+
+    def _check_conditional_call(self, node, receiver_type: str) -> None:
+        """A call of a conditional method needs an instantiation that meets its condition."""
+        t = receiver_type[:-1] if receiver_type.endswith("?") else receiver_type
+        base, targs = self._split_type_args(t)
+        cdef = self.class_defs.get(base)
+        mdef = self.method_defs.get((base, node.name))
+        conditions = getattr(mdef, "conditions", None)
+        if cdef is None or not conditions:
+            return
+        ctx = self._bounds_current_fn()
+        cparams = list(getattr(cdef, "type_params", []) or [])
+        targs = self._instance_arguments(cdef, targs, ctx)
+        if len(targs) != len(cparams) or self._clause_holds(conditions, dict(zip(cparams, targs)), ctx):
+            return
+        need = ", ".join(f"{tp}: {' + '.join(x for x, _ in items)}" for tp, items in conditions.items())
+        shown = f"{base}<{', '.join(targs)}>"
+        self._bounds_report(
+            UnsatisfiedBoundError(
+                detail=f"Method '{node.name}' of class '{shown}' exists only when '{need}'",
+                source_file=getattr(ctx, "source_file", None),
+            ),
+            node,
+        )
+
     # -- helpers ---------------------------------------------------------------------
 
     def _bound_protos(self, fdef, tparam: str) -> List[Tuple[object, Dict[str, str]]]:
@@ -114,10 +184,15 @@ class BoundsMixin:
     def _interface_key(self, idef, subst: Dict[str, str]) -> Tuple[str, Tuple[str, ...]]:
         return idef.name, tuple(_norm(subst.get(p, p)) for p in (getattr(idef, "type_params", []) or []))
 
-    def _type_implements(self, concrete: str, iname: str, iargs: Tuple[str, ...]) -> bool:
+    def _type_implements(self, concrete: str, iname: str, iargs: Tuple[str, ...], ctx=None) -> bool:
         """Whether the class type `concrete` (or one of its base classes) implements the
-        interface `iname<iargs>`, directly or through an interface's `from` chain."""
+        interface `iname<iargs>`, directly or through an interface's `from` chain, and with
+        the `where` clause of that `implements` group holding. A type parameter of `ctx` (the
+        enclosing generic function or class) implements what its bounds say."""
+        ctx = ctx if ctx is not None else self._bounds_current_fn()
         base, targs = self._split_type_args(concrete[:-1] if concrete.endswith("?") else concrete)
+        if ctx is not None and base in (getattr(ctx, "type_params", None) or []):
+            return self._type_param_satisfies(base, iname, iargs, ctx)
         if iname == "Equatable" and not iargs:
             if base in EQUATABLE_PRIMITIVES:
                 return True  # compiler table (lib.eq.1)
@@ -136,8 +211,12 @@ class BoundsMixin:
             if cdef is None:
                 return False
             cparams = list(getattr(cdef, "type_params", []) or [])
+            targs = self._instance_arguments(cdef, targs, ctx)
             subst = dict(zip(cparams, targs)) if len(cparams) == len(targs) else {}
-            for ref in getattr(cdef, "implements", None) or []:
+            clauses = getattr(cdef, "implements_where", None) or []
+            for ref, clause in zip(getattr(cdef, "implements", None) or [], clauses):
+                if clause and not self._clause_holds(clause, subst, ctx):
+                    continue
                 out: List[Tuple[object, Dict[str, str]]] = []
                 self._conf_collect(substitute_type(ref, subst), out, set())
                 for idef, isub in out:
@@ -281,7 +360,7 @@ class BoundsMixin:
             if is_ctx_param:
                 ok = self._type_param_satisfies(concrete, base, iargs, ctx)
             else:
-                ok = self._type_implements(concrete, base, iargs)
+                ok = self._type_implements(concrete, base, iargs, ctx)
             if not ok:
                 out.append(base + (f"<{', '.join(iargs)}>" if iargs else ""))
         return out
@@ -350,6 +429,8 @@ class BoundsMixin:
         nt = node.node_type
         if nt in self._BCU_DEFS:
             ctx = node
+        elif nt == NodeTypes.CLASS_METHOD_DEFINITION and getattr(node, "conditions", None):
+            ctx = self._method_bounds_ctx(ctx, node)
         if nt in (
             NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER, NodeTypes.CLASS_FIELD,
             NodeTypes.FOR_IN_STATEMENT,

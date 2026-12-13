@@ -1668,22 +1668,33 @@ class DeclarationsMixin(TypeSystemMixin):
             if base_class == name_tok.value:
                 self.invalid_expression_error("A class cannot inherit from itself", base_tok)
 
+        # `implements I, J where ...`, possibly repeated: one group per condition. Each
+        # interface reference carries its group's `where` clause (empty: unconditional).
         implements_names: list[str] = []
         implements_tokens: list = []
-        if self.current_token and self.current_token.type == "IMPLEMENTS":
+        implements_where: list[dict] = []
+        while self.current_token and self.current_token.type == "IMPLEMENTS":
             self.advance()  # consume 'implements'
             parsed_impl = self._parse_interface_ref_list("interface name after 'implements'")
             if parsed_impl is None:
                 return None
-            implements_names, implements_tokens = parsed_impl
+            clause: dict[str, list] = {}
+            if self.current_token and self.current_token.type == "WHERE":
+                parsed_where = self._parse_where_clause(class_type_params, f"class '{name_tok.value}'")
+                if parsed_where is None:
+                    return None
+                bounds, bound_tokens = parsed_where
+                clause = {tp: list(zip(refs, bound_tokens[tp])) for tp, refs in bounds.items()}
+            implements_names.extend(parsed_impl[0])
+            implements_tokens.extend(parsed_impl[1])
+            implements_where.extend([clause] * len(parsed_impl[0]))
 
-        where_bounds: dict[str, list[str]] = {}
-        where_tokens: dict[str, list] = {}
         if self.current_token and self.current_token.type == "WHERE":
-            parsed_where = self._parse_where_clause(class_type_params, f"class '{name_tok.value}'")
-            if parsed_where is None:
+            self.invalid_expression_error(
+                "A class 'where' clause must follow an 'implements' list", self.current_token
+            )
+            if self._parse_where_clause(class_type_params, f"class '{name_tok.value}'") is None:
                 return None
-            where_bounds, where_tokens = parsed_where
 
         if not self.consume("OPEN_BRACE"):
             self.expected_token_error("'{' to start class body", self.current_token)
@@ -2051,8 +2062,17 @@ class DeclarationsMixin(TypeSystemMixin):
         setattr(cls_node, "interface_bounds", class_interface_bounds)
         setattr(cls_node, "implements", implements_names)
         setattr(cls_node, "implements_tokens", implements_tokens)
+        setattr(cls_node, "implements_where", implements_where)
+        # Every bound written in any `where` clause of the header, by type parameter.
+        where_bounds: dict[str, list[str]] = {}
+        seen_clauses: list = []
+        for clause in implements_where:
+            if clause in seen_clauses:
+                continue
+            seen_clauses.append(clause)
+            for tparam, items in clause.items():
+                where_bounds.setdefault(tparam, []).extend(ref for ref, _tok in items)
         setattr(cls_node, "where_bounds", where_bounds)
-        setattr(cls_node, "where_tokens", where_tokens)
 
         # Restore previous type parameter context
         self._current_type_params = prev_class_type_params

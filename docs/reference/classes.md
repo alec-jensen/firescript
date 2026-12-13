@@ -516,8 +516,9 @@ The following features are planned for future versions of firescript:
 ### Interfaces [IN DEVELOPMENT]
 
 Interface **declarations** and **conformance checking** work: a class that `implements` an interface
-must declare every prototype (see below). An interface cannot be used as a type yet, and a class's
-`where` clause is parsed but checked as if conformance were unconditional. Interface bounds on
+must declare every prototype (see below). An interface cannot be used as a type yet. Conditional
+conformance (a class-level `where` clause) is [IMPLEMENTED] (see below); a method-level `where` is
+parsed but not yet enforced [PLANNED]. Interface bounds on
 generic **functions** (`fn f<T: Named + Printable>`) and generic **classes**
 (`class Box<T: Named>`) are [IMPLEMENTED] (see [Generics](type_system.md#generics)); the built-in `Equatable` is
 [IMPLEMENTED] (see [Equatable and `==`](type_system.md#equatable-and--)), and so is the built-in `Hashable`
@@ -545,12 +546,7 @@ class Circle implements Drawable {
     public override fn isVisible(&this) -> bool { return true; }
 }
 
-// Conditional conformance: the interface applies only when the bounds hold
-class Pair<T, U> implements Hashable where T: Hashable, U: Hashable {
-    // ...
-}
-
-// A method may carry its own bound
+// A method may carry its own bound [PLANNED]
 // fn contains(&this, &value: T) -> bool where T: Equatable { ... }
 ```
 
@@ -578,7 +574,33 @@ implementing methods are ordinary methods and are called as such. Violations:
   other interface used as a type is still "not supported yet".
 
 Checks run after imports are merged, so interfaces and classes from other modules are covered.
-Conditional conformance (`where`) is not yet conditional: the class must declare every prototype.
+
+**Conditional conformance [IMPLEMENTED].** An `implements` list may end in a `where` clause, and a
+generic class may write several `implements` clauses, one per condition:
+
+```firescript
+class Box<T> implements Equatable where T: Equatable
+    implements Hashable where T: Hashable
+{
+    item: T;
+
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+}
+```
+
+- An instantiation implements a clause's interfaces only if the type arguments meet its `where`
+  bounds. `Box<float64>` is `Equatable` (so `==` works) but not `Hashable` (so it cannot be a `Set`
+  element); any other instantiation is still an ordinary class.
+- The class declares every prototype whatever the clause. A method that only conditional
+  interfaces require exists only where the condition holds, and inside it the type parameters have
+  the clause's bounds. Calling it elsewhere is `FS-TYPE-0012`; an unused one is not compiled.
+- A method that several clauses require (`equals`, through `Equatable` and through
+  `Hashable from Equatable`) takes the clause that all the others imply, so `Box.equals` needs only
+  `T: Equatable`. If none is implied by all the others, it is a compile error.
+- A class-level `where` without an `implements` list is an error; bound the parameter inline
+  (`class C<T: A>`) if the class requires it.
 `override` on a method that overrides a base-class method is not required by the compiler yet.
 
 ### Abstract Classes and Methods

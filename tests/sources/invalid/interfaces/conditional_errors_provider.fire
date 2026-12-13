@@ -1,0 +1,16 @@
+//@ helper
+// Provider for conditional_errors_imported.fire.
+export class Box<T> implements Equatable where T: Equatable
+    implements Hashable where T: Hashable
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn hash(&this) -> int64 { return this.item.hash(); }
+}
+
+export fn floatBox() -> Box<float64>
+{
+    return Box<float64>(2.0);
+}

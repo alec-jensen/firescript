@@ -751,7 +751,11 @@ plain-data class fails FLIR verification; a mismatched assignment from an import
 int32`) is a FIRV-L2 internal error; `Set<int32[]>` does not parse; a `unique` class with `equals(&other: Self)` used
 with a collection also reports a second FS-VAL-0001 inside the class.
 
-#### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `todo`
+#### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `done (uncommitted)`
+
+Confirmed 2026-12-12 (extends slice decision 1): a class may write several `implements ... where` groups, one per
+condition: `class Pair<T, U> implements Equatable where T: Equatable, U: Equatable implements Hashable where T:
+Hashable, U: Hashable`, so a `Pair` of floats is `Equatable` but not `Hashable`.
 
 Depends on: T-IF-06.
 `where` clauses (slice decision 1), including the specification rule. `Pair`
@@ -760,6 +764,25 @@ one is in the other, whatever the insertion order.
 **Done:** the goal at the top of this slice runs, including sets built in different orders and
 after removals; `Set<Pair<T, U>>` with owned pairs compares correctly; compile-fail for comparing
 sets of pairs whose arguments are not `Equatable`.
+**Notes for later tasks:** the class parser records `implements_where` (parallel to `implements`; `{}` is
+unconditional, else type parameter -> `[(interface text, token)]`). The conformance check sets
+`method.conditions` on a conditional method (the weakest clause requiring it; unrelated clauses are an
+error). `BoundsMixin`: `_type_implements(..., ctx)` honors clauses and the context's type parameters,
+`_method_bounds_ctx` gives a conditional method's body the merged bounds (use it wherever a method's bounds
+are needed), `_check_conditional_call` rejects calls, and `_gcm_copied_in_instance` (ownership_hooks.py)
+counts a conditional method's copies only where it exists. Lowering needed nothing: methods of generic
+classes are lowered only when called.
+For T-IF-08: a method-level `where` is parsed (`method.where_bounds`) and ignored. Setting
+`method.conditions` from it (merged with any condition from its interfaces, which must be implied) gives
+the body bounds, call checks and the copy rule; `where_bounds` uses `{tparam: [text]}` with tokens in
+`where_tokens`, not the `conditions` pair form, and `_check_generic_bound_declarations` must check it.
+`ArrayList<T>` `Equatable` is `implements Equatable where T: Equatable`; `list == list` then works.
+`contains` must pass `this.data[i] == value` or borrow, never copy. Set equality is not `Hashable`.
+Found, not fixed (pre-existing): a move-only class named like a std type parameter (`unique class U` with
+`Pair` imported) is rejected inside std bodies, located in the entry file; nested generic type arguments on a
+call (`f<Box<int32>>(x)`) do not parse; a std file `return`ing an imported generic call
+(`return wrapping_add<int64>(...)`) is rejected at parse time; running `main.py` from inside
+`firescript/` makes std `__drop` calls look like user code.
 
 #### T-IF-08: `ArrayList.contains` and list equality (M) — `todo`
 

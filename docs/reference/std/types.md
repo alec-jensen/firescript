@@ -9,7 +9,9 @@ The `std.types` module provides generic container and utility types.
 A pair of values of potentially different types.
 
 ```firescript
-class Pair<T, U> {
+class Pair<T, U> implements Equatable where T: Equatable, U: Equatable
+    implements Hashable where T: Hashable, U: Hashable
+{
     public first: T;
     public second: U;
 
@@ -29,6 +31,11 @@ println(pair.second);  // answer
 ```
 
 **Note:** `a = b` copies a `Pair`; the copy is independent of the original.
+
+**Equality and hashing** [IMPLEMENTED]: `Pair<T, U>` is `Equatable` when `T` and `U` are (`==` and `!=`
+compare `first`, then `second`) and `Hashable` when both are, so a pair can be a `Set` element or a
+`HashMap` key. `Pair<float64, float64>` can be compared but not hashed; a pair holding a class that is
+not `Equatable` can do neither.
 
 ## `Option<T>` [IMPLEMENTED]
 

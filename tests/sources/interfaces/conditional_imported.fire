@@ -1,0 +1,58 @@
+// Conditional conformance of imported generic classes: each instantiation implements exactly
+// the interfaces whose `where` clause it meets, and is otherwise an ordinary class.
+import @firescript/std.collections.Set;
+import @firescript/std.io.println;
+import @firescript/std.types.Pair;
+import conditional_provider.{Box, Cat, Label, Named, makeBox};
+
+fn show<T: Named>(&value: T) -> string
+{
+    return value.name();
+}
+
+fn same<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a == b;
+}
+
+fn main() -> void
+{
+    s: Set<Box<int32>> = Set<Box<int32>>();
+    s.add(Box<int32>(7));
+    s.add(makeBox());
+    println(s.size());
+    seven: Box<int32> = makeBox();
+    println(s.has(seven));
+    n7: int32 = 7;
+    println(seven.hash() == n7.hash());
+
+    f: Box<float64> = Box<float64>(1.5);
+    g: Box<float64> = Box<float64>(1.5);
+    println(f == g);
+    println(same(f, g));
+    println(f.size());
+
+    l: Label<Label<Cat>> = Label<Label<Cat>>(Label<Cat>(Cat()));
+    println(show(l));
+    n: Label<int32> = Label<int32>(3);
+    println(n.item);
+
+    // `Pair` of a class that is neither Equatable nor Hashable, or of a float.
+    cats: Pair<Cat, int32> = Pair<Cat, int32>(Cat(), 1);
+    println(cats.second);
+    halves: Pair<float64, int32> = Pair<float64, int32>(0.5, 2);
+    println(halves == halves);
+}
+
+/* EXPECT
+1
+true
+true
+true
+true
+1
+label of label of cat
+3
+1
+true
+*/

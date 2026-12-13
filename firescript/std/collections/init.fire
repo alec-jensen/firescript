@@ -283,11 +283,14 @@ class HashMap<K: Hashable, V> {
     }
 }
 
+// Two sets are equal when they have the same size and every element of one is in the
+// other, whatever the order they were added in.
+//
 // Set<T>: a hash set -- every element appears at most once. Same open
 // addressing (linear probing, tombstones, capacity doubling at 70% load) and
 // the same hashable element types as HashMap's keys.
 export @owns_elements("_items", "_cap", "_states")
-class Set<T: Hashable> {
+class Set<T: Hashable> implements Equatable {
     _items: T[];
     _states: uint8[];
     _cap: int32;
@@ -302,6 +305,20 @@ class Set<T: Hashable> {
 
     public fn size(&this) -> int32 {
         return this._count;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool {
+        if (this._count != other.size()) {
+            return false;
+        }
+        i: int32 = 0;
+        while (i < this._cap) {
+            if (this._states[i] == 1u8 && !other.has(this._items[i])) {
+                return false;
+            }
+            i = i + 1;
+        }
+        return true;
     }
 
     // (slot index, found). When not found, the index is where `value` should

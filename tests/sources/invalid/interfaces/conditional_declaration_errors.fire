@@ -1,0 +1,35 @@
+// Errors in conditional conformance declarations.
+interface Left
+{
+    fn pick(&this) -> int32;
+}
+
+interface Right
+{
+    fn pick(&this) -> int32;
+}
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+interface Other
+{
+    fn other(&this) -> int32;
+}
+
+// `pick` is required under two conditions, neither of which implies the other.
+class Both<T, U> implements Left where T: Named
+    implements Right where U: Named
+{
+    public fn Both(&mut this) {}
+    public override fn pick(&this) -> int32 { return 1; } //~ ERROR FS-SEM-0010 @24
+}
+
+class Unknown<T> implements Named where T: Missing { //~ ERROR FS-TYPE-0013
+    public fn Unknown(&mut this) {}
+    public override fn name(&this) -> string { return "u"; }
+}
+
+fn main() -> void {}
