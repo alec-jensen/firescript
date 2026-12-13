@@ -4,13 +4,8 @@
 // checks the bounds yet; the declarations must simply be accepted. The class
 // still declares every prototype of its interfaces (conformance is checked
 // as if unconditional).
-// `Equatable` is built in.
+// `Equatable` and `Hashable` are built in.
 import @firescript/std.io.println;
-
-interface Hashable from Equatable
-{
-    fn hash(&this) -> int64;
-}
 
 class Holder<T, U> implements Hashable where T: Hashable, U: Equatable + Hashable
 {

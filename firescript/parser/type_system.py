@@ -6,6 +6,7 @@ from utils.type_utils import substitute_type
 from utils.literal_utils import (
     unsuffixed_literal_of, literal_range_error, coerce_literal, int_literal_value, INT_RANGES,
 )
+from builtin_interfaces import EQUATABLE_PRIMITIVES
 from enums import NodeTypes
 from .ast_node import ASTNode
 from .statements import StatementsMixin
@@ -1723,6 +1724,16 @@ class TypeSystemMixin(StatementsMixin):
                 # (semantic_analyzer.py, FS-VAL-0001).
                 node.return_type = object_type
                 node.is_builtin_copy = True
+            elif (
+                method_name == "hash"
+                and not arg_types
+                and isinstance(object_type, str)
+                and (object_type.endswith("[]") or object_type in EQUATABLE_PRIMITIVES
+                     or object_type in self.user_enums)
+            ):
+                # `x.hash()` on a built-in value type or an enum (lib.eq.2). Whether the type
+                # is Hashable is checked after import merging (interface_bounds.py).
+                node.return_type = "int64"
             elif isinstance(object_type, str) and object_type.endswith("[]"):  # It's an array method
                 elem_type = object_type[:-2]
                 if method_name in ("append", "insert", "pop", "clear"):

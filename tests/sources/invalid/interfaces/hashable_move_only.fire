@@ -1,0 +1,12 @@
+// The collections copy their keys and elements, so a move-only (`unique`) `Hashable` class
+// cannot be one: a diagnostic, not a failure while generating code.
+import @firescript/std.collections.Set;
+
+unique class Token implements Hashable
+{
+    public fn Token(&mut this) { }
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+    public override fn hash(&this) -> int64 { return 1i64; }
+}
+
+s: Set<Token> = Set<Token>();  //~ ERROR FS-VAL-0002 @1

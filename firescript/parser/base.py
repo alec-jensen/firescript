@@ -222,17 +222,6 @@ class ParserBase:
         self.user_functions["fs_rt_array_new"] = "T[]"
         self.generic_functions["fs_rt_array_copy"] = ["T"]
         self.user_functions["fs_rt_array_copy"] = "void"
-        # fs_rt_hash<K>(key: K) -> uint64: HashMap<K,V>'s key-hashing
-        # intrinsic, resolved by concrete-K dispatch at FLIR-lowering time
-        # (restricted to a fixed hashable set -- integers, bool, char,
-        # string; see flir/lowering.py's _lower_hash).
-        self.generic_functions["fs_rt_hash"] = ["K"]
-        self.user_functions["fs_rt_hash"] = "uint64"
-        # fs_rt_dup<T>(value: T) -> T: an independent copy of a hashable
-        # value (a fresh string for `string`, the value itself otherwise),
-        # used by HashMap<K,V>.keys() so the returned list owns its keys.
-        self.generic_functions["fs_rt_dup"] = ["T"]
-        self.user_functions["fs_rt_dup"] = "T"
         # Track monomorphized instances: (func_name, tuple of concrete types) -> mangled name
         self.monomorphized_functions: dict[tuple[str, tuple[str, ...]], str] = {}
         # Track type parameters in current scope (for parsing inside generic functions/classes)

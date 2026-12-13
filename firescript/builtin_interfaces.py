@@ -8,6 +8,10 @@ conformance, bounds, `override`, `from` and `implements` treat them like user in
 `Equatable` (lib.eq.1) is also implemented, through a compiler table, by every
 primitive, `string`, `bool`, `char`, float and enum type (`a.equals(b)` is `a == b`);
 arrays do not implement it.
+
+`Hashable from Equatable` (lib.eq.2) is implemented by the same table for integer types,
+`bool`, `char`, `string`, and every enum whose payloads are all Hashable (floats are not).
+`a.hash()` is a function of the value alone: no addresses and no per-run seeds.
 """
 from typing import Dict, Optional
 
@@ -16,11 +20,16 @@ interface Equatable
 {
     fn equals(&this, &other: Self) -> bool;
 }
+
+interface Hashable from Equatable
+{
+    fn hash(&this) -> int64;
+}
 """
 
-BUILTIN_INTERFACE_NAMES = frozenset({"Equatable"})
+BUILTIN_INTERFACE_NAMES = frozenset({"Equatable", "Hashable"})
 # The subset that use `Self` in a parameter or return type (so cannot be used as a type).
-BUILTIN_SELF_INTERFACE_NAMES = frozenset({"Equatable"})
+BUILTIN_SELF_INTERFACE_NAMES = frozenset({"Equatable", "Hashable"})
 
 # Built-in value types that implement `Equatable` through the compiler table.
 EQUATABLE_PRIMITIVES = frozenset(
@@ -29,6 +38,10 @@ EQUATABLE_PRIMITIVES = frozenset(
         "float32", "float64", "float128", "bool", "char", "string",
     }
 )
+
+# Built-in value types that implement `Hashable` through the compiler table: all of the above
+# but the floating-point types.
+HASHABLE_PRIMITIVES = EQUATABLE_PRIMITIVES - {"float32", "float64", "float128"}
 
 _CACHE: Optional[Dict[str, object]] = None
 

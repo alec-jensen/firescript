@@ -563,7 +563,7 @@ The following standard library types are planned but not yet implemented:
 
 ## Generics
 
-> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) and generic **classes** (`class C<T: A + B>`) are [IMPLEMENTED]; the built-in `Equatable` interface is [IMPLEMENTED] (see [Equatable and `==`](#equatable-and--)); `Hashable` and `Comparable` are [PLANNED].
+> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) and generic **classes** (`class C<T: A + B>`) are [IMPLEMENTED]; the built-in `Equatable` and `Hashable` interfaces are [IMPLEMENTED] (see [Equatable and `==`](#equatable-and--) and [Hashable](#hashable)); `Comparable` is [PLANNED].
 
 Generics allow you to write flexible, reusable code that works with multiple types while maintaining type safety. Instead of writing separate functions for each type, you write one generic function that works with any compatible type.
 
@@ -646,8 +646,43 @@ fn same<T: Equatable>(&a: T, &b: T) -> bool {
 - `==` and `!=` on a class that does not implement `Equatable` is the compile error `FS-SEM-0014`: there is no comparison by identity.
 - Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
 - Inside a generic function or class, `==` and `!=` on a value of type `T` need `T: Equatable`; on an unbounded `T` they are `FS-TYPE-0017`.
-- `HashMap<K: Equatable, V>` and `Set<T: Equatable>` carry these bounds; a generic class that holds one declares the bound itself.
+- `HashMap<K: Hashable, V>` and `Set<T: Hashable>` require `Hashable`, which includes `Equatable`; a generic class that holds one declares the bound itself.
 - Calling `a.equals(b)` directly on a `string`, a primitive or an enum value (outside a bounded `T`) is not supported yet; write `a == b`.
+
+#### Hashable [IMPLEMENTED]
+
+`Hashable` is built into the compiler: it needs no import and its name is reserved. It is declared
+`interface Hashable from Equatable` and adds `fn hash(&this) -> int64`, so a class that implements it
+provides both `equals` and `hash`:
+
+```firescript
+import @firescript/std.math.wrapping.{wrapping_add, wrapping_mul};
+
+class Point implements Hashable {
+    public x: int32;
+    public y: int32;
+    public fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }
+    public override fn equals(&this, &other: Self) -> bool {
+        return this.x == other.x && this.y == other.y;
+    }
+    public override fn hash(&this) -> int64 {
+        return wrapping_add(wrapping_mul(this.x.hash(), 31i64), this.y.hash());
+    }
+}
+```
+
+- Equal values must have equal hashes, and a hash must depend on the value alone: no per-run seeds,
+  and nothing that differs between equal values. The compiler does not check this; a `hash` that breaks
+  it makes `HashMap` and `Set` miss entries. A hash may be any `int64`, negative ones included.
+- Integer arithmetic traps on overflow, so combine field hashes with `wrapping_add` and `wrapping_mul`
+  from `@firescript/std.math.wrapping`.
+- Integer types, `bool`, `char` and `string` are `Hashable` through the compiler. An enum is `Hashable`
+  when it has no payloads or every payload field of every variant is; its hash combines the variant and
+  the payload. Floating-point types and arrays are not `Hashable` (nor is an enum with such a payload).
+- `x.hash()` can be called directly on a value of a built-in `Hashable` type or a `Hashable` enum held
+  in a variable, parameter, field or call result, as well as through a `T: Hashable` bound. A literal or
+  variant expression (`"a".hash()`, `Color.Red.hash()`) does not parse yet.
+- A type that is not `Hashable` used where the bound is needed, or with `hash()`, is `FS-TYPE-0012`.
 
 **Interface bounds on generic classes [IMPLEMENTED]:**
 
@@ -1132,7 +1167,7 @@ interface Greeter from Named {
 }
 
 // Types implementing Greeter must also implement Named (the built-in Equatable
-// and its planned children Hashable and Comparable work the same way)
+// and Hashable work the same way, as will the planned Comparable)
 ```
 
 #### Implementing Interfaces for Types

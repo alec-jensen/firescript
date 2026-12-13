@@ -520,8 +520,8 @@ must declare every prototype (see below). An interface cannot be used as a type 
 `where` clause is parsed but checked as if conformance were unconditional. Interface bounds on
 generic **functions** (`fn f<T: Named + Printable>`) and generic **classes**
 (`class Box<T: Named>`) are [IMPLEMENTED] (see [Generics](type_system.md#generics)); the built-in `Equatable` is
-[IMPLEMENTED] (see [Equatable and `==`](type_system.md#equatable-and--)), `Hashable` is [PLANNED] (see the Interfaces
-slice in `docs/internal/version_planning.md`). Inside a class `Self` names the class (`&other: Self`).
+[IMPLEMENTED] (see [Equatable and `==`](type_system.md#equatable-and--)), and so is the built-in `Hashable`
+(see [Hashable](type_system.md#hashable)). Inside a class `Self` names the class (`&other: Self`).
 
 ```firescript
 interface Drawable {
@@ -632,7 +632,7 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] A class containing itself is `FS-DECL-0053`
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
-- [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; bounds on generic functions and classes are [IMPLEMENTED]; use as a type and `Hashable` are [PLANNED]; the built-in `Equatable` is [IMPLEMENTED])
+- [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; bounds on generic functions and classes are [IMPLEMENTED]; use as a type is [PLANNED]; the built-in `Equatable` and `Hashable` are [IMPLEMENTED])
 - [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
 - [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes

@@ -1,0 +1,31 @@
+// `Hashable` across modules: an imported class as `Set` element and `HashMap` key, an imported
+// generic bounded by `Hashable`, and `hash()` on an imported function's result.
+import @firescript/std.collections.{HashMap, Set};
+import @firescript/std.io.println;
+import hashable_provider.{Box, Key, hashOf, name};
+
+s: Set<Key> = Set<Key>();
+s.add(Key(1));
+s.add(Key(1));
+println(s.size());
+
+m: HashMap<Key, int32> = HashMap<Key, int32>();
+m.set(Key(2), 3);
+println(m.get(Key(2)));
+
+b: Box<Key> = Box<Key>(Key(4));
+k: Key = Key(4);
+println(b.code() == k.hash());
+println(hashOf<Key>(k) == k.hash());
+
+n: string = name();
+h: int64 = name().hash();
+println(h == n.hash());
+
+/* EXPECT
+1
+3
+true
+true
+true
+*/

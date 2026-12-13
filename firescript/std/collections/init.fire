@@ -26,8 +26,6 @@ directive enable_drops;
 directive enable_process_args;
 
 import @firescript/std.types.Pair;
-import @firescript/std.math.wrapping.wrapping_add;
-import @firescript/std.math.wrapping.wrapping_mul;
 
 export @owns_elements("data", "_len")
 class ArrayList<T> {
@@ -101,10 +99,8 @@ export fn enumerate<T>(&v: ArrayList<T>) -> generator<Pair<int32, T>> {
 // by get/has/remove's own probing (which also checks `states[i]`) or by the
 // destructor.
 //
-// fs_rt_hash<K> (a compiler intrinsic resolved by concrete-K dispatch at
-// FLIR-lowering time -- see flir/lowering.py's _lower_hash) restricts K to
-// a fixed hashable set: integer types, bool, char, string. firescript has
-// no Hashable trait to dispatch through generically yet.
+// Keys are hashed and compared through `Hashable` (`K: Hashable`): `key.hash()`
+// and `==`. A hash may be any int64, negative ones included (see _slot).
 //
 // get(key)/remove(key) are only well-defined once `has(key)` is true --
 // like core array indexing (and ArrayList<T>.get()), there's no presence check.
@@ -116,30 +112,19 @@ export fn enumerate<T>(&v: ArrayList<T>) -> generator<Pair<int32, T>> {
 // (a nullable scalar's "no value" and its legitimate zero value are
 // indistinguishable today). See docs/reference/std/collections.md.
 
-// firescript has no bitwise operators (no XOR/AND/OR/shift, at either the
-// language or the FLIR/backend level), so this is a plain multiplicative
-// (Bernstein-style) rolling hash rather than a textbook FNV-1a.
-// Exported (though not meant as public API) so the merged-AST dependency
-// walk in imports.py's build_merged_ast includes it whenever this module is
-// imported: it's only ever invoked from Python (flir/lowering.py's
-// _lower_hash, via rt_call), never from a real FUNCTION_CALL AST node the
-// walker's static call-graph scan would see.
-export fn fs_rt_hash_string(&s: string) -> uint64 {
-    addr: uint64 = str_to_addr(s);
-    len: int32 = str_length(s);
-    h: uint64 = 14695981039346656037u64;
-    i: int32 = 0;
-    while (i < len) {
-        b: uint8 = mem_load_u8(addr + (i as uint64));
-        h = wrapping_add(wrapping_mul(h, 1099511628211u64), b as uint64);
-        i = i + 1;
+// The first slot to probe for the hash `h` in a table of `cap` slots. `%` takes the
+// sign of the dividend, so a negative hash is brought back into range.
+fn slotOf(h: int64, cap: int32) -> int32 {
+    slot: int64 = h % (cap as int64);
+    if (slot < 0i64) {
+        slot = slot + (cap as int64);
     }
-    return h;
+    return slot as int32;
 }
 
 export @owns_elements("_keys", "_cap", "states")
 @owns_elements("_values", "_cap", "states")
-class HashMap<K: Equatable, V> {
+class HashMap<K: Hashable, V> {
     _keys: K[];
     _values: V[];
     states: uint8[];
@@ -159,14 +144,13 @@ class HashMap<K: Equatable, V> {
     }
 
     // A new ArrayList holding a copy of every key, in internal slot order
-    // (not insertion order). Each key is duplicated (a fresh string for a
-    // string key), so the list and the map each own theirs -- safe for any K.
+    // (not insertion order), so the list and the map each own theirs.
     public fn keys(&this) -> ArrayList<K> {
         result: ArrayList<K> = ArrayList<K>();
         i: int32 = 0;
         while (i < this._cap) {
             if (this.states[i] == 1u8) {
-                result.add(fs_rt_dup<K>(this._keys[i]));
+                result.add(this._keys[i]);
             }
             i = i + 1;
         }
@@ -191,8 +175,7 @@ class HashMap<K: Equatable, V> {
     // seen) the terminating empty slot -- either way, the correct slot to
     // insert `key` into.
     fn _probe(&this, &key: K) -> Pair<int32, bool> {
-        h: uint64 = fs_rt_hash<K>(key);
-        idx: int32 = (h % (this._cap as uint64)) as int32;
+        idx: int32 = slotOf(key.hash(), this._cap);
         first_tombstone: int32 = -1;
         steps: int32 = 0;
         while (steps < this._cap) {
@@ -227,8 +210,7 @@ class HashMap<K: Equatable, V> {
             if (this.states[i] == 1u8) {
                 k: K = this._keys[i];
                 v: V = this._values[i];
-                h: uint64 = fs_rt_hash<K>(k);
-                idx: int32 = (h % (new_cap as uint64)) as int32;
+                idx: int32 = slotOf(k.hash(), new_cap);
                 while (new_states[idx] == 1u8) {
                     idx = (idx + 1) % new_cap;
                 }
@@ -305,7 +287,7 @@ class HashMap<K: Equatable, V> {
 // addressing (linear probing, tombstones, capacity doubling at 70% load) and
 // the same hashable element types as HashMap's keys.
 export @owns_elements("_items", "_cap", "_states")
-class Set<T: Equatable> {
+class Set<T: Hashable> {
     _items: T[];
     _states: uint8[];
     _cap: int32;
@@ -325,8 +307,7 @@ class Set<T: Equatable> {
     // (slot index, found). When not found, the index is where `value` should
     // be inserted: the first tombstone probed, else the empty slot.
     fn _probe(&this, &value: T) -> Pair<int32, bool> {
-        h: uint64 = fs_rt_hash<T>(value);
-        idx: int32 = (h % (this._cap as uint64)) as int32;
+        idx: int32 = slotOf(value.hash(), this._cap);
         first_tombstone: int32 = -1;
         steps: int32 = 0;
         while (steps < this._cap) {
@@ -359,8 +340,7 @@ class Set<T: Equatable> {
         while (i < old_cap) {
             if (this._states[i] == 1u8) {
                 item: T = this._items[i];
-                h: uint64 = fs_rt_hash<T>(item);
-                idx: int32 = (h % (new_cap as uint64)) as int32;
+                idx: int32 = slotOf(item.hash(), new_cap);
                 while (new_states[idx] == 1u8) {
                     idx = (idx + 1) % new_cap;
                 }
@@ -421,7 +401,7 @@ class Set<T: Equatable> {
         i: int32 = 0;
         while (i < this._cap) {
             if (this._states[i] == 1u8) {
-                result.add(fs_rt_dup<T>(this._items[i]));
+                result.add(this._items[i]);
             }
             i = i + 1;
         }

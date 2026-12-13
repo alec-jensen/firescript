@@ -164,7 +164,7 @@ The table below reflects the **current implementation status** of major language
 | Generic constraints (`Union<A, B>`; `Intersection<A, B>`) | `Union` [IMPLEMENTED]; `Intersection` [PLANNED] |
 | Interface bounds on generic functions (`fn f<T: A + B>`) | [IMPLEMENTED] |
 | Interface bounds on generic classes (`class C<T: A + B>`) | [IMPLEMENTED] (a generic base class `from Base<X>` does not parse yet) |
-| Interfaces (`interface`, `implements`, `where`, `public`/`override`) | declarations, conformance checks and bounds on generic functions and classes [IMPLEMENTED]; `Equatable`/`Hashable` [PLANNED] |
+| Interfaces (`interface`, `implements`, `where`, `public`/`override`) | declarations, conformance checks and bounds on generic functions and classes [IMPLEMENTED] |
 | Fixed-size arrays | [IMPLEMENTED] |
 | Negative array indexing | [IMPLEMENTED] |
 | Runtime array bounds checks (out-of-range index traps, exit 101) | [IMPLEMENTED] |
@@ -172,11 +172,12 @@ The table below reflects the **current implementation status** of major language
 | Classes (fields, methods, constructors, inheritance) | [IMPLEMENTED] |
 | Generic classes (`class Pair<T, U>`) | [IMPLEMENTED] |
 | Interfaces (`interface`, `implements`, `from`, `override`, `Self`): declarations and conformance checking | [IMPLEMENTED] |
-| Interfaces used as types, `Equatable`/`Hashable` | [PLANNED] |
+| Interfaces used as types | [PLANNED] |
 | Class static methods | [IMPLEMENTED] |
 | Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
 | `&this` / `&mut this` borrow receivers (required on instance methods and constructors) | [IMPLEMENTED] |
 | Built-in `Equatable` interface (`==` / `!=` on `Equatable` classes, enums and bounded `T: Equatable`) | [IMPLEMENTED] |
+| Built-in `Hashable` interface (`hash()` on integers, `bool`, `char`, `string`, `Hashable` enums and classes; `HashMap` keys and `Set` elements) | [IMPLEMENTED] |
 | Logical operators (`&&`, `||`, `!`) | [IMPLEMENTED] |
 | Exponentiation (`**`) | [IMPLEMENTED] |
 | Checked integer arithmetic and division (overflow / divide-by-zero trap, exit 101) | [IMPLEMENTED] |

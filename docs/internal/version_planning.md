@@ -718,7 +718,10 @@ constructor ("expected N, got None"); `g.x += 1;` on a field does not parse.
 (The array-literal and constructor-argument bugs were fixed after this task: every array literal element naming
 a place is copied, and every by-value argument position is checked for move-only values.)
 
-#### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `todo`
+#### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `done (uncommitted)`
+
+Confirmed 2026-12-12: enums are `Hashable` (tag-only, and data enums whose payloads are all `Hashable`; a float
+payload makes the enum not `Hashable`), combining tag and payloads.
 
 Depends on: T-IF-05b-7c.
 Built-in `Hashable from Equatable` with `fn hash(&this) -> int64` (`lib.eq.2`: a function of the
@@ -728,6 +731,25 @@ value alone, so no addresses or per-run seeds). Replace the fixed type list in
 Check that arrays of copyable classes work in `fs_rt_array_new`.
 **Done:** `Set<UserClass>` and `HashMap<UserClass, V>` with a user `hash`; existing collection
 tests unchanged; determinism passes; compile-fail for a non-`Hashable` key.
+**Notes for later tasks:** `Hashable from Equatable` is declared next to `Equatable` in `builtin_interfaces.py`
+(`HASHABLE_PRIMITIVES` excludes floats); `_type_implements` answers for primitives and enums
+(`_enum_is_hashable`, payloads must be Hashable). `x.hash()` on a built-in type or enum is marked by the semantic
+analyzer (`_check_builtin_hash`, `is_builtin_hash`) and becomes the FIR intrinsic `fs_rt_hash`; through a bound it is
+an ordinary method call, which `lower_method_call` routes to `_lower_hash_value` when the concrete type has no `hash`
+method (a class calls `C.hash` directly, an enum a generated `<enum>__hash`; strings use `fs_rt_hash_string`, now in
+`std/internal/wrapping.fire`). `std/collections` probes with `slotOf(x.hash(), cap)`, which handles negative hashes,
+and `keys()`/`items()` are plain element reads (`fs_rt_dup` is gone). Integer hashes are unchanged, so slot order
+for existing programs is too.
+For T-IF-07 (conditional conformance): `_type_implements` walks `implements` and ignores `where_bounds`, so a
+`where` clause is where it must check the type arguments; `_enum_payloads_implement` and lowering's
+`_call_class_method` (used by `==`, `hash` and enum payloads) already take generic instances. Inside the conditional
+`equals`/`hash` the class's `T` needs the clause's bounds (`_bound_protos` reads only `interface_bounds`).
+`HashMap<Set<T>, V>` needs `Set` to be `Hashable`: an order-independent hash (a `wrapping_add` over element hashes).
+Found, not fixed (pre-existing): `export enum` cannot be imported (FS "Module has no symbol"; `imports.py` leaves
+`ENUM_DEFINITION` out of the export lists), so there is no imported-enum test; `this.super()` in a subclass of a
+plain-data class fails FLIR verification; a mismatched assignment from an imported function (`k = name();` with `k:
+int32`) is a FIRV-L2 internal error; `Set<int32[]>` does not parse; a `unique` class with `equals(&other: Self)` used
+with a collection also reports a second FS-VAL-0001 inside the class.
 
 #### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `todo`
 

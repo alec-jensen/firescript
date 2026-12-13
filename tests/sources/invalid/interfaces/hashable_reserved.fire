@@ -1,0 +1,10 @@
+// `Hashable` is built in: its name is reserved and it cannot be used as a type.
+import @firescript/std.io.println;
+
+interface Hashable {  //~ ERROR FS-PARSE-0012 @11
+//~^ ERROR FS-SEM-0010 @11
+    fn hash(&this) -> int64;
+}
+
+x: Hashable = 1;  //~ ERROR FS-DECL-0037 @4
+//~^ ERROR FS-SEM-0002 @1

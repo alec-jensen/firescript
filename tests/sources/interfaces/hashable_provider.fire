@@ -1,0 +1,29 @@
+//@ helper
+// Provider for hashable_imported.fire: an exported Hashable class, a generic class bounded by
+// Hashable, a generic function, and functions whose results are hashed by the importer.
+export class Key implements Hashable
+{
+    public n: int32;
+
+    public fn Key(&mut this, n: int32) { this.n = n; }
+    public override fn equals(&this, &other: Self) -> bool { return this.n == other.n; }
+    public override fn hash(&this) -> int64 { return this.n.hash(); }
+}
+
+export class Box<T: Hashable>
+{
+    public v: T;
+
+    public fn Box(&mut this, v: T) { this.v = v; }
+    public fn code(&this) -> int64 { return this.v.hash(); }
+}
+
+export fn name() -> string
+{
+    return "abc";
+}
+
+export fn hashOf<T: Hashable>(&value: T) -> int64
+{
+    return value.hash();
+}

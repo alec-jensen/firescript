@@ -1,0 +1,94 @@
+// `Set<UserClass>` with user `equals`/`hash`: every key shares one of three (negative) hashes,
+// so probing has to compare through `equals`. Insertion, duplicates, growth, removal, `items()`
+// and destruction drop each element exactly once (`live` returns to 0).
+import @firescript/std.collections.{ArrayList, Set};
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class Key implements Hashable
+{
+    public id: int32;
+    public label: string;
+
+    public fn Key(&mut this, id: int32)
+    {
+        this.id = id;
+        this.label = "k" + (id as string);
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Key
+    {
+        return Key(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.id == other.id;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        bucket: int32 = this.id % 3;
+        return 0i64 - bucket.hash();
+    }
+}
+
+fn run() -> void
+{
+    s: Set<Key> = Set<Key>();
+    added: int32 = 0;
+    for (i: int32 = 0; i < 30; i++) {
+        if (s.add(Key(i))) {
+            added++;
+        }
+        if (s.add(Key(i))) {
+            added++;
+        }
+    }
+    println(added);
+    println(s.size());
+    n: int32 = 0;
+    while (n < 30) {
+        p: Key = Key(n);
+        s.remove(p);
+        n = n + 3;
+    }
+    println(s.size());
+    gone: Key = Key(3);
+    kept: Key = Key(4);
+    println(s.has(gone));
+    println(s.has(kept));
+    s.add(Key(3));
+    println(s.has(gone));
+    items: ArrayList<Key> = s.items();
+    println(items.size());
+    total: int32 = 0;
+    for (i: int32 = 0; i < items.size(); i++) {
+        k: Key = items.get(i);
+        total = total + k.id;
+    }
+    println(total);
+}
+
+run();
+println("live=" + ((created - drops) as string));
+
+/* EXPECT
+30
+30
+20
+false
+true
+true
+21
+303
+live=0
+*/

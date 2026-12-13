@@ -1500,6 +1500,15 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._check_builtin_copy(node, receiver, receiver_type, receiver_is_array)
                 return
 
+            if (
+                node.name == "hash"
+                and len(node.children) == 1
+                and (receiver_is_array or self._bounded_receiver_param(receiver_type) is None)
+            ):
+                full_type = receiver_type or self._resolve_deferred_expr_type(receiver) or self._type_of(receiver)
+                if full_type and self._check_builtin_hash(node, full_type, receiver_is_array):
+                    return
+
             bound_param = None if receiver_is_array else self._bounded_receiver_param(receiver_type)
             bound_sig = None
             if bound_param is not None:

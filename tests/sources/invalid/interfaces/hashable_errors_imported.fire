@@ -1,0 +1,11 @@
+// With the class and generics imported: a class that is not `Hashable` as `Set` element,
+// `HashMap` key or argument of a `T: Hashable` bound, and `hash()` on an imported float.
+import @firescript/std.collections.{HashMap, Set};
+import hashable_errors_provider.{Plain, Table, code, ratio};
+
+p: Plain = Plain();
+a: Set<Plain> = Set<Plain>();  //~ ERROR FS-TYPE-0012 @1
+b: HashMap<Plain, int32> = HashMap<Plain, int32>();  //~ ERROR FS-TYPE-0012 @1
+c: Table<Plain> = Table<Plain>(p);  //~ ERROR FS-TYPE-0012 @1
+h: int64 = code(p);  //~ ERROR FS-TYPE-0012 @12
+i: int64 = ratio().hash();  //~ ERROR FS-TYPE-0012 @20

@@ -446,6 +446,7 @@ class FIRToFLIRLowering:
         self.worklist: list[tuple[FIRFunction, dict[str, str], str]] = []
         self.destructors: dict[str, str] = {}  # concrete class key -> destroy fn name
         self.enum_equals: dict[str, str] = {}  # enum equality function name -> itself (generated once)
+        self.enum_hashes: dict[str, str] = {}  # enum hash function name -> itself (generated once)
         # Generated copy helpers (see "Copy" below), keyed by helper name; each is generated once.
         self.copy_helpers: dict[str, str] = {}
         # concrete class type text -> whether it is stored inline (see _is_inline_str)
@@ -1907,19 +1908,7 @@ class FIRToFLIRLowering:
             struct_name = self.struct_for_class_str(t, ctx.type_map)
             return ctx.emit(Call(self.ensure_enum_equals(struct_name), [lhs, rhs], BOOL))
         if td is not None:
-            base = t.split("<")[0]
-            type_args: list[str] = []
-            if "<" in t and t.endswith(">"):
-                type_args = self._split_type_args(t.split("<", 1)[1][:-1])
-            elif td.generic_params:
-                type_args = [ctx.type_map.get(p, p) for p in td.generic_params]
-            fir_name = f"{base}.equals"
-            if fir_name not in self.fir_funcs:
-                raise LoweringError(f"type '{t}' does not implement Equatable (no method {fir_name})")
-            lowered_name = self.request_function(fir_name, type_args)
-            callee = self.fir_funcs[fir_name]
-            args, _ = self._by_address_args(callee, [lhs, rhs], dict(zip(callee.generic_params, type_args)), ctx)
-            return ctx.emit(Call(lowered_name, args, BOOL))
+            return self._call_class_method(t, td, "equals", "Equatable", [lhs, rhs], BOOL, ctx)
         if t == "string":
             return self.rt_call("fs_rt_str_eq", [lhs, rhs], BOOL, ctx)
         lowered = self.lower_type_str(t, ctx.type_map)
@@ -1928,6 +1917,106 @@ class FIRToFLIRLowering:
         if lowered.kind == "ptr":
             lowered = PTR
         return ctx.emit(BinOp("eq", lowered, lhs, rhs, BOOL))
+
+    def _call_class_method(
+        self, t: str, td, method: str, iface: str, values: list[FValue], ret_type: FLIRType, ctx: _FuncCtx,
+    ) -> FValue:
+        """Direct call of the interface method `method` of the class (instance) `t`."""
+        base = t.split("<")[0]
+        type_args: list[str] = []
+        if "<" in t and t.endswith(">"):
+            type_args = self._split_type_args(t.split("<", 1)[1][:-1])
+        elif td.generic_params:
+            type_args = [ctx.type_map.get(p, p) for p in td.generic_params]
+        fir_name = f"{base}.{method}"
+        if fir_name not in self.fir_funcs:
+            raise LoweringError(f"type '{t}' does not implement {iface} (no method {fir_name})")
+        lowered_name = self.request_function(fir_name, type_args)
+        callee = self.fir_funcs[fir_name]
+        args, _ = self._by_address_args(callee, values, dict(zip(callee.generic_params, type_args)), ctx)
+        return ctx.emit(Call(lowered_name, args, ret_type))
+
+    # -- Hashable (lib.eq.2) ------------------------------------------------
+    #
+    # A hash depends on the value alone: no addresses, no per-run seeds. All of the
+    # arithmetic is emitted as plain FLIR `mul`/`add`, which wraps.
+
+    def _lower_hash_value(self, type_str: str, value: FValue, ctx: _FuncCtx) -> FValue:
+        """The int64 hash of a value of the concrete Hashable type `type_str`: a class calls
+        its `hash`, an enum combines tag and payload, built-in value types are mixed here."""
+        t = type_str.rstrip("?")
+        td = self._equality_typedef(t)
+        if td is not None and td.kind == "enum":
+            struct_name = self.struct_for_class_str(t, ctx.type_map)
+            return ctx.emit(Call(self.ensure_enum_hash(struct_name), [value], I64))
+        if td is not None:
+            return self._call_class_method(t, td, "hash", "Hashable", [value], I64, ctx)
+        if t == "string":
+            return self.rt_call("fs_rt_hash_string", [value], I64, ctx)
+        widened = self._cvt_to(value, value.value_type, U64, ctx)
+        mixed = ctx.emit(BinOp("mul", U64, widened, ctx.emit(ConstInt("2654435761", U64)), U64))
+        return self._cvt_to(mixed, U64, I64, ctx)
+
+    def ensure_enum_hash(self, struct_name: str) -> str:
+        """Generate (once) and return `<enum>__hash(a) -> int64`: the tag, then every payload
+        field of the active variant, combined in order."""
+        name = f"{struct_name}__hash"
+        if name in self.enum_hashes:
+            return name
+        self.enum_hashes[name] = name
+        type_def, type_map = self.struct_sources[struct_name]
+        struct = self.flir.struct(struct_name)
+        func = FLIRFunction(name, [("a", ptr_to(struct_name))], I64)
+        self.flir.add_function(func)
+        ctx = _FuncCtx(func, type_map)
+        ctx.block = func.new_block()
+        ctx.slot_types["a"] = ptr_to(struct_name)
+        ctx.slot_types["h"] = I64
+        ctx.emit(SlotDecl("h", I64))
+        _, tag_ftype, tag_offset = struct.field("tag")
+
+        def load(ftype: FLIRType, offset: int) -> FValue:
+            return ctx.emit(Load(ftype, ctx.emit(SlotLoad("a", ptr_to(struct_name))), offset))
+
+        def mix(value: FValue) -> None:
+            """h = h * 1099511628211 + value"""
+            prime = ctx.emit(ConstInt("1099511628211", I64))
+            scaled = ctx.emit(BinOp("mul", I64, ctx.emit(SlotLoad("h", I64)), prime, I64))
+            ctx.emit(SlotStore("h", ctx.emit(BinOp("add", I64, scaled, value, I64))))
+
+        tag = self._cvt_to(load(tag_ftype, tag_offset), tag_ftype, I64, ctx)
+        ctx.emit(SlotStore("h", ctx.emit(BinOp("mul", I64, tag, ctx.emit(ConstInt("2654435761", I64)), I64))))
+        for tag_index, variant in enumerate(type_def.variants):
+            if not variant.payload:
+                continue
+            tag_const = ctx.emit(ConstInt(str(tag_index), tag_ftype))
+            is_variant = ctx.emit(BinOp("eq", tag_ftype, load(tag_ftype, tag_offset), tag_const, BOOL))
+            variant_block = func.new_block()
+            next_block = func.new_block()
+            ctx.emit(Br(is_variant, variant_block.id, next_block.id))
+            ctx.block = variant_block
+            layout = {fname: (ft, off) for fname, ft, off in struct.variant_layouts[variant.name]}
+            for fname, ftype in variant.payload:
+                lowered_ftype, offset = layout[fname]
+                field = load(lowered_ftype, offset)
+                concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
+                done = None
+                if concrete.endswith("?") and lowered_ftype.kind == "ptr":
+                    # An absent (null) string or class contributes nothing.
+                    present = ctx.emit(BinOp("ne", PTR, field, ctx.emit(ConstNull()), BOOL))
+                    hash_block = func.new_block()
+                    done = func.new_block()
+                    ctx.emit(Br(present, hash_block.id, done.id))
+                    ctx.block = hash_block
+                    field = load(lowered_ftype, offset)
+                mix(self._lower_hash_value(concrete, field, ctx))
+                if done is not None:
+                    ctx.emit(Jmp(done.id))
+                    ctx.block = done
+            ctx.emit(Ret(ctx.emit(SlotLoad("h", I64))))
+            ctx.block = next_block
+        ctx.emit(Ret(ctx.emit(SlotLoad("h", I64))))
+        return name
 
     def ensure_enum_equals(self, struct_name: str) -> str:
         """Generate (once) and return `<enum>__equals(a, b) -> bool`: equal tags, and for the
@@ -3738,16 +3827,7 @@ class FIRToFLIRLowering:
 
         if name == "fs_rt_hash":
             type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
-            concrete_k = type_args[0] if type_args else "int32"
-            self.set_val(inst, self._lower_hash(concrete_k, args[0], ctx), ctx)
-            return
-
-        if name == "fs_rt_dup":
-            type_args = [self.subst(t, ctx.type_map) for t in inst.metadata.get("type_args", [])]
-            concrete = type_args[0] if type_args else "int32"
-            # An independent copy of a value of any type that can be copied (hashing, which only
-            # supports `_HASHABLE_TYPES`, is separate: see `_lower_hash`).
-            self.set_val(inst, self._copy_value(concrete, args[0], ctx), ctx)
+            self.set_val(inst, self._lower_hash_value(type_args[0], args[0], ctx), ctx)
             return
 
         # User function (possibly generic).
@@ -3771,30 +3851,6 @@ class FIRToFLIRLowering:
                 # The callee published the array's length just before returning.
                 self._ensure_ret_len_cell()
                 ctx.call_lens[id(inst)] = ctx.emit(GlobalLoad("__fs_ret_len", I32))
-
-    _HASHABLE_TYPES = frozenset(
-        {
-            "int8", "int16", "int32", "int64",
-            "uint8", "uint16", "uint32", "uint64",
-            "bool", "char", "string",
-        }
-    )
-
-    def _lower_hash(self, concrete_k: str, key_val: FValue, ctx: _FuncCtx) -> FValue:
-        """fs_rt_hash<K>'s lowering-time dispatch on the concrete key type --
-        HashMap<K,V> is restricted to this fixed hashable set since
-        firescript has no Hashable trait to dispatch through generically
-        (see docs/reference/std/collections.md)."""
-        if concrete_k not in self._HASHABLE_TYPES:
-            raise LoweringError(
-                f"HashMap key / Set element type '{concrete_k}' is not hashable "
-                "(supported: integer types, bool, char, string)"
-            )
-        if concrete_k == "string":
-            return self.rt_call("fs_rt_hash_string", [key_val], U64, ctx)
-        widened = self._cvt_to(key_val, key_val.value_type, U64, ctx)
-        const = ctx.emit(ConstInt("2654435761", U64))
-        return ctx.emit(BinOp("mul", U64, widened, const, U64))
 
     def _call_args_with_lengths(
         self,
@@ -3850,6 +3906,10 @@ class FIRToFLIRLowering:
                 receiver_type, self.val(inst.operands[0], ctx), self.val(inst.operands[1], ctx), ctx
             )
             self.set_val(inst, eq, ctx)
+            return
+        if inst.method == "hash" and len(inst.operands) == 1 and fir_name not in self.fir_funcs:
+            # `Hashable.hash` of a built-in value type or an enum (lib.eq.2).
+            self.set_val(inst, self._lower_hash_value(receiver_type, self.val(inst.operands[0], ctx), ctx), ctx)
             return
         if fir_name not in self.fir_funcs:
             raise LoweringError(f"unknown method {fir_name}")

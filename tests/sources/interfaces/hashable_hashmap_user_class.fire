@@ -1,0 +1,81 @@
+// `HashMap<UserClass, UserClass>` with colliding user hashes: set, overwrite, get, has, remove,
+// growth, keys()/values() and destruction drop every key and value exactly once.
+import @firescript/std.collections.{ArrayList, HashMap};
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class Key implements Hashable
+{
+    public id: int32;
+
+    public fn Key(&mut this, id: int32)
+    {
+        this.id = id;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Key
+    {
+        return Key(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.id == other.id;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return -7i64;
+    }
+}
+
+fn run() -> void
+{
+    m: HashMap<Key, Key> = HashMap<Key, Key>();
+    for (i: int32 = 0; i < 30; i++) {
+        m.set(Key(i), Key(i + 100));
+    }
+    n: int32 = 0;
+    while (n < 30) {
+        m.set(Key(n), Key(n + 200));
+        n = n + 2;
+    }
+    println(m.size());
+    probe: Key = Key(4);
+    println(m.has(probe));
+    v: Key = m.get(probe);
+    println(v.id);
+    r: Key = m.remove(probe);
+    println(r.id);
+    println(m.has(probe));
+    println(m.size());
+    m.set(Key(4), Key(304));
+    w: Key = m.get(probe);
+    println(w.id);
+    ks: ArrayList<Key> = m.keys();
+    vs: ArrayList<Key> = m.values();
+    println(ks.size() + vs.size());
+}
+
+run();
+println("live=" + ((created - drops) as string));
+
+/* EXPECT
+30
+true
+204
+204
+false
+29
+304
+60
+live=0
+*/

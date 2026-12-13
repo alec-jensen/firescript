@@ -34,7 +34,7 @@ import os
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
-from builtin_interfaces import EQUATABLE_PRIMITIVES
+from builtin_interfaces import EQUATABLE_PRIMITIVES, HASHABLE_PRIMITIVES
 from enums import NodeTypes
 from errors import (
     InvalidBoundError,
@@ -123,6 +123,11 @@ class BoundsMixin:
                 return True  # compiler table (lib.eq.1)
             if base in self.enum_variants:
                 return self._enum_is_equatable(base, set())
+        if iname == "Hashable" and not iargs:
+            if base in HASHABLE_PRIMITIVES:
+                return True  # compiler table (lib.eq.2)
+            if base in self.enum_variants:
+                return self._enum_is_hashable(base)
         seen_classes: Set[str] = set()
         current: Optional[str] = base
         while current and current not in seen_classes:
@@ -147,6 +152,15 @@ class BoundsMixin:
     def _enum_is_equatable(self, ename: str, visiting: Set[str]) -> bool:
         """An enum is Equatable when every payload field type of every variant is (compiler
         table, lib.eq.1: the tag and then the active variant's fields are compared)."""
+        return self._enum_payloads_implement(ename, "Equatable", visiting)
+
+    def _enum_is_hashable(self, ename: str) -> bool:
+        """An enum is Hashable when every payload field type of every variant is (compiler
+        table, lib.eq.2: the tag and the active variant's fields are combined)."""
+        return self._enum_payloads_implement(ename, "Hashable", set())
+
+    def _enum_payloads_implement(self, ename: str, iname: str, visiting: Set[str]) -> bool:
+        primitives = HASHABLE_PRIMITIVES if iname == "Hashable" else EQUATABLE_PRIMITIVES
         if ename in visiting:
             return True
         visiting = visiting | {ename}
@@ -156,12 +170,12 @@ class BoundsMixin:
                 fbase = self._split_type_args(ftype)[0]
                 if ftype.endswith("[]"):
                     return False
-                if fbase in EQUATABLE_PRIMITIVES:
+                if fbase in primitives:
                     continue
                 if fbase in self.enum_variants:
-                    if not self._enum_is_equatable(fbase, visiting):
+                    if not self._enum_payloads_implement(fbase, iname, visiting):
                         return False
-                elif not self._type_implements(ftype, "Equatable", ()):
+                elif not self._type_implements(ftype, iname, ()):
                     return False
         return True
 
@@ -449,6 +463,32 @@ class BoundsMixin:
                     InvalidOperatorError(operator=node.name, type_name=lt, source_file=sf), index, sf
                 )
 
+    # -- `x.hash()` on a built-in value type or an enum (lib.eq.2) --------------------------
+
+    def _check_builtin_hash(self, node, receiver_type: str, receiver_is_array: bool) -> bool:
+        """`x.hash()` where `x` is not a class or a type parameter: mark the node (lowered to
+        the compiler's hash of the value) or report a type that is not Hashable. Returns
+        False when the receiver is a class (or unknown), so the ordinary method path applies."""
+        t = receiver_type[:-1] if receiver_type.endswith("?") else receiver_type
+        is_array = receiver_is_array or t.endswith("[]")
+        base = self._split_type_args(t)[0]
+        if not is_array and base not in EQUATABLE_PRIMITIVES and base not in self.enum_variants:
+            return False
+        if is_array or not self._type_implements(t, "Hashable", ()):
+            shown = f"{t}[]" if receiver_is_array else t
+            self._bounds_report(
+                UnsatisfiedBoundError(
+                    detail=f"Type '{shown}' does not implement interface 'Hashable', which 'hash' needs",
+                    source_file=getattr(self._bounds_current_fn(), "source_file", None) or self.source_file,
+                ),
+                node,
+            )
+            return True
+        node.is_builtin_hash = True
+        node.hash_type = t
+        node.return_type = "int64"
+        return True
+
     # -- method calls on a type parameter (type.gen.11) ----------------------------------
 
     def _bounded_receiver_param(self, receiver_type: Optional[str]) -> Optional[str]:
@@ -557,7 +597,9 @@ class BoundsMixin:
     def _check_bound_result(self, declared: str, expr, what: str, at) -> None:
         """A value produced by a bound-method call must match the declared type (the
         parser could not compare them: the call's type was unknown while parsing)."""
-        if expr is None or getattr(expr, "bound_proto", None) is None:
+        if expr is None or (
+            getattr(expr, "bound_proto", None) is None and not getattr(expr, "is_builtin_hash", False)
+        ):
             return
         actual = getattr(expr, "return_type", None)
         if not actual or not declared:

@@ -1,5 +1,6 @@
-// `HashMap<K, V>` and `Set<T>` require `Equatable` keys and elements (bounds are never
-// inferred, so a generic class using them declares the bound itself).
+// `HashMap<K, V>` and `Set<T>` require `Hashable` keys and elements (bounds are never
+// inferred, so a generic class using them declares the bound itself; `Equatable` alone is
+// not enough).
 import @firescript/std.io.println;
 import @firescript/std.collections.HashMap;
 import @firescript/std.collections.Set;
@@ -19,13 +20,23 @@ class Index<K>
     }
 }
 
-class GoodIndex<K: Equatable>
+class GoodIndex<K: Hashable>
 {
     set: Set<K>;
 
     public fn GoodIndex(&mut this)
     {
         this.set = Set<K>();
+    }
+}
+
+class EqIndex<K: Equatable>
+{
+    set: Set<K>;  //~ ERROR FS-TYPE-0012 @5
+
+    public fn EqIndex(&mut this)
+    {
+        this.set = Set<K>();  //~ ERROR FS-TYPE-0012 @20
     }
 }
 

@@ -20,6 +20,21 @@ fn rt_reg_hash(p: uint64, cap: uint64) -> uint64 {
     return h % cap;
 }
 
+// `string.hash()` (lib.eq.2): a multiplicative (Bernstein-style) rolling hash of the
+// bytes. firescript has no bitwise operators, so this is not a textbook FNV-1a.
+fn fs_rt_hash_string(&s: string) -> int64 {
+    addr: uint64 = str_to_addr(s);
+    len: int32 = fs_rt_str_length(s);
+    h: uint64 = 14695981039346656037u64;
+    i: int32 = 0;
+    while (i < len) {
+        b: uint8 = mem_load_u8(addr + (i as uint64));
+        h = h * 1099511628211u64 + (b as uint64);
+        i = i + 1;
+    }
+    return h as int64;
+}
+
 // Two's-complement negation of an unsigned value (0 - x modulo 2^64).
 fn rt_neg_u64(x: uint64) -> uint64 {
     return 0u64 - x;

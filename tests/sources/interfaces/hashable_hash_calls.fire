@@ -1,0 +1,118 @@
+// `x.hash()` (lib.eq.2) is callable directly on integers, bool, char, string and enums whose
+// payloads are all Hashable, and through a `T: Hashable` bound. It depends on the value alone:
+// equal values hash equally however they were built. A user `hash` combines field hashes
+// with the wrapping operations of std.math, so large values do not trap.
+import @firescript/std.io.println;
+import @firescript/std.math.wrapping.{wrapping_add, wrapping_mul};
+
+enum Color { Red, Green }
+enum Shape { Dot, Circle(radius: int32), Named(label: string, color: Color) }
+
+class Point implements Hashable
+{
+    public x: int64;
+    public name: string;
+
+    public fn Point(&mut this, x: int64, name: string)
+    {
+        this.x = x;
+        this.name = name;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.x == other.x && this.name == other.name;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return wrapping_add(wrapping_mul(this.x.hash(), 1099511628211i64), this.name.hash());
+    }
+}
+
+fn hashOf<T: Hashable>(&value: T) -> int64
+{
+    return value.hash();
+}
+
+fn sameEq<T: Hashable>(&a: T, &b: T) -> bool
+{
+    return a == b && a.hash() == b.hash();
+}
+
+fn integers() -> void
+{
+    a: int8 = -5i8;
+    b: int64 = -5i64;
+    c: uint32 = 7u32;
+    d: uint32 = 7u32;
+    println(a.hash() == b.hash());
+    println(a.hash() < 0i64);
+    println(c.hash() == d.hash());
+    println(hashOf<int8>(a) == a.hash());
+    t: bool = true;
+    f: bool = false;
+    println(t.hash() != f.hash());
+    x: char = 'x';
+    y: char = 'x';
+    println(x.hash() == y.hash());
+}
+
+fn strings() -> void
+{
+    a: string = "ab";
+    b: string = "a" + "b";
+    c: string = "ba";
+    println(a.hash() == b.hash());
+    println(a.hash() == c.hash());
+    println(hashOf<string>(b) == a.hash());
+}
+
+fn enums() -> void
+{
+    red: Color = Color.Red;
+    green: Color = Color.Green;
+    println(red.hash() == green.hash());
+    println(hashOf<Color>(red) == red.hash());
+    a: Shape = Shape.Named("s", Color.Red);
+    b: Shape = Shape.Named("s", Color.Red);
+    c: Shape = Shape.Named("s", Color.Green);
+    d: Shape = Shape.Circle(1);
+    e: Shape = Shape.Circle(2);
+    println(sameEq<Shape>(a, b));
+    println(a.hash() == c.hash());
+    println(d.hash() == e.hash());
+}
+
+fn classes() -> void
+{
+    big: int64 = 9000000000000000000i64;
+    a: Point = Point(big, "p");
+    b: Point = Point(big, "p");
+    println(sameEq<Point>(a, b));
+    println(a.hash() == hashOf<Point>(b));
+}
+
+integers();
+strings();
+enums();
+classes();
+
+/* EXPECT
+true
+true
+true
+true
+true
+true
+true
+false
+true
+false
+true
+true
+false
+false
+true
+true
+*/

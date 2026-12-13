@@ -161,8 +161,8 @@ for (i: int32 = 0; i < ks.size(); i++) {
 }
 ```
 
-- `keys()` duplicates each key (a fresh string for a `string` key), so the returned list and the
-  map each own their keys: it is safe for any `K`, and the list stays valid when the map changes.
+- `keys()` copies each key, so the returned list and the map each own their keys, and the list
+  stays valid when the map changes.
 - `values()` returns a copy of each value, in the same order as `keys()` [IMPLEMENTED]; the list and
   the map each own theirs.
 
@@ -205,16 +205,17 @@ println(ages.has("Bob"));      // false
 
 ### Key type restrictions
 
-`HashMap<K: Equatable, V>` and `Set<T: Equatable>` require an `Equatable` key or element type
-(see [Equatable and `==`](../type_system.md#equatable-and--)); a type that is not is the compile
-error `FS-TYPE-0012`, and a generic class that uses them declares the bound on its own type
-parameter (bounds are never inferred).
+`HashMap<K: Hashable, V>` and `Set<T: Hashable>` require a `Hashable` key or element type
+[IMPLEMENTED] (see [Hashable](../type_system.md#hashable)): an integer type, `bool`, `char`, `string`,
+an enum whose payloads are all `Hashable`, or a class that `implements Hashable` with its own `equals`
+and `hash`. Floating-point types and arrays are not. Any other type is the compile error `FS-TYPE-0012`,
+and a generic class that uses these collections declares the bound on its own type parameter (bounds are
+never inferred).
 
-`HashMap<K,V>` is restricted to a fixed hashable key set: integer types (`int8`..`uint64`),
-`bool`, `char`, and `string`. firescript has no `Hashable` trait to dispatch hashing
-through generically yet (planned for a future release; see `docs/internal/version_planning.md`'s 0.7.0 "Wyvern" milestone).
-Instantiating `HashMap<K,V>` with any other `K` and then actually using it (`set`/`get`/
-`has`/`remove`) is a compile-time error, not a silent miscompile.
+Keys and elements are copied (when the table grows, and by `keys()` / `items()`), so a move-only
+(`unique`) type cannot be one: `FS-VAL-0002`. A class key follows the usual value rules: each copy the
+collection makes is dropped exactly once. Changing a key after it is stored is not possible, since
+`keys()` and `items()` return copies.
 
 ### Why no `Option<V>` for "not found"?
 
@@ -232,8 +233,7 @@ compiler-level fix.
 - `ArrayList<T>`/`HashMap<K,V>` are built on compiler intrinsics private to `std/collections/`:
   `fs_rt_array_new<T>`/`fs_rt_array_copy<T>` allocate/copy a `T[]` buffer of a
   runtime-determined element count (ordinary fixed-size arrays can only be sized by a
-  compile-time literal), and `fs_rt_hash<K>` computes a key's hash, dispatched by concrete
-  `K` at compile time. These are not user-facing API.
+  compile-time literal). These are not user-facing API.
 - `Stack<T>`, `Queue<T>`, and `Deque<T>` are planned follow-ups (see
   `docs/internal/version_planning.md`'s 0.6.0 "Griffin" milestone) -- not yet implemented.
 
@@ -263,7 +263,7 @@ A hash set: every element appears at most once.
   element to remove.
 - `items()` returns a new `ArrayList<T>` with a copy of every element, in internal order (not
   insertion order). Use it to loop over a set.
-- `T` is restricted to the same types as `HashMap` keys: integer types, `bool`, `char`, `string`.
+- `T` must be `Hashable`, like a `HashMap` key (see [Key type restrictions](#key-type-restrictions)).
 
 ```firescript
 import @firescript/std.collections.Set;

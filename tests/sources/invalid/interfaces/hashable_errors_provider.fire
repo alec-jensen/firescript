@@ -1,0 +1,23 @@
+//@ helper
+// Provider for hashable_errors_imported.fire.
+export class Plain
+{
+    public fn Plain(&mut this) { }
+}
+
+export class Table<K: Hashable>
+{
+    item: K;
+
+    public fn Table(&mut this, item: K) { this.item = item; }
+}
+
+export fn code<T: Hashable>(&value: T) -> int64
+{
+    return value.hash();
+}
+
+export fn ratio() -> float64
+{
+    return 0.5;
+}

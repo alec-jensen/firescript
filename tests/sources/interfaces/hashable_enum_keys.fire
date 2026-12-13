@@ -1,0 +1,113 @@
+// Enums as `Set` elements and `HashMap` keys: tag-only, and data variants whose payloads are a
+// string, an enum and classes with their own `hash`. Equal values are one entry.
+import @firescript/std.collections.{ArrayList, HashMap, Set};
+import @firescript/std.io.println;
+
+created: int32 = 0;
+drops: int32 = 0;
+
+class Id implements Hashable
+{
+    public n: int32;
+
+    public fn Id(&mut this, n: int32)
+    {
+        this.n = n;
+        created = created + 1;
+    }
+
+    fn copy(&this) -> Id
+    {
+        return Id(this.n);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.n == other.n;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return this.n.hash();
+    }
+}
+
+class Plain implements Hashable
+{
+    public n: int32;
+
+    public fn Plain(&mut this, n: int32) { this.n = n; }
+    public override fn equals(&this, &other: Self) -> bool { return this.n == other.n; }
+    public override fn hash(&this) -> int64 { return this.n.hash(); }
+}
+
+enum Color { Red, Green, Blue }
+enum Inner { None, Some(id: Id) }
+enum Item { Empty, Word(text: string, color: Color), Data(p: Plain, inner: Inner) }
+
+fn tagOnly() -> void
+{
+    s: Set<Color> = Set<Color>();
+    s.add(Color.Red);
+    s.add(Color.Blue);
+    s.add(Color.Red);
+    println(s.size());
+    g: Color = Color.Green;
+    b: Color = Color.Blue;
+    println(s.has(g));
+    println(s.has(b));
+}
+
+fn data() -> void
+{
+    s: Set<Item> = Set<Item>();
+    for (round: int32 = 0; round < 2; round++) {
+        for (i: int32 = 0; i < 10; i++) {
+            a: Item = Item.Word("w" + (i as string), Color.Red);
+            s.add(a);
+            b: Item = Item.Data(Plain(i), Inner.Some(Id(i)));
+            s.add(b);
+        }
+        e: Item = Item.Empty;
+        s.add(e);
+    }
+    println(s.size());
+    hit: Item = Item.Data(Plain(3), Inner.Some(Id(3)));
+    miss: Item = Item.Data(Plain(3), Inner.None);
+    other: Item = Item.Word("w3", Color.Green);
+    println(s.has(hit));
+    println(s.has(miss));
+    println(s.has(other));
+    items: ArrayList<Item> = s.items();
+    println(items.size());
+
+    m: HashMap<Item, int32> = HashMap<Item, int32>();
+    m.set(Item.Word("a", Color.Red), 1);
+    m.set(Item.Word("a", Color.Red), 2);
+    key: Item = Item.Word("a", Color.Red);
+    println(m.size());
+    println(m.get(key));
+}
+
+tagOnly();
+data();
+println("live=" + ((created - drops) as string));
+
+/* EXPECT
+2
+false
+true
+21
+true
+false
+false
+21
+1
+2
+live=0
+*/
