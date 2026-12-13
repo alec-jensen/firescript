@@ -751,7 +751,7 @@ plain-data class fails FLIR verification; a mismatched assignment from an import
 int32`) is a FIRV-L2 internal error; `Set<int32[]>` does not parse; a `unique` class with `equals(&other: Self)` used
 with a collection also reports a second FS-VAL-0001 inside the class.
 
-#### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `done (uncommitted)`
+#### T-IF-07: Conditional conformance; `Pair` and `Set` equality (M) — `done (eace1c8)`
 
 Confirmed 2026-12-12 (extends slice decision 1): a class may write several `implements ... where` groups, one per
 condition: `class Pair<T, U> implements Equatable where T: Equatable, U: Equatable implements Hashable where T:
