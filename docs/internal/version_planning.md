@@ -718,7 +718,7 @@ constructor ("expected N, got None"); `g.x += 1;` on a field does not parse.
 (The array-literal and constructor-argument bugs were fixed after this task: every array literal element naming
 a place is copied, and every by-value argument position is checked for move-only values.)
 
-#### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `done (uncommitted)`
+#### T-IF-06: `Hashable`; move `HashMap` and `Set` onto it (M) — `done (6e3cc4f)`
 
 Confirmed 2026-12-12: enums are `Hashable` (tag-only, and data enums whose payloads are all `Hashable`; a float
 payload makes the enum not `Hashable`), combining tag and payloads.
