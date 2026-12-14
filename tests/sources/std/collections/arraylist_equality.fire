@@ -1,0 +1,125 @@
+// `ArrayList<T>` is Equatable where `T` is: equal lengths and equal elements in the same order.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.collections.Set;
+import @firescript/std.types.Pair;
+
+class Name implements Equatable
+{
+    public text: string;
+
+    public fn Name(&mut this, text: string) { this.text = move text; }
+    public override fn equals(&this, &other: Self) -> bool { return this.text == other.text; }
+}
+
+fn same<T: Equatable>(&a: T, &b: T) -> bool
+{
+    return a == b;
+}
+
+fn make(n: int32) -> ArrayList<int32>
+{
+    out: ArrayList<int32> = ArrayList<int32>();
+    i: int32 = 0;
+    while (i < n)
+    {
+        out.add(i);
+        i = i + 1;
+    }
+    return out;
+}
+
+fn main() -> void
+{
+    a: ArrayList<int32> = ArrayList<int32>();
+    b: ArrayList<int32> = ArrayList<int32>();
+    println(a == b);
+    a.add(1);
+    println(a == b);
+    println(b == a);
+    println(a != b);
+    b.add(1);
+    a.add(2);
+    b.add(2);
+    println(a == b);
+    println(a.equals(b));
+
+    // Same elements, other order.
+    c: ArrayList<int32> = ArrayList<int32>();
+    c.add(2);
+    c.add(1);
+    println(a == c);
+
+    // Spare capacity and removed elements do not count.
+    big: ArrayList<int32> = make(9);
+    small: ArrayList<int32> = make(3);
+    println(big == small);
+    while (big.size() > 3)
+    {
+        dropped: int32 = big.removeLast();
+    }
+    println(big == small);
+
+    s: ArrayList<string> = ArrayList<string>();
+    t: ArrayList<string> = ArrayList<string>();
+    s.add("one");
+    t.add("o" + "ne");
+    println(s == t);
+    t.set(0, "two");
+    println(s == t);
+
+    n: ArrayList<Name> = ArrayList<Name>();
+    m: ArrayList<Name> = ArrayList<Name>();
+    n.add(Name("k"));
+    m.add(Name("k"));
+    println(n == m);
+    println(same(n, m));
+
+    nested: ArrayList<ArrayList<string>> = ArrayList<ArrayList<string>>();
+    other: ArrayList<ArrayList<string>> = ArrayList<ArrayList<string>>();
+    nested.add(s);
+    other.add(s);
+    println(nested == other);
+    other.add(t);
+    println(nested == other);
+
+    pairs: ArrayList<Pair<int32, string>> = ArrayList<Pair<int32, string>>();
+    pairs.add(Pair<int32, string>(1, "a"));
+    copied: ArrayList<Pair<int32, string>> = pairs.copy();
+    println(pairs == copied);
+
+    // Lists of sets, and a `Pair` holding lists.
+    sets: ArrayList<Set<int32>> = ArrayList<Set<int32>>();
+    more: ArrayList<Set<int32>> = ArrayList<Set<int32>>();
+    one: Set<int32> = Set<int32>();
+    two: Set<int32> = Set<int32>();
+    one.add(5);
+    two.add(5);
+    sets.add(move one);
+    more.add(move two);
+    println(sets == more);
+    p: Pair<ArrayList<int32>, int32> = Pair<ArrayList<int32>, int32>(make(2), 1);
+    q: Pair<ArrayList<int32>, int32> = Pair<ArrayList<int32>, int32>(make(2), 1);
+    println(p == q);
+}
+
+/* EXPECT
+true
+false
+false
+true
+true
+true
+false
+false
+true
+true
+false
+true
+true
+true
+false
+true
+true
+true
+*/

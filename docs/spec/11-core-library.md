@@ -273,7 +273,9 @@ r[lib.list.1]
 methods are `length(&this) -> int64`, `add(&mut this, value: T) -> void`,
 `removeLast(&mut this) -> Option<T>`, `get(&this, index: int64) -> Option<&T>`,
 `insert(&mut this, index: int64, value: T) -> void`, `removeAt(&mut this, index: int64) -> T`,
-`clear(&mut this) -> void`, and the `Sliceable` methods.
+`clear(&mut this) -> void`,
+`contains(&this, value: &T) -> bool where T: Equatable`, and the `Sliceable` methods. `contains`
+returns whether some element is equal to `value`, comparing the elements where they are.
 
 r[lib.list.2]
 `ArrayList<T>` implements `Indexable<T>`, `Sliceable<T>`, `Iterable<&T, I>`, `IterableMut<&mut T, I>`,

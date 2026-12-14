@@ -1,0 +1,26 @@
+// Where a method-level `where` cannot be written, and what it may name.
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+class Unknown<T>
+{
+    public fn Unknown(&mut this) {}
+    public fn a(&this) -> int32 where T: Missing { return 1; } //~ ERROR FS-TYPE-0013
+}
+
+// An interface method must exist wherever the class implements the interface.
+class Stronger<T> implements Named
+{
+    public fn Stronger(&mut this) {}
+    public override fn name(&this) -> string where T: Equatable { return "s"; } //~ ERROR FS-SEM-0010
+}
+
+class Unrelated<T> implements Named where T: Equatable
+{
+    public fn Unrelated(&mut this) {}
+    public override fn name(&this) -> string where T: Named { return "u"; } //~ ERROR FS-SEM-0010
+}
+
+fn main() -> void {}

@@ -1552,6 +1552,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             method_name = node.name
             sig = None
             self._check_inferred_class_call(node)
+            self._check_conditional_static_call(node)
             if class_name:
                 sig = self.method_signatures.get((class_name.split("<", 1)[0], method_name))
             # type_system.py rejects Type.method(...) when 'method' is

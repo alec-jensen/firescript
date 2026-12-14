@@ -28,7 +28,7 @@ directive enable_process_args;
 import @firescript/std.types.Pair;
 
 export @owns_elements("data", "_len")
-class ArrayList<T> {
+class ArrayList<T> implements Equatable where T: Equatable {
     data: T[];
     _len: int32;
     _cap: int32;
@@ -74,6 +74,34 @@ class ArrayList<T> {
     public fn set(&mut this, i: int32, value: T) -> void {
         __drop(this.data[i]);
         this.data[i] = move value;
+    }
+
+    // Whether an element equal to `value` is present. The elements are compared where they
+    // are: reading one out by value would copy it.
+    public fn contains(&this, &value: T) -> bool where T: Equatable {
+        i: int32 = 0;
+        while (i < this._len) {
+            if (this.data[i] == value) {
+                return true;
+            }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    // Equal lengths and equal elements in the same order.
+    public override fn equals(&this, &other: Self) -> bool {
+        if (this._len != other.size()) {
+            return false;
+        }
+        i: int32 = 0;
+        while (i < this._len) {
+            if (this.data[i] != other.data[i]) {
+                return false;
+            }
+            i = i + 1;
+        }
+        return true;
     }
 }
 

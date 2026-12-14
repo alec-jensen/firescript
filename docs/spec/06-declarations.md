@@ -616,6 +616,20 @@ instantiations that meet the clause, and in its body the type parameters have th
 clause. Where several clauses require one method, the method takes the clause that all the others
 imply.
 
+r[decl.iface.13]
+A method of a generic class may have a `where` clause between its return type and its body, bounding
+type parameters of the class. The method exists only in the instantiations that meet the clause, in
+its body the type parameters have the bounds of the clause, and an instantiation that does not meet it
+is otherwise unaffected.
+
+```firescript valid
+class Box<T> {
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }
+}
+```
+
 #### Legality
 
 r[decl.iface.5]
@@ -677,6 +691,28 @@ class Both<T, U> implements Left where T: Equatable implements Right where U: Eq
     public override fn pick(&this) -> int32 { return 1; }
 }
 ```
+
+r[decl.iface.14]
+A method that has a `where` clause MUST NOT be called on an [[instantiation]] that does not meet the
+clause (FS-TBD).
+
+```firescript invalid FS-TBD
+class Plain { public fn Plain(&mut this) { } }
+class Box<T> {
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }
+}
+found: bool = Box<Plain>(Plain()).matches(Plain());
+```
+
+r[decl.iface.15]
+The `where` clause of a method that implements a prototype MUST be implied by every `implements`
+clause that requires the method, together with the bounds of the class's type parameters (FS-TBD).
+
+r[decl.iface.16]
+A [[constructor]], a [[copy hook]], a [[drop hook]], and a function that is not a method MUST NOT have
+a `where` clause (FS-TBD).
 
 ## 6.5 Enums
 

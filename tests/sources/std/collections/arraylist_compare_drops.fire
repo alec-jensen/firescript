@@ -1,0 +1,83 @@
+// `contains` and `==` compare the elements where they are: no element is copied or dropped by a
+// comparison, and every value is dropped exactly once.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+drops: int32 = 0;
+created: int32 = 0;
+
+class Token implements Equatable
+{
+    id: int32;
+    label: string;
+
+    public fn Token(&mut this, id: int32)
+    {
+        this.id = id;
+        this.label = "t" + (id as string);
+        created = created + 1;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.id == other.id && this.label == other.label;
+    }
+
+    fn copy(&this) -> Token
+    {
+        return Token(this.id);
+    }
+
+    fn drop(&mut this)
+    {
+        drops = drops + 1;
+    }
+}
+
+fn run() -> void
+{
+    a: ArrayList<Token> = ArrayList<Token>();
+    b: ArrayList<Token> = ArrayList<Token>();
+    i: int32 = 0;
+    while (i < 10)
+    {
+        a.add(Token(i));
+        b.add(Token(i));
+        i = i + 1;
+    }
+    hit: Token = Token(7);
+    miss: Token = Token(70);
+    made: int32 = created;
+    dropped: int32 = drops;
+    println(a.contains(hit));
+    println(a.contains(miss));
+    println(a == b);
+    println(a != b);
+    println(a.equals(b));
+    b.set(9, Token(99));
+    println(a == b);
+    // Only the `set` above made and dropped anything.
+    println(created - made);
+    println(drops - dropped);
+    println(a.get(7) == hit);
+}
+
+fn main() -> void
+{
+    run();
+    // The temporary copy returned by `get` in a comparison is not dropped yet.
+    println(created - drops);
+}
+
+/* EXPECT
+true
+false
+true
+false
+true
+false
+1
+1
+true
+1
+*/

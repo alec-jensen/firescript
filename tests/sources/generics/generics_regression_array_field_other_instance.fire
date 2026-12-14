@@ -1,0 +1,32 @@
+// Regression: an array field read through another instance of a generic class (`other: Self`)
+// lost its `[]`, so indexing it was rejected ("non-array type").
+import @firescript/std.io.println;
+
+fn three(a: int32[]) -> int32[] {
+    return a;
+}
+
+class Row<T> {
+    cells: int32[];
+    public tag: T;
+
+    public fn Row(&mut this, tag: T, first: int32) {
+        this.tag = move tag;
+        this.cells = three([first, first + 1, first + 2]);
+    }
+
+    public fn sameCells(&this, &other: Self) -> bool {
+        return this.cells[0] == other.cells[0] && this.cells[2] == other.cells[2];
+    }
+}
+
+a: Row<string> = Row<string>("a", 1);
+b: Row<string> = Row<string>("b", 1);
+c: Row<string> = Row<string>("c", 5);
+println(a.sameCells(b));
+println(a.sameCells(c));
+
+/* EXPECT
+true
+false
+*/

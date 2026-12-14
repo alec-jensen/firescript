@@ -517,8 +517,8 @@ The following features are planned for future versions of firescript:
 
 Interface **declarations** and **conformance checking** work: a class that `implements` an interface
 must declare every prototype (see below). An interface cannot be used as a type yet. Conditional
-conformance (a class-level `where` clause) is [IMPLEMENTED] (see below); a method-level `where` is
-parsed but not yet enforced [PLANNED]. Interface bounds on
+conformance (a class-level `where` clause) and method-level `where` clauses are [IMPLEMENTED] (see
+below). Interface bounds on
 generic **functions** (`fn f<T: Named + Printable>`) and generic **classes**
 (`class Box<T: Named>`) are [IMPLEMENTED] (see [Generics](type_system.md#generics)); the built-in `Equatable` is
 [IMPLEMENTED] (see [Equatable and `==`](type_system.md#equatable-and--)), and so is the built-in `Hashable`
@@ -545,9 +545,6 @@ class Circle implements Drawable {
     public override fn draw(&this) -> void { }
     public override fn isVisible(&this) -> bool { return true; }
 }
-
-// A method may carry its own bound [PLANNED]
-// fn contains(&this, &value: T) -> bool where T: Equatable { ... }
 ```
 
 An interface body holds only method prototypes: a method body is `FS-DECL-0034`, and a field, a
@@ -601,6 +598,33 @@ class Box<T> implements Equatable where T: Equatable
   `T: Equatable`. If none is implied by all the others, it is a compile error.
 - A class-level `where` without an `implements` list is an error; bound the parameter inline
   (`class C<T: A>`) if the class requires it.
+
+**Method-level `where` [IMPLEMENTED].** A method of a generic class may carry its own `where` clause
+between its return type and its body:
+
+```firescript
+class Box<T> {
+    item: T;
+
+    public fn Box(&mut this, item: T) { this.item = move item; }
+
+    public fn matches(&this, &other: T) -> bool where T: Equatable {
+        return this.item == other;
+    }
+}
+```
+
+- The method exists only in the instantiations that meet the clause. Inside it the type parameters
+  have the clause's bounds (besides the class's own).
+- Calling it (on a value, or `Box<X>.name(...)` for a static method) where the clause does not hold
+  is `FS-TYPE-0012`. This includes a call from a generic function or another method whose type
+  parameter does not declare the bound. An uncalled one is not compiled, so `Box<X>` itself is valid
+  for any `X`.
+- On a method that implements an interface prototype, the clause must follow from that
+  `implements` list (its `where`, and the class's inline bounds), so the method exists wherever the
+  class implements the interface.
+- Only type parameters of the class can be bounded. Constructors and the `copy` / `drop` hooks cannot
+  have a `where` clause, and neither can a free function (bound its parameters inline).
 `override` on a method that overrides a base-class method is not required by the compiler yet.
 
 ### Abstract Classes and Methods

@@ -177,7 +177,9 @@ The table below reflects the **current implementation status** of major language
 | Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
 | `&this` / `&mut this` borrow receivers (required on instance methods and constructors) | [IMPLEMENTED] |
 | Built-in `Equatable` interface (`==` / `!=` on `Equatable` classes, enums and bounded `T: Equatable`) | [IMPLEMENTED] |
-| Conditional conformance (`implements I where T: Bound`, several clauses per class); `Pair` and `Set` equality | [IMPLEMENTED]; method-level `where` [PLANNED] |
+| Conditional conformance (`implements I where T: Bound`, several clauses per class); `Pair` and `Set` equality | [IMPLEMENTED] |
+| Method-level `where` clauses on class methods | [IMPLEMENTED] |
+| `ArrayList<T>.contains` and `ArrayList<T>` equality (when `T` is `Equatable`) | [IMPLEMENTED] |
 | Built-in `Hashable` interface (`hash()` on integers, `bool`, `char`, `string`, `Hashable` enums and classes; `HashMap` keys and `Set` elements) | [IMPLEMENTED] |
 | Logical operators (`&&`, `||`, `!`) | [IMPLEMENTED] |
 | Exponentiation (`**`) | [IMPLEMENTED] |

@@ -1,0 +1,48 @@
+// Method-level `where` on an imported generic class, and `ArrayList.contains` / `==` with an
+// imported element class.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+import method_where_provider.{Box, Cat, Named};
+
+class Tag implements Equatable
+{
+    text: string;
+
+    public fn Tag(&mut this, text: string) { this.text = move text; }
+    public override fn equals(&this, &other: Self) -> bool { return this.text == other.text; }
+}
+
+fn main() -> void
+{
+    c: Box<Cat> = Box<Cat>(Cat());
+    println(c.label());
+    println(c.size());
+
+    n: Box<string> = Box<string>("v");
+    v: string = "v";
+    println(n.matches(v));
+    println(Box<string>.twins(v, v));
+
+    cats: ArrayList<Cat> = ArrayList<Cat>();
+    cats.add(Cat());
+    println(cats.size());
+
+    boxes: ArrayList<Box<int32>> = ArrayList<Box<int32>>();
+    boxes.add(Box<int32>(1));
+    println(boxes.size());
+
+    tags: ArrayList<Tag> = ArrayList<Tag>();
+    tags.add(Tag("a"));
+    a: Tag = Tag("a");
+    println(tags.contains(a));
+}
+
+/* EXPECT
+box of cat
+1
+true
+true
+1
+1
+true
+*/

@@ -1,0 +1,165 @@
+// `ArrayList<T>.contains(value)` exists where `T` is Equatable: primitives, `string`, enums, user
+// classes (plain data and with owned fields), `Pair` and nested lists. A list of a class that is
+// not Equatable is still an ordinary list as long as `contains` is not called.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.types.Pair;
+
+enum Shape
+{
+    Circle(radius: int32),
+    Dot
+}
+
+class Point implements Equatable
+{
+    public x: int32;
+    public y: int32;
+
+    public fn Point(&mut this, x: int32, y: int32)
+    {
+        this.x = x;
+        this.y = y;
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.x == other.x && this.y == other.y;
+    }
+}
+
+class Person implements Equatable
+{
+    public name: string;
+    public tags: ArrayList<string>;
+
+    public fn Person(&mut this, name: string)
+    {
+        this.name = move name;
+        this.tags = ArrayList<string>();
+    }
+
+    public override fn equals(&this, &other: Self) -> bool
+    {
+        return this.name == other.name && this.tags == other.tags;
+    }
+}
+
+class Opaque
+{
+    public id: int32;
+
+    public fn Opaque(&mut this, id: int32) { this.id = id; }
+}
+
+// Calls through a type parameter and through a field of a generic class.
+fn has<T: Equatable>(&list: ArrayList<T>, &value: T) -> bool
+{
+    return list.contains(value);
+}
+
+class Bag<T: Equatable>
+{
+    items: ArrayList<T>;
+
+    public fn Bag(&mut this) { this.items = ArrayList<T>(); }
+    public fn put(&mut this, item: T) -> void { this.items.add(move item); }
+    public fn holds(&this, &item: T) -> bool { return this.items.contains(item); }
+}
+
+fn main() -> void
+{
+    ints: ArrayList<int32> = ArrayList<int32>();
+    println(ints.contains(0));
+    ints.add(3);
+    ints.add(4);
+    println(ints.contains(4));
+    println(ints.contains(5));
+    last: int32 = ints.removeLast();
+    println(ints.contains(last));
+
+    words: ArrayList<string> = ArrayList<string>();
+    words.add("alpha");
+    words.add("beta");
+    needle: string = "be" + "ta";
+    println(words.contains(needle));
+    println(words.contains("gamma"));
+    println(has(words, needle));
+
+    floats: ArrayList<float64> = ArrayList<float64>();
+    floats.add(1.5);
+    println(floats.contains(1.5));
+
+    shapes: ArrayList<Shape> = ArrayList<Shape>();
+    shapes.add(Shape.Circle(2));
+    round: Shape = Shape.Circle(2);
+    dot: Shape = Shape.Dot;
+    println(shapes.contains(round));
+    println(shapes.contains(dot));
+
+    points: ArrayList<Point> = ArrayList<Point>();
+    points.add(Point(1, 2));
+    p: Point = Point(1, 2);
+    q: Point = Point(2, 1);
+    println(points.contains(p));
+    println(points.contains(q));
+
+    people: ArrayList<Person> = ArrayList<Person>();
+    people.add(Person("ada"));
+    ada: Person = Person("ada");
+    println(people.contains(ada));
+    ada.tags.add("math");
+    println(people.contains(ada));
+    println(ada.name);
+
+    pairs: ArrayList<Pair<string, int32>> = ArrayList<Pair<string, int32>>();
+    pairs.add(Pair<string, int32>("a", 1));
+    a1: Pair<string, int32> = Pair<string, int32>("a", 1);
+    a2: Pair<string, int32> = Pair<string, int32>("a", 2);
+    println(pairs.contains(a1));
+    println(pairs.contains(a2));
+
+    grid: ArrayList<ArrayList<int32>> = ArrayList<ArrayList<int32>>();
+    row: ArrayList<int32> = ArrayList<int32>();
+    row.add(9);
+    grid.add(row);
+    println(grid.contains(row));
+    row.add(8);
+    println(grid.contains(row));
+
+    bag: Bag<string> = Bag<string>();
+    bag.put("x");
+    x: string = "x";
+    println(bag.holds(x));
+
+    opaque: ArrayList<Opaque> = ArrayList<Opaque>();
+    opaque.add(Opaque(1));
+    opaque.add(Opaque(2));
+    opaque.set(0, Opaque(3));
+    gone: Opaque = opaque.removeLast();
+    println(opaque.size() + gone.id + opaque.get(0).id);
+}
+
+/* EXPECT
+false
+true
+false
+false
+true
+false
+true
+true
+true
+false
+true
+false
+true
+false
+ada
+true
+false
+true
+false
+true
+6
+*/

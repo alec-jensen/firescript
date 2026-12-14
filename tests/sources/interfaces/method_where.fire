@@ -1,0 +1,124 @@
+// Method-level `where`: a method exists only in the instantiations that meet the clause, its
+// body has those bounds, and it is never compiled for other instantiations.
+import @firescript/std.io.println;
+
+interface Named
+{
+    fn name(&this) -> string;
+}
+
+class Cat implements Named
+{
+    public fn Cat(&mut this) {}
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+class Box<T>
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = move item; }
+
+    public fn label(&this) -> string where T: Named
+    {
+        return "box of " + this.item.name();
+    }
+
+    public fn matches(&this, &other: T) -> bool where T: Equatable
+    {
+        return this.item == other;
+    }
+
+    public fn code(&this) -> int64 where T: Hashable
+    {
+        // The stronger clause covers the call of a method with a weaker one.
+        if (this.matches(this.item))
+        {
+            return this.item.hash();
+        }
+        return 0i64;
+    }
+
+    public static fn twins(&a: T, &b: T) -> bool where T: Equatable
+    {
+        return a == b;
+    }
+}
+
+class Two<T, U>
+{
+    first: T;
+    second: U;
+
+    public fn Two(&mut this, first: T, second: U)
+    {
+        this.first = move first;
+        this.second = move second;
+    }
+
+    public fn describe(&this) -> string where T: Named, U: Named + Equatable
+    {
+        return this.first.name() + " " + this.second.name();
+    }
+}
+
+// The clause is that of the interface the method implements, or a stronger one.
+class Held<T> implements Named where T: Named + Equatable
+{
+    item: T;
+
+    public fn Held(&mut this, item: T) { this.item = move item; }
+    public override fn name(&this) -> string where T: Named { return this.item.name(); }
+}
+
+class Dog implements Named, Equatable
+{
+    public fn Dog(&mut this) {}
+    public override fn name(&this) -> string { return "dog"; }
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+}
+
+fn show<T: Named>(&value: T) -> string
+{
+    return value.name();
+}
+
+fn main() -> void
+{
+    c: Box<Cat> = Box<Cat>(Cat());
+    println(c.label());
+
+    n: Box<int32> = Box<int32>(5);
+    five: int32 = 5;
+    println(n.matches(five));
+    println(n.code() == five.hash());
+    println(Box<int32>.twins(five, five));
+    println(Box.twins(five, 6));
+
+    f: Box<float64> = Box<float64>(1.5);
+    println(f.matches(1.5));
+
+    d: Two<Cat, Dog> = Two<Cat, Dog>(Cat(), Dog());
+    println(d.describe());
+    unused: Two<int32, int32> = Two<int32, int32>(1, 2);
+    nested: Box<Box<Cat>> = Box<Box<Cat>>(Box<Cat>(Cat()));
+    println(nested.item.label());
+
+    h: Held<Cat> = Held<Cat>(Cat());
+    println(h.name());
+    g: Held<Dog> = Held<Dog>(Dog());
+    println(show(g));
+}
+
+/* EXPECT
+box of cat
+true
+true
+true
+false
+true
+cat dog
+box of cat
+cat
+dog
+*/

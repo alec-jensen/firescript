@@ -1816,6 +1816,16 @@ class DeclarationsMixin(TypeSystemMixin):
                     if parsed_mwhere is None:
                         return None
                     method_where, method_where_tokens = parsed_mwhere
+                    # A conditional method must only ever be called by name: constructors
+                    # and the copy/drop hooks are called implicitly.
+                    if is_constructor:
+                        self.invalid_expression_error("A constructor cannot have a 'where' clause", method_name_tok)
+                        method_where, method_where_tokens = {}, {}
+                    elif method_name_tok.value in ("copy", "drop"):
+                        self.invalid_expression_error(
+                            f"The '{method_name_tok.value}' hook cannot have a 'where' clause", method_name_tok
+                        )
+                        method_where, method_where_tokens = {}, {}
 
                 if not (self.current_token and self.current_token.type == "OPEN_BRACE"):
                     self.expected_token_error("'{' to start method body", self.current_token)

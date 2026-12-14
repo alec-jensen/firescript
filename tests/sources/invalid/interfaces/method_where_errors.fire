@@ -1,0 +1,57 @@
+// A method with a `where` clause does not exist where the clause does not hold, and its body has
+// only the clause's bounds.
+import @firescript/std.collections.ArrayList;
+
+class Plain
+{
+    public fn Plain(&mut this) {}
+}
+
+class Box<T>
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = move item; }
+
+    public fn matches(&this, &other: T) -> bool where T: Equatable
+    {
+        return this.item == other;
+    }
+
+    public fn code(&this) -> int64 where T: Equatable
+    {
+        return this.item.hash(); //~ ERROR FS-TYPE-0017
+    }
+
+    public fn plain(&this) -> bool
+    {
+        return this.matches(this.item); //~ ERROR FS-TYPE-0012
+    }
+
+    public static fn twins(&a: T, &b: T) -> bool where T: Equatable
+    {
+        return a == b;
+    }
+}
+
+fn unbounded<T>(&list: ArrayList<T>, &value: T) -> bool
+{
+    return list.contains(value); //~ ERROR FS-TYPE-0012
+}
+
+fn main() -> void
+{
+    b: Box<Plain> = Box<Plain>(Plain());
+    p: Plain = Plain();
+    x: bool = b.matches(p); //~ ERROR FS-TYPE-0012
+    y: bool = Box<Plain>.twins(p, p); //~ ERROR FS-TYPE-0012
+    z: bool = Box.twins(p, p); //~ ERROR FS-TYPE-0012
+
+    list: ArrayList<Plain> = ArrayList<Plain>();
+    list.add(Plain());
+    found: bool = list.contains(p); //~ ERROR FS-TYPE-0012
+    other: ArrayList<Plain> = ArrayList<Plain>();
+    equal: bool = list == other; //~ ERROR FS-SEM-0014
+    nested: ArrayList<ArrayList<Plain>> = ArrayList<ArrayList<Plain>>();
+    deep: bool = nested.contains(list); //~ ERROR FS-TYPE-0012
+}

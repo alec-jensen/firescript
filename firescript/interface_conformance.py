@@ -232,9 +232,23 @@ class ConformanceMixin:
                 out.update((tparam, self._interface_key(idef, sub)) for idef, sub in protos)
         return out
 
+    def _conf_method_where(self, cdef, method) -> Dict[str, list]:
+        """A method's own `where` clause in the `conditions` form (type parameter ->
+        [(interface text, token)]); names that are not class type parameters are dropped
+        (the parser reported them)."""
+        bounds = getattr(method, "where_bounds", None) or {}
+        tokens = getattr(method, "where_tokens", None) or {}
+        params = set(getattr(cdef, "type_params", None) or [])
+        return {
+            tparam: list(zip(refs, tokens.get(tparam, [])))
+            for tparam, refs in bounds.items() if tparam in params
+        }
+
     def _conf_set_method_conditions(self, cdef, own: Dict[str, object]) -> None:
-        """Record on each of `cdef`'s own interface methods the weakest `where` clause among
-        the `implements` groups that require it (none when one of them is unconditional)."""
+        """Record on each of `cdef`'s own methods the condition under which it exists
+        (`conditions`). Without its own `where`, an interface method takes the weakest clause
+        among the `implements` groups that require it (none when one is unconditional). A
+        method's own `where` is its condition, and every such group must imply it."""
         clauses = getattr(cdef, "implements_where", None) or []
         required: Dict[str, List[Dict[str, list]]] = {}
         for ref, clause in zip(getattr(cdef, "implements", None) or [], clauses):
@@ -243,6 +257,10 @@ class ConformanceMixin:
             for idef, _subst in protos:
                 for proto in getattr(idef, "prototypes", None) or []:
                     required.setdefault(proto.name, []).append(clause)
+        for name, method in own.items():
+            clause = self._conf_method_where(cdef, method)
+            if clause and name not in required:
+                setattr(method, "conditions", clause)
         for name, candidates in required.items():
             method = own.get(name)
             if method is None:
@@ -265,6 +283,24 @@ class ConformanceMixin:
                     method.index, sf,
                 )
                 weakest = candidates[0]
+            clause = self._conf_method_where(cdef, method)
+            if clause:
+                if self._conf_guarantees(cdef, clause) <= self._conf_guarantees(cdef, weakest):
+                    weakest = clause
+                else:
+                    sf = getattr(cdef, "source_file", None)
+                    group = f"'where {_clause_text(weakest)}'" if weakest else "no 'where' clause"
+                    self._conf_report(
+                        InvalidTypeError(
+                            detail=(
+                                f"Method '{name}' of class '{cdef.name}' implements an interface prototype, so "
+                                f"its 'where {_clause_text(clause)}' must be implied by the 'implements' list, "
+                                f"which has {group}"
+                            ),
+                            source_file=sf,
+                        ),
+                        method.index, sf,
+                    )
             if weakest:
                 setattr(method, "conditions", weakest)
 

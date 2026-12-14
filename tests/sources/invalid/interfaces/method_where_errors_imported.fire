@@ -1,0 +1,25 @@
+// Calling a conditional method of an imported class where its `where` clause does not hold.
+import @firescript/std.collections.ArrayList;
+import method_where_errors_provider.{Box, Plain};
+
+class Mine
+{
+    public fn Mine(&mut this) {}
+}
+
+fn main() -> void
+{
+    b: Box<Plain> = Box<Plain>(Plain());
+    p: Plain = Plain();
+    x: bool = b.matches(p); //~ ERROR FS-TYPE-0012
+    y: bool = Box<Plain>.twins(p, p); //~ ERROR FS-TYPE-0012
+
+    mine: ArrayList<Mine> = ArrayList<Mine>();
+    m: Mine = Mine();
+    found: bool = mine.contains(m); //~ ERROR FS-TYPE-0012
+
+    theirs: ArrayList<Plain> = ArrayList<Plain>();
+    more: ArrayList<Plain> = ArrayList<Plain>();
+    also: bool = theirs.contains(p); //~ ERROR FS-TYPE-0012
+    equal: bool = theirs != more; //~ ERROR FS-SEM-0014
+}

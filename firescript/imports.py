@@ -358,6 +358,9 @@ def find_unimported_references(
             NodeTypes.CLASS_METHOD_DEFINITION,
         ):
             note_type(node.return_type, node)
+            for refs in (getattr(node, "where_bounds", None) or {}).values() if nt == NodeTypes.CLASS_METHOD_DEFINITION else ():
+                for ref in refs:
+                    note_type(ref, node)
         elif nt == NodeTypes.CLASS_DEFINITION:
             note_type(getattr(node, "base_class", None), node)
             for ref in getattr(node, "implements", None) or []:

@@ -784,7 +784,7 @@ call (`f<Box<int32>>(x)`) do not parse; a std file `return`ing an imported gener
 (`return wrapping_add<int64>(...)`) is rejected at parse time; running `main.py` from inside
 `firescript/` makes std `__drop` calls look like user code.
 
-#### T-IF-08: `ArrayList.contains` and list equality (M) — `todo`
+#### T-IF-08: `ArrayList.contains` and list equality (M) — `done (uncommitted)`
 
 Depends on: T-IF-07.
 Method-level `where` clauses (slice decision 8). Add `contains` to `ArrayList<T>` in
@@ -795,6 +795,17 @@ an owned element and frees it twice. Update the specification (`lib.list.1`) and
 **Done:** `contains` runs for primitives, `string`, a user `Equatable` class and
 `Pair`; a list of a non-`Equatable` class still compiles and works as long as `contains`
 is not called; compile-fail when it is; list equality covers different lengths and orders.
+**Notes for later tasks:** `ConformanceMixin._conf_set_method_conditions` sets `method.conditions` from a
+method's own `where` (`_conf_method_where`); on an interface method the `implements` condition must imply it
+(FS-SEM-0010 otherwise), and the method's own clause is then its condition. `_check_conditional_static_call`
+covers `C.method()` (`_inferred_class_arguments` infers `C`'s arguments). The parser rejects `where` on
+constructors and the `copy`/`drop` hooks, which are called implicitly. `ArrayList.equals`/`contains` compare
+`this.data[i]` in place. New spec rules `decl.iface.13`-`16` and the `contains` sentence in `lib.list.1` are
+unverified. For T-IF-09: the interfaces reference page should cover method-level `where` (now in
+`docs/reference/classes.md`), and `.` completion on a generic instance still offers conditional methods
+whether or not the clause holds (check `lsp/lsp_members.py`). Found, not fixed: a temporary passed to `&value`
+or returned by `get()` in a comparison is not dropped (T-IF-05b); a list of `Set` or `HashMap` cannot `add`
+a named one without `move` (they have no `copy()`), reported as a lowering error, not a diagnostic.
 
 #### T-IF-09: Close the slice (S) — `todo`
 

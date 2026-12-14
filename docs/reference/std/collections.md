@@ -4,12 +4,13 @@ The `std.collections` module provides `ArrayList<T>` (a dynamically-growable arr
 `HashMap<K,V>` (a hash table).
 
 > Status: `ArrayList<T>` `add`/`removeLast`/`get`/`set`/`size`/`enumerate` and `HashMap<K,V>`
-> `set`/`get`/`has`/`remove`/`size` are all [IMPLEMENTED] and tested.
+> `set`/`get`/`has`/`remove`/`size` are all [IMPLEMENTED] and tested, as are `ArrayList<T>.contains`
+> and `ArrayList<T>` equality.
 
 ## `ArrayList<T>`
 
 ```firescript
-class ArrayList<T> {
+class ArrayList<T> implements Equatable where T: Equatable {
     public fn ArrayList(&mut this);
 
     public fn size(&this) -> int32;
@@ -19,6 +20,9 @@ class ArrayList<T> {
 
     public fn get(&this, i: int32) -> T;
     public fn set(&mut this, i: int32, value: T);
+
+    public fn contains(&this, &value: T) -> bool where T: Equatable;
+    public override fn equals(&this, &other: Self) -> bool;   // when T is Equatable
 }
 ```
 
@@ -55,6 +59,12 @@ println(v.size());   // 2
   `[-size(), size())` (a negative index counts from the end, as for core arrays); anything
   else, including an index inside the spare capacity, traps with
   `firescript runtime error: IndexOutOfBounds: index N, length L` [IMPLEMENTED].
+- `contains(value)`: Whether some element equals `value` [IMPLEMENTED]. It exists only when `T` is
+  `Equatable`: an `ArrayList<T>` of any other type is an ordinary list, and calling `contains` on it
+  is `FS-TYPE-0012`. The elements are compared in place, so nothing is copied or dropped.
+- `a == b` / `a != b`: An `ArrayList<T>` is `Equatable` when `T` is [IMPLEMENTED]: two lists are
+  equal when they have the same length and their elements are equal in order. Spare capacity does
+  not count. Comparing lists of a type that is not `Equatable` is `FS-SEM-0014`.
 - `copy()`: The built-in `x.copy()` returns an independent deep copy of the list: its own
   buffer (with the same spare capacity) and its own copy of every element, so a `string`
   list's strings are duplicated too [IMPLEMENTED]. `HashMap` and `Set` do not support `copy()` yet.

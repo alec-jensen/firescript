@@ -1,0 +1,35 @@
+//@ helper
+// Provider for method_where_imported.fire: generic classes with method-level `where` clauses.
+export interface Named
+{
+    fn name(&this) -> string;
+}
+
+export class Cat implements Named
+{
+    public fn Cat(&mut this) {}
+    public override fn name(&this) -> string { return "cat"; }
+}
+
+export class Box<T>
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = move item; }
+    public fn size(&this) -> int32 { return 1; }
+
+    public fn label(&this) -> string where T: Named
+    {
+        return "box of " + this.item.name();
+    }
+
+    public fn matches(&this, &other: T) -> bool where T: Equatable
+    {
+        return this.item == other;
+    }
+
+    public static fn twins(&a: T, &b: T) -> bool where T: Equatable
+    {
+        return a == b;
+    }
+}

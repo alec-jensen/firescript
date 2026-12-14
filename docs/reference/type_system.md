@@ -620,7 +620,7 @@ Rules:
 - A bound must be an interface, optionally with type arguments (`FS-TYPE-0013` otherwise, for example an unknown name, a class declared after the function, or an interface that its module does not export). A built-in type, `Union<...>` or a constraint alias keeps its meaning as a type constraint, and cannot be mixed with interfaces in one bound (`T: Named + Union<int32, int64>` is `FS-TYPE-0013`).
 - Calling a method on a value of type `T` that no bound provides is `FS-TYPE-0017`. This includes an unbounded `T`: `fn f<T>(&a: T) -> string { return a.name(); }` is an error.
 - `==` and `!=` on a value of type `T` need the bound `T: Equatable` (`FS-TYPE-0017` otherwise; see [Equatable and `==`](#equatable-and--)). Other operators (`+`, `>` ...) on a `T` are not yet tied to bounds; they work as before until `Comparable` and the numeric interfaces arrive.
-- The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods ([PLANNED]).
+- The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods and `implements` lists (see [Interfaces](classes.md#interfaces-in-development)).
 
 #### Equatable and `==` [IMPLEMENTED]
 
@@ -644,7 +644,7 @@ fn same<T: Equatable>(&a: T, &b: T) -> bool {
 
 - `a == b` on a class that implements `Equatable` calls `a.equals(b)`, and `a != b` is `!a.equals(b)` (it cannot be overridden separately). Both operands are borrowed, so they are not moved or dropped; this also works for a plain-data (inline) class. Both operands must have the same class.
 - `==` and `!=` on a class that does not implement `Equatable` is the compile error `FS-SEM-0014`: there is no comparison by identity.
-- Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
+- Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). `ArrayList<T>` is `Equatable` when `T` is (same length, equal elements in order). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
 - Inside a generic function or class, `==` and `!=` on a value of type `T` need `T: Equatable`; on an unbounded `T` they are `FS-TYPE-0017`.
 - A generic class may be `Equatable` or `Hashable` only for some type arguments, with a `where`
   clause (see [Conditional conformance](classes.md#interfaces-in-development)). `Pair` is, and `Set` is

@@ -935,7 +935,7 @@ class ParserBase:
         field_types: dict[str, str] = {}
         for child in self._class_field_nodes.get(class_name, []):
             if child.node_type == NodeTypes.CLASS_FIELD:
-                field_types[child.name] = substitute(child.var_type or "int32")
+                field_types[child.name] = substitute(child.var_type or "int32") + ("[]" if child.is_array else "")
 
         # Register composite type for type-checking
         self.user_types.add(composite)

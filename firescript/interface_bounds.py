@@ -26,9 +26,10 @@ enclosing generic function or class meets a bound only if it is declared with it
 class, a method call on `T` resolves through its bounds like a function's.
 
 Conditional conformance (T-IF-07): a `where` clause on an `implements` group makes an
-instantiation implement the group's interfaces only when the clause holds. A method that
-exists only under a clause (`conditions`, set by the conformance check) has the clause's
-bounds inside its body, and calling it where they do not hold is FS-TYPE-0012.
+instantiation implement the group's interfaces only when the clause holds. A method may also
+carry its own `where` clause (T-IF-08). A method that exists only under a clause
+(`conditions`, set by the conformance check) has the clause's bounds inside its body, and
+calling it (instance or static) where they do not hold is FS-TYPE-0012.
 
 `==` and `!=` (T-IF-05): both operands have one type, which must be Equatable: a primitive,
 `string`, an enum whose payloads are, a class implementing `Equatable` (FS-SEM-0014 otherwise),
@@ -85,6 +86,12 @@ class BoundsMixin:
             for clause in getattr(fdef, "implements_where", None) or []:
                 if clause not in declared:
                     declared.append(clause)
+            for method in fdef.children:
+                if (
+                    method.node_type == NodeTypes.CLASS_METHOD_DEFINITION
+                    and getattr(method, "declaring_class", None) == fdef.name
+                ):
+                    declared.append(self._conf_method_where(fdef, method))
             for tparam, items in [i for bounds in declared for i in bounds.items()]:
                 for text, tok in items:
                     base, args = self._split_type_args(text)
@@ -452,6 +459,60 @@ class BoundsMixin:
         for child in node.children or []:
             self._bcu_walk(child, ctx)
 
+    def _check_conditional_static_call(self, node) -> None:
+        """`C.method(...)`: the type arguments are spelled out (`C<X>.method()`), given on the
+        call or inferred from the arguments."""
+        cname = getattr(node, "class_name", None) or ""
+        if "<" in cname:
+            self._check_conditional_call(node, cname)
+            return
+        cdef = self.class_defs.get(cname)
+        mdef = self.method_defs.get((cname, node.name))
+        if cdef is None or not getattr(mdef, "conditions", None):
+            return
+        targs = list(getattr(node, "type_args", None) or [])
+        if len(targs) != len(getattr(cdef, "type_params", None) or []):
+            targs = self._inferred_class_arguments(cdef, mdef, node.children) or []
+        ctx = self._bounds_current_fn()
+        if not targs and getattr(ctx, "name", None) != cname:
+            self._bounds_report(
+                UnsatisfiedBoundError(
+                    detail=(
+                        f"Cannot infer the type arguments of '{cname}' for the conditional method "
+                        f"'{node.name}'; spell them out ({cname}<...>.{node.name}(...))"
+                    ),
+                    source_file=getattr(ctx, "source_file", None),
+                ),
+                node,
+            )
+            return
+        self._check_conditional_call(node, f"{cname}<{', '.join(targs)}>" if targs else cname)
+
+    def _inferred_class_arguments(self, cdef, mdef, args) -> Optional[List[str]]:
+        """The type arguments of the generic class `cdef` inferred from a call of `mdef` with
+        `args`; None when they cannot all be determined."""
+        tparams = list(getattr(cdef, "type_params", None) or [])
+        params = [
+            c for c in mdef.children
+            if c.node_type == NodeTypes.PARAMETER and not (getattr(c, "is_receiver", False) or c.name == "this")
+        ]
+        mapping: Dict[str, str] = {}
+        for param, arg in zip(params, args):
+            if param.var_type not in tparams:
+                continue
+            actual = self._type_of(arg)
+            if actual is None:
+                return None
+            if param.is_array and actual.endswith("[]"):
+                actual = actual[:-2]
+            if actual.endswith("?"):
+                actual = actual[:-1]
+            if mapping.setdefault(param.var_type, actual) != actual:
+                return None
+        if any(tp not in mapping for tp in tparams):
+            return None
+        return [mapping[tp] for tp in tparams]
+
     def _check_inferred_class_call(self, node) -> None:
         """A constructor or static call of a bounded generic class whose type arguments are
         inferred (`Box(x)`, `Box.make(x)`) or given on the call: the arguments meet the bounds."""
@@ -479,26 +540,9 @@ class BoundsMixin:
         mdef = self.method_defs.get((cname, mname))
         if mdef is None:
             return
-        params = [
-            c for c in mdef.children
-            if c.node_type == NodeTypes.PARAMETER and not (getattr(c, "is_receiver", False) or c.name == "this")
-        ]
-        mapping: Dict[str, str] = {}
-        for param, arg in zip(params, args):
-            if param.var_type not in tparams:
-                continue
-            actual = self._type_of(arg)
-            if actual is None:
-                return
-            if param.is_array and actual.endswith("[]"):
-                actual = actual[:-2]
-            if actual.endswith("?"):
-                actual = actual[:-1]
-            if mapping.setdefault(param.var_type, actual) != actual:
-                return
-        if any(tp not in mapping for tp in tparams):
-            return
-        self._bcu_check_instance(cname, [mapping[tp] for tp in tparams], ctx, node)
+        inferred = self._inferred_class_arguments(cdef, mdef, args)
+        if inferred is not None:
+            self._bcu_check_instance(cname, inferred, ctx, node)
 
     # -- `==` / `!=` (lib.eq.1, T-IF-05) ----------------------------------------------------
 

@@ -1,0 +1,23 @@
+//@ helper
+// Provider for method_where_errors_imported.fire.
+export class Plain
+{
+    public fn Plain(&mut this) {}
+}
+
+export class Box<T>
+{
+    public item: T;
+
+    public fn Box(&mut this, item: T) { this.item = move item; }
+
+    public fn matches(&this, &other: T) -> bool where T: Equatable
+    {
+        return this.item == other;
+    }
+
+    public static fn twins(&a: T, &b: T) -> bool where T: Equatable
+    {
+        return a == b;
+    }
+}
