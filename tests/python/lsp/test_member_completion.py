@@ -209,3 +209,78 @@ def test_call_follows_looks_past_the_word_at_the_cursor():
     t.require(call_follows("helper(1, 2)", 3))
     t.require(not call_follows("helper", 3))
     t.require(not call_follows("helper + (1)", 3))
+
+
+_INTERFACES = (
+    "interface Named { fn name(&this) -> string; }\n"
+    "interface Greeter from Named { fn greet(&this, g: string) -> Self; }\n"
+)
+
+_BOX = (
+    "class Box<T> {\n"
+    "    item: T;\n"
+    "    public fn always(&this) -> void { }\n"
+    "    public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }\n"
+    "}\n"
+)
+
+
+def test_bounded_type_parameter_lists_interface_methods_through_from():
+    entries = _complete(_INTERFACES + "fn f<T: Greeter>(&a: T) -> void {\n    a.|\n}\n")
+    t.require_eq(_names(entries), {"greet", "name"})
+    t.require_eq(_detail(entries, "greet"), "(g: string) -> T")
+
+
+def test_interface_method_result_chains_through_self():
+    entries = _complete(_INTERFACES + 'fn f<T: Greeter>(&a: T) -> void {\n    a.greet("x").|\n}\n')
+    t.require_eq(_names(entries), {"greet", "name"})
+
+
+def test_field_of_a_bounded_class_parameter_lists_bound_methods():
+    entries = _complete(
+        _INTERFACES + "class Box<T: Named> {\n    item: T;\n"
+        "    public fn show(&this) -> string {\n        return this.item.|\n    }\n}\n"
+    )
+    t.require_eq(_names(entries), {"name"})
+
+
+def test_builtin_interface_bound_lists_inherited_methods():
+    entries = _complete("fn f<T: Hashable>(&a: T) -> void {\n    a.|\n}\n")
+    t.require_eq(_names(entries), {"hash", "equals"})
+
+
+def test_unbounded_type_parameter_has_no_members():
+    t.require_eq(_complete("fn f<T>(&a: T) -> void {\n    a.|\n}\n"), [])
+
+
+def test_method_where_clause_hides_the_method_when_it_does_not_hold():
+    holds = _complete(_BOX + "x: Box<int32> = Box<int32>(1);\nx.|\n")
+    t.require("matches" in _names(holds))
+    fails = _complete(_BOX + "class P { }\nx: Box<P> = Box<P>(P());\nx.|\n")
+    t.require_eq(_names(fails), {"item", "always"})
+
+
+def test_method_where_clause_inside_the_class_needs_the_bound():
+    body = "    public fn use(&this) -> void {\n        this.|\n    }\n}\n"
+    entries = _complete(_BOX[: -len("}\n")] + body)
+    t.require("matches" not in _names(entries))
+    bounded = _complete(_BOX[: -len("}\n")].replace("class Box<T>", "class Box<T: Equatable>") + body)
+    t.require("matches" in _names(bounded))
+
+
+def test_conditional_conformance_of_imported_classes():
+    pair = "import @firescript/std.types.Pair;\n"
+    floats = _complete(pair + "a: Pair<float64, int32> = Pair<float64, int32>(1.0, 2);\na.|\n")
+    t.require("equals" in _names(floats))
+    t.require("hash" not in _names(floats))
+    ints = _complete(pair + "a: Pair<int32, int32> = Pair<int32, int32>(1, 2);\na.|\n")
+    t.require({"equals", "hash"} <= _names(ints))
+
+
+def test_conditional_list_methods_need_equatable_elements():
+    lists = "import @firescript/std.collections.ArrayList;\nclass P { public x: int32; }\n"
+    plain = _complete(lists + "a: ArrayList<P> = ArrayList<P>();\na.|\n")
+    t.require("size" in _names(plain))
+    t.require(not ({"contains", "equals"} & _names(plain)))
+    ints = _complete(lists + "a: ArrayList<int32> = ArrayList<int32>();\na.|\n")
+    t.require({"contains", "equals"} <= _names(ints))

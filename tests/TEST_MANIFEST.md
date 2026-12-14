@@ -368,7 +368,7 @@ Plain `assert` also works. Covers:
   server's member completion after `.`: receiver extraction (`member_context`), then the offered fields and
   methods for a variable of an imported class, a class imported by symbol, method-call and field-access
   chains, `this`, static vs instance members, enum variants, generic type-argument substitution
-  (`ArrayList<int32>.get`), the `string`/array built-in methods, and the call snippets inserted for a
+  (`ArrayList<int32>.get`), the methods of a type parameter's interface bounds (through `from`, `Self` and built-ins), methods hidden when a `where` clause does not hold (method-level and conditional conformance), the `string`/array built-in methods, and the call snippets inserted for a
   method or function (`name(${1:param})`, `name()`, none when a `(` already follows); plus the empty-list and `None`
   (not a member position) fallbacks.
 - `tests/python/semantic/test_ownership_kinds.py` -- T-IF-05b-1: unit tests of the derived ownership predicates in `firescript/ownership_kind.py` (trivially copyable / needs destructor / copyable vs move-only; an enum is never trivially copyable) over primitives, `string`, nested classes, array fields, move-only fields, `unique` classes and subclasses, copy-hook classes, enums with and without move-only payloads, `generator<T>`, generic instantiations, `ArrayList<T>`, imported classes, a recursive class and an unknown type.

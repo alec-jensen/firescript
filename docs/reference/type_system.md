@@ -25,9 +25,10 @@ These are fixed-size scalars stored in place and copied bitwise:
 * **`bool`**: Represents boolean values, either `true` or `false`. Example: `isActive: bool = true;`
 * **`char`**: Represents a single character, stored on the stack. Initialized with a character literal. Examples: `initial: char = 'A';`, `digit: char = '7';`
 
-### Owned Types (Heap-Allocated)
+### Types That Need Cleanup
 
-These values are stored on the heap with pointers on the stack and use move semantics:
+These values hold resources. Assigning or passing one copies it, `move x` hands it over, and it is
+dropped at the end of its scope (see [Memory Management](memory_management.md#1-value-kinds)):
 
 * **`string`**: Represents sequences of characters. Example: `message: string = "Hello, World!";`
 * **Arrays**: Collections of elements (see [Arrays](arrays.md))
@@ -563,7 +564,7 @@ The following standard library types are planned but not yet implemented:
 
 ## Generics
 
-> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic **functions** (`T: A + B`) and generic **classes** (`class C<T: A + B>`) are [IMPLEMENTED]; the built-in `Equatable` and `Hashable` interfaces are [IMPLEMENTED] (see [Equatable and `==`](#equatable-and--) and [Hashable](#hashable)); `Comparable` is [PLANNED].
+> Status: Generic functions and generic classes are [IMPLEMENTED], including type-union constraints and named constraint aliases. Interface bounds on generic functions and classes are [IMPLEMENTED] (see [Interfaces](interfaces.md)); `Comparable` is [PLANNED].
 
 Generics allow you to write flexible, reusable code that works with multiple types while maintaining type safety. Instead of writing separate functions for each type, you write one generic function that works with any compatible type.
 
@@ -592,118 +593,12 @@ largerFloat: float32 = max<float32>(3.14f32, 2.71f32);
 
 Type constraints restrict which types can be used with a generic function. This ensures the function only accepts types that support the required operations.
 
-**Interface Bounds on Generic Functions [IMPLEMENTED]:**
+**Interface Bounds [IMPLEMENTED]:**
 
-A type parameter can be bounded by one or more interfaces, joined with `+`. Each bound is an interface, optionally with type arguments (`T: Shape<float64>`). Inside the function, a method call on a value of type `T` resolves through the bounds (and through the interfaces they name in `from`); `Self` in a prototype means `T`. Each instantiation compiles to a direct call to the concrete class's method.
-
-```firescript
-interface Named {
-    fn name(&this) -> string;
-}
-
-interface Pairable {
-    fn same(&this, &other: Self) -> bool;
-}
-
-fn show<T: Named>(&a: T) -> string {
-    return a.name();
-}
-
-fn compare<T: Named + Pairable>(&a: T, &b: T) -> bool {
-    return a.same(b);
-}
-```
-
-Rules:
-
-- A type argument, written (`show<Dog>(d)`) or inferred (`show(d)`), must implement every bound of its parameter, directly, through an interface's `from` chain, or through a base class. Otherwise it is the compile error `FS-TYPE-0012`. This is also checked for a function imported from another module.
-- A bound must be an interface, optionally with type arguments (`FS-TYPE-0013` otherwise, for example an unknown name, a class declared after the function, or an interface that its module does not export). A built-in type, `Union<...>` or a constraint alias keeps its meaning as a type constraint, and cannot be mixed with interfaces in one bound (`T: Named + Union<int32, int64>` is `FS-TYPE-0013`).
-- Calling a method on a value of type `T` that no bound provides is `FS-TYPE-0017`. This includes an unbounded `T`: `fn f<T>(&a: T) -> string { return a.name(); }` is an error.
-- `==` and `!=` on a value of type `T` need the bound `T: Equatable` (`FS-TYPE-0017` otherwise; see [Equatable and `==`](#equatable-and--)). Other operators (`+`, `>` ...) on a `T` are not yet tied to bounds; they work as before until `Comparable` and the numeric interfaces arrive.
-- The inline form (`<T: A + B>`) is the only form on free functions; a `where` clause is for methods and `implements` lists (see [Interfaces](classes.md#interfaces-in-development)).
-
-#### Equatable and `==` [IMPLEMENTED]
-
-`Equatable` is built into the compiler: it needs no import and its name is reserved. It declares
-`fn equals(&this, &other: Self) -> bool`.
-
-```firescript
-class Point implements Equatable {
-    public x: int32;
-    public y: int32;
-    public fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }
-    public override fn equals(&this, &other: Self) -> bool {
-        return this.x == other.x && this.y == other.y;
-    }
-}
-
-fn same<T: Equatable>(&a: T, &b: T) -> bool {
-    return a == b;   // or a.equals(b)
-}
-```
-
-- `a == b` on a class that implements `Equatable` calls `a.equals(b)`, and `a != b` is `!a.equals(b)` (it cannot be overridden separately). Both operands are borrowed, so they are not moved or dropped; this also works for a plain-data (inline) class. Both operands must have the same class.
-- `==` and `!=` on a class that does not implement `Equatable` is the compile error `FS-SEM-0014`: there is no comparison by identity.
-- Primitives, `string`, `bool`, `char`, floats and enums implement `Equatable` through the compiler, so they satisfy `T: Equatable` and `a.equals(b)` on a bounded `T` is `a == b`. An enum is equal to another when both are the same variant and every payload field is equal (a data enum needs `Equatable` payload types). `ArrayList<T>` is `Equatable` when `T` is (same length, equal elements in order). Arrays are not `Equatable`: `same(xs, ys)` on arrays is `FS-TYPE-0012`.
-- Inside a generic function or class, `==` and `!=` on a value of type `T` need `T: Equatable`; on an unbounded `T` they are `FS-TYPE-0017`.
-- A generic class may be `Equatable` or `Hashable` only for some type arguments, with a `where`
-  clause (see [Conditional conformance](classes.md#interfaces-in-development)). `Pair` is, and `Set` is
-  `Equatable`.
-- `HashMap<K: Hashable, V>` and `Set<T: Hashable>` require `Hashable`, which includes `Equatable`; a generic class that holds one declares the bound itself.
-- Calling `a.equals(b)` directly on a `string`, a primitive or an enum value (outside a bounded `T`) is not supported yet; write `a == b`.
-
-#### Hashable [IMPLEMENTED]
-
-`Hashable` is built into the compiler: it needs no import and its name is reserved. It is declared
-`interface Hashable from Equatable` and adds `fn hash(&this) -> int64`, so a class that implements it
-provides both `equals` and `hash`:
-
-```firescript
-import @firescript/std.math.wrapping.{wrapping_add, wrapping_mul};
-
-class Point implements Hashable {
-    public x: int32;
-    public y: int32;
-    public fn Point(&mut this, x: int32, y: int32) { this.x = x; this.y = y; }
-    public override fn equals(&this, &other: Self) -> bool {
-        return this.x == other.x && this.y == other.y;
-    }
-    public override fn hash(&this) -> int64 {
-        return wrapping_add(wrapping_mul(this.x.hash(), 31i64), this.y.hash());
-    }
-}
-```
-
-- Equal values must have equal hashes, and a hash must depend on the value alone: no per-run seeds,
-  and nothing that differs between equal values. The compiler does not check this; a `hash` that breaks
-  it makes `HashMap` and `Set` miss entries. A hash may be any `int64`, negative ones included.
-- Integer arithmetic traps on overflow, so combine field hashes with `wrapping_add` and `wrapping_mul`
-  from `@firescript/std.math.wrapping`.
-- Integer types, `bool`, `char` and `string` are `Hashable` through the compiler. An enum is `Hashable`
-  when it has no payloads or every payload field of every variant is; its hash combines the variant and
-  the payload. Floating-point types and arrays are not `Hashable` (nor is an enum with such a payload).
-- `x.hash()` can be called directly on a value of a built-in `Hashable` type or a `Hashable` enum held
-  in a variable, parameter, field or call result, as well as through a `T: Hashable` bound. A literal or
-  variant expression (`"a".hash()`, `Color.Red.hash()`) does not parse yet.
-- A type that is not `Hashable` used where the bound is needed, or with `hash()`, is `FS-TYPE-0012`.
-
-**Interface bounds on generic classes [IMPLEMENTED]:**
-
-```firescript
-class Box<T: Named> {
-    item: T;
-    public fn Box(&mut this, item: T) { this.item = item; }
-    public fn label(&this) -> string { return this.item.name(); }
-}
-
-b: Box<Dog> = Box<Dog>(Dog());   // Dog implements Named
-```
-
-- A class type parameter takes interface bounds only (`T: A + B`, a bound may have type arguments). A class, an unknown name, a built-in type, `Union<...>` or a constraint alias as a class bound is `FS-TYPE-0013`; type constraints are for generic functions.
-- Every type argument of `Box<X>` must implement every bound, otherwise `FS-TYPE-0012`, wherever the instance is named: variable, field, parameter and return types, constructor calls (`Box<Dog>(d)` and the inferred `Box(d)`), static calls (`Box.make(d)`), nested uses (`ArrayList<Box<Dog>>`) and a base class. It also holds for a class imported from another module.
-- Bounds are never inferred. Inside another generic, an enclosing type parameter must be declared with the bound: `class Wrap<U: Named> { inner: Box<U>; }` and `fn f<U: Named>(v: Box<U>)` are valid, while `Box<U>` with an unbounded `U` is `FS-TYPE-0012`.
-- Inside the class (fields, methods, constructors and static methods) a method call on a value of type `T` resolves through the bounds, as for a function, and compiles to a direct call on each concrete type. A call no bound provides, including any call on an unbounded class `T`, is `FS-TYPE-0017`.
-- A generic base class (`class D<T: Named> from Base<T>`) does not parse yet, so a bound on a base class is never checked; a bounded generic class may derive from an ordinary class.
+A type parameter of a generic function or class can be bounded by interfaces
+(`fn show<T: Named + Printable>`, `class Box<T: Named>`), including the built-in `Equatable` (needed
+for `==` on a `T`) and `Hashable`. See [Interfaces](interfaces.md) for bounds, conditional
+conformance and the built-in interfaces.
 
 **Type Union Constraints [IMPLEMENTED]:**
 
@@ -732,7 +627,8 @@ fn process<T: Union<Point, Circle>>(shape: T) -> T {
 
 **Multiple Constraints [PLANNED]:**
 
-Combining interface constraints with type unions is planned for when interfaces land. `Intersection<A, B>` is reserved for this and currently reports a "not supported yet" error; `&` is not valid in a constraint:
+Combining interface bounds with type unions is not supported. `Intersection<A, B>` is reserved for
+this and currently reports a "not supported yet" error; `&` is not valid in a constraint:
 
 ```firescript
 // Future syntax
@@ -748,7 +644,7 @@ fn clamp<T: Intersection<Comparable, Union<int32, float64>>>(value: T, min: T, m
 
 - **Type unions** (`T: Union<int32, float64>`): When you want to explicitly list allowed types, simple and explicit — available today
 - **Constraint aliases** (`T: Numeric`): Named, reusable type unions — available today (see [Custom Type Constraints](#custom-type-constraints))
-- **Interface bounds** (`T: Named + Pairable`) [IMPLEMENTED] for generic functions: When you need types with specific capabilities, works with any class that implements the interfaces. The built-in `Equatable` interface is [IMPLEMENTED]; `Comparable` is [PLANNED]
+- **Interface bounds** (`T: Named + Pairable`) [IMPLEMENTED]: When you need types with specific capabilities; works with any class that implements the interfaces (see [Interfaces](interfaces.md))
 
 #### Type Union Constraints
 
@@ -774,19 +670,6 @@ class Cat { /* ... */ }
 fn feed<T: Union<Dog, Cat>>(animal: T) -> T {
     // Feed the animal
     return animal;
-}
-```
-
-**Combining Unions with Interfaces [PLANNED]:**
-
-Once interfaces are implemented, you will be able to require that types satisfy both an interface AND be in a specific union:
-
-```firescript
-// Future syntax
-// T must be Comparable AND one of these specific types
-fn max<T: Intersection<Comparable, Union<int32, int64, float64>>>(a: T, b: T) -> T {
-    if (a > b) { return a; }
-    return b;
 }
 ```
 
@@ -1047,7 +930,7 @@ fn area<T: Shape2D>(shape: T) -> T {
     return shape.calculateArea();
 }
 
-// [PLANNED] Combining with interfaces (interfaces do not exist yet)
+// [PLANNED] Combining with interfaces
 interface Drawable {
     fn draw(&this) -> void;
 }
@@ -1073,11 +956,11 @@ constraint FastInt = Union<int32, int64>;
 fn add<T: FastInt>(a: T, b: T) -> T { return a + b; }
 // Expands to: T add<T: Union<int32, int64>>(T a, T b)
 
-// Interface - defines required capabilities (PLANNED, future syntax)
+// Interface - defines required capabilities (see interfaces.md)
 interface Printable {
     fn toString(&this) -> string;
 }
-fn print<T: Printable>(value: T) -> T { /* ... */ }
+fn show<T: Printable>(&value: T) -> string { return value.toString(); }
 // Requires T to have a toString() method
 ```
 
@@ -1106,420 +989,10 @@ export fn compute<T: PublicNumeric>(value: T) -> T {
 import my_module.{PublicNumeric, compute}
 ```
 
-### Interfaces [PLANNED]
+### Interfaces [IMPLEMENTED]
 
-> Status: The entire interface system described in this section is [PLANNED]. None of it is implemented in the current compiler; all code below is future syntax.
-
-Interfaces define a set of capabilities that types can implement. They are used primarily as constraints for generic type parameters, ensuring that generic code only accepts types that support the required operations.
-
-**Key Design Principles:**
-
-1. **Primitive types are closed**: You cannot implement interfaces directly on primitive types like `int32`, `float64`, etc.
-2. **Built-in interfaces have compiler support**: Interfaces like `Numeric`, `Comparable`, etc. work with primitives through compiler magic.
-3. **Custom interfaces need wrappers**: For custom interfaces, create wrapper classes or use standard library wrappers.
-4. **Classes use `implements`**: Custom classes declare interfaces using the `implements` keyword (Java-style).
-
-```firescript
-// Built-in interfaces work with primitives (compiler support)
-fn max<T: Comparable>(a: T, b: T) -> T { return a > b ? a : b; }
-result: int32 = max(5i32, 10i32);  // ✅ Works
-
-// Custom interfaces need wrapper classes
-interface Printable {
-    fn toString(&this) -> string;
-}
-
-class PrintableInt implements Printable {
-    value: int32;
-    fn toString(&this) -> string { return this.value as string; }
-}
-```
-
-#### Defining an Interface
-
-An interface is defined using the `interface` keyword followed by the interface name and a body:
-
-```firescript
-// Basic interface definition
-interface Printable {
-    // Method signature that implementing types must provide
-    fn toString(&this) -> string;
-}
-
-// Interface with multiple methods
-interface Drawable {
-    fn draw(&this) -> void;
-    fn move(&this, x: int32, y: int32) -> void;
-    fn isVisible(&this) -> bool;
-}
-```
-
-#### Interface Inheritance
-
-Interfaces can inherit from other interfaces, creating a hierarchy of capabilities:
-
-```firescript
-// Base interface
-interface Named {
-    fn name(&this) -> string;
-}
-
-// Child interface inherits parent's requirements
-interface Greeter from Named {
-    fn greet(&this, greeting: string) -> string;
-}
-
-// Types implementing Greeter must also implement Named (the built-in Equatable
-// and Hashable work the same way, as will the planned Comparable)
-```
-
-#### Implementing Interfaces for Types
-
-Classes declare which interfaces they implement using the `implements` keyword:
-
-```firescript
-import @firescript/std.io.print;
-
-// Define a class that implements an interface
-class Point implements Printable {
-    public x: float32;
-    public y: float32;
-
-    public fn Point(&this, x: float32, y: float32) {
-        this.x = x;
-        this.y = y;
-    }
-
-    // Implement the required method from Printable
-    public fn toString(&this) -> string {
-        return "Point(" + (this.x as string) + ", " + (this.y as string) + ")";
-    }
-}
-
-// Implement multiple interfaces
-class Circle implements Drawable, Printable {
-    public radius: float32;
-
-    public fn Circle(&this, radius: float32) {
-        this.radius = radius;
-    }
-
-    // Implement Drawable methods
-    public fn draw(&this) -> void {
-        print("Drawing circle with radius " + (this.radius as string));
-    }
-
-    public fn move(&this, dx: int32, dy: int32) -> void {
-        // Movement logic
-    }
-
-    public fn isVisible(&this) -> bool {
-        return true;
-    }
-
-    // Implement Printable method
-    public fn toString(&this) -> string {
-        return "Circle(radius=" + (this.radius as string) + ")";
-    }
-}
-```
-
-#### Primitives with Generic Constraints
-
-Built-in interfaces like `Numeric`, `Comparable`, etc. work directly with primitive types through compiler magic. You don't need wrappers for these:
-
-```firescript
-// Built-in interfaces work with primitives directly
-fn max<T: Comparable>(a: T, b: T) -> T {
-    return a > b ? a : b;
-}
-
-result: int32 = max(5i32, 10i32);  // ✅ Works! No wrapper needed
-fResult: float64 = max(3.14f64, 2.71f64);  // ✅ Works!
-
-// This is compiler magic - the compiler knows int32 satisfies Comparable
-```
-
-**For custom interfaces, you need wrappers:**
-
-```firescript
-import @firescript/std.io.print;
-
-// Custom interface
-interface Printable {
-    fn toString(&this) -> string;
-}
-
-// This won't work with primitives directly
-fn printValue<T: Printable>(value: T) -> void {
-    print(value.toString());
-}
-
-// printValue(42i32);  // ❌ Error: int32 does not implement Printable
-
-// Create a wrapper class
-class PrintableInt implements Printable {
-    value: int32;
-
-    fn PrintableInt(&this, value: int32) {
-        this.value = value;
-    }
-
-    fn toString(&this) -> string {
-        return "Value: " + (this.value as string);
-    }
-}
-
-// Now it works
-printValue(PrintableInt(42));  // ✅ Works!
-```
-
-**Summary:**
-- **Type unions** (`T: Union<int32, float64>`): Simplest way to constrain primitives - **use this first!**
-- **Built-in interfaces** (`SignedInt`, `Float`, `Comparable`, etc.): Work with primitives directly for broader type families
-- **Custom interfaces with wrappers**: Only when you need custom methods on primitives
-
-#### Using Interfaces as Generic Constraints
-
-Interfaces are most commonly used to constrain generic type parameters:
-
-```firescript
-import @firescript/std.io.print;
-
-// Function that works with any Printable type
-fn printValue<T: Printable>(value: T) -> void {
-    print(value.toString());
-}
-
-// Function that works with any Drawable type
-fn renderAll<T: Drawable>(items: T[]) -> void {
-    for (i: int32 = 0; i < items.length; i = i + 1) {
-        items[i].draw();
-    }
-}
-
-// Multiple interface constraints
-fn processItem<T: Intersection<Printable, Drawable>>(item: T) -> void {
-    print("Processing: " + item.toString());
-    item.draw();
-}
-```
-
-#### Marker Interfaces
-
-Some interfaces don't require any methods - they simply mark that a type has certain properties. These are called marker interfaces:
-
-```firescript
-// Marker interface - no methods required
-interface Drawable2D {
-    // Types implementing this can be drawn
-}
-
-interface Serializable {
-    // Types implementing this can be serialized
-}
-
-// Implementing marker interfaces in class definition
-class Point implements Drawable2D, Serializable {
-    x: float32;
-    y: float32;
-
-    // No methods to implement - just marks Point as drawable and serializable
-    fn Point(&this, x: float32, y: float32) {
-        this.x = x;
-        this.y = y;
-    }
-}
-```
-
-#### Built-in Interfaces
-
-firescript provides several built-in interfaces that are automatically "implemented" by primitive types through compiler support. These are defined in `std/interfaces/`:
-
-**Numeric Interfaces** (in `std/interfaces/numeric.fire`):
-- `Numeric` - Any numeric type supporting arithmetic operations
-- `Integer` - Any integer type (signed or unsigned)
-- `SignedInt` - Signed integers only
-- `UnsignedInt` - Unsigned integers only
-- `Float` - Floating-point types only
-
-**Comparison Interfaces** (in `std/interfaces/comparable.fire`):
-- `Equatable` - Types supporting `==` and `!=`
-- `Comparable` - Types supporting comparison operators (`<`, `>`, `<=`, `>=`)
-
-These interfaces are automatically imported and available without explicit `import` statements.
-
-**How Built-in Interfaces Work:**
-
-- **Primitive types** (`int32`, `float64`, etc.): The compiler automatically recognizes that they satisfy built-in interfaces. You can use them directly with generic constraints.
-- **Custom classes**: Must explicitly implement interfaces using `implements` in their class definition.
-
-```firescript
-// Built-in interfaces work with primitives
-fn add<T: Numeric>(a: T, b: T) -> T {
-    return a + b;
-}
-
-sum: int32 = add(5i32, 10i32);  // ✅ Compiler knows int32 satisfies Numeric
-
-// Custom classes must explicitly implement
-class MyNumber implements Numeric {
-    public value: int32;
-
-    public fn MyNumber(&this, value: int32) {
-        this.value = value;
-    }
-
-    // Must implement Numeric operations...
-}
-```
-
-#### Combining Interface Constraints
-
-You can combine multiple interface constraints to require specific capabilities:
-
-```firescript
-// Works with any signed integer precision
-fn negate<T: SignedInt>(value: T) -> T {
-    return -value;
-}
-
-// Works with any float precision
-fn normalize<T: Float>(value: T, min: T, max: T) -> T {
-    return (value - min) / (max - min);
-}
-
-// Combine interface constraints
-fn clamp<T: Intersection<Comparable, Numeric>>(value: T, min: T, max: T) -> T {
-    if (value < min) {
-        return min;
-    }
-    if (value > max) {
-        return max;
-    }
-    return value;
-}
-```
-
-#### Default Implementations (Planned)
-
-In the future, interfaces may support default method implementations:
-
-```firescript
-// Planned syntax
-interface Comparable from Equatable {
-    fn compare(&this, &other: this) -> int32;
-
-    // Default implementations based on compare()
-    fn lessThan(&this, &other: this) -> bool {
-        return this.compare(other) < 0;
-    }
-
-    fn greaterThan(&this, &other: this) -> bool {
-        return this.compare(other) > 0;
-    }
-}
-
-// Types implementing Comparable only need to provide compare()
-// They get lessThan() and greaterThan() for free
-```
-
-#### Associated Types (Planned)
-
-Interfaces may support associated types for more flexible generic programming:
-
-```firescript
-// Planned syntax
-interface Container {
-    type Item;  // Associated type
-
-    fn get(&this, index: int32) -> Item;
-    fn set(&this, index: int32, value: Item) -> void;
-    fn size(&this) -> int32;
-}
-
-impl Container for IntArray {
-    type Item = int32;  // Specify the associated type
-
-    fn get(&this, index: int32) -> int32 {
-        return this.data[index];
-    }
-
-    fn set(&this, index: int32, value: int32) -> void {
-        this.data[index] = value;
-    }
-
-    fn size(&this) -> int32 {
-        return this.length;
-    }
-}
-```
-
-#### Interface Objects (Planned)
-
-In the future, interfaces may be used as types themselves, allowing for dynamic dispatch:
-
-```firescript
-import @firescript/std.io.print;
-
-// Planned syntax
-fn printAll(items: Printable[]) -> void {  // Array of interface objects
-    for (i: int32 = 0; i < items.length; i = i + 1) {
-        print(items[i].toString());
-    }
-}
-
-// Can pass any type implementing Printable
-p: Point = Point(1.0f32, 2.0f32);
-c: Circle = Circle(3.0f32);
-mixed: Printable[] = [p, c];  // Different types, same interface
-printAll(mixed);
-```
-
-#### Design Guidelines for Interfaces
-
-When designing interfaces, follow these guidelines:
-
-1. **Single Responsibility**: Each interface should represent one cohesive capability
-2. **Small and Focused**: Prefer many small interfaces over few large ones
-3. **Composable**: Use interface inheritance to build complex capabilities from simple ones
-4. **Clear Naming**: Interface names should clearly indicate the capability (e.g., `Readable`, `Writable`, `Comparable`)
-5. **Minimal Requirements**: Only include methods that are truly essential to the interface
-
-```firescript
-// Good: Small, focused interfaces
-interface Readable {
-    fn read(&this) -> string;
-}
-
-interface Writable {
-    fn write(&this, data: string) -> void;
-}
-
-interface Seekable {
-    fn seek(&this, position: int64) -> void;
-}
-
-// Can combine them as needed
-class File implements Readable, Writable, Seekable {
-    // ... fields ...
-
-    // Implement all required methods
-    fn read(&this) -> string { /* ... */ }
-    fn write(&this, data: string) -> void { /* ... */ }
-    fn seek(&this, position: int64) -> void { /* ... */ }
-}
-
-// Bad: One monolithic interface
-interface FileOperations {
-    fn read(&this) -> string;
-    fn write(&this, data: string) -> void;
-    fn seek(&this, position: int64) -> void;
-    fn exists(&this) -> bool;
-    fn delete(&this) -> void;
-    // Too many unrelated operations!
-}
-```
+Interfaces describe capabilities that classes implement and generic code requires. See
+[Interfaces](interfaces.md). Using an interface as a type is [PLANNED].
 
 ### User-Defined Types (Classes)
 
@@ -1549,10 +1022,11 @@ The current firescript compiler supports:
 * [IMPLEMENTED] All floating point types (`float32`, `float64`, `float128`)
 * [IMPLEMENTED] `bool`, `char`, `string`
 * [IMPLEMENTED] Nullable type modifiers
-* [IMPLEMENTED] Arrays (as Owned heap-allocated types)
+* [IMPLEMENTED] Arrays
 * [IMPLEMENTED] User-defined classes (including generic classes; plain-data classes are stored inline)
 * [IMPLEMENTED] Static type checking for expressions and assignments, function call arguments, return values, `yield`, array literals and `match` arms
 * [IMPLEMENTED] Unsuffixed numeric literals take the type they initialize (declarations, assignments, arguments, return values, array elements), with compile-time range checks
+* [IMPLEMENTED] [Interfaces](interfaces.md) with static dispatch, and the built-in `Equatable` and `Hashable`
 * [IMPLEMENTED] Generics
   * Generic functions (with and without constraints)
   * Type union constraints (`T: Union<int32, float64>`)
@@ -1566,10 +1040,5 @@ Not yet implemented:
 * [PLANNED] Type inference on variable declarations
 * [PLANNED] Type introspection with `typeof`
 * [PLANNED] Casts to `bool` or `char`
-* [PLANNED] Interfaces (syntax and semantics documented above; implementation pending)
-  * Interface definitions (`interface Name { }`)
-  * Interface inheritance (`interface Child from Parent { }`)
-  * Interface implementations (`class Type implements Interface { }`)
-  * Built-in interfaces with compiler support (`Comparable`, `Equatable`, etc.)
-  * Marker interfaces, default implementations, associated types, dynamic dispatch
+* [PLANNED] Interfaces used as types (dynamic dispatch), `Comparable` and the numeric interfaces
 * [PLANNED] Function types

@@ -1,6 +1,6 @@
 # Classes & Inheritance
 
-> Status: Classes are [IMPLEMENTED] — fields, methods, constructors, static methods, single inheritance, and generic classes all work in the current compiler. Sections describing planned semantics (e.g., custom `drop` destructors, interfaces) are marked as such. See [Memory Management](./memory_management.md) and the [Glossary](../glossary.md#memory-management-terms) for authoritative lifetime terminology.
+> Status: Classes are [IMPLEMENTED] — fields, methods, constructors, static methods, single inheritance, and generic classes all work in the current compiler. Sections describing planned semantics are marked as such. Interfaces have [their own page](interfaces.md). See [Memory Management](./memory_management.md) and the [Glossary](../glossary.md#memory-management-terms) for authoritative lifetime terminology.
 
 ## Object-Oriented Programming in firescript
 
@@ -14,7 +14,7 @@ Every class can be copied unless it is `unique` or holds a move-only value; how 
 - Passing a named instance to a by-value parameter copies it (`move x` hands it over instead).
 - Borrow syntax (`&Person`, `&mut Person`) gives access to an instance without copying or moving it.
 - Fields that are owned types are dropped in reverse order of their construction when the containing object is dropped.
-- A `drop(this)` method (planned) acts as a destructor. It runs exactly once at the inserted drop point. Compiler-inserted drops for owned values are implemented; user-defined `drop` methods are not yet.
+- A `drop(&mut this)` hook acts as a destructor [IMPLEMENTED]. It runs exactly once, at the inserted drop point (see [hooks](#unique-classes-and-the-copy-drop-hooks-implemented)).
 - `person.copy()` returns an independent deep copy of any class that is not move-only (see "Explicit copy" below).
 - Inheritance does not change ownership: moving a `Student` moves its base `Person` subobject as part of the same operation.
 - Borrowed references cannot escape beyond the lifetime of the owning instance; the compiler enforces non-escaping borrows.
@@ -23,7 +23,7 @@ Receiver convention: every instance method must declare its receiver explicitly,
 
 - **`&this`** — read-only borrow. The method may read fields but cannot assign to them. Use this for query/observer methods.
 - **`&mut this`** — mutable borrow. The method may read and write fields without consuming the instance. Use this for constructors and any method that modifies state.
-- **`this`** (owning) [PLANNED] — the method takes ownership of the instance and consumes it. Use this only when the instance will be destroyed or irreversibly transferred (e.g., a `drop(this)` destructor). Consuming receivers are not supported yet: `owned this` or a plain `this` receiver on an ordinary method is a compile error.
+- **`this`** (owning) [PLANNED] — the method takes ownership of the instance and consumes it. Use this only when the instance will be destroyed or irreversibly transferred. Consuming receivers are not supported yet: `owned this` or a plain `this` receiver on an ordinary method is a compile error.
 
 The compiler enforces this: assigning to `this.field` inside a `&this` method is a compile error, and `this` itself can never be assigned (`this = ...` is an error; assign to its fields instead).
 
@@ -32,31 +32,26 @@ Any type can be borrowed, including primitives (`&mut x: int32`) and classes mad
 ### Example: Deterministic Drop Ordering
 
 ```firescript
-class HandleBundle {
-    public log: File;
-    public conn: Socket;
+import @firescript/std.io.println;
 
-    public fn HandleBundle(&mut this, &log: File, &conn: Socket) {
-        this.log = log;     // constructed first
-        this.conn = conn;   // constructed second
-    }
-
-    public fn drop(this) {          // planned destructor
-        // Custom cleanup (optional). Fields are then dropped automatically
-        // in reverse: conn then log.
-    }
+unique class Guard {
+    public name: string;
+    fn drop(&mut this) { println("drop " + this.name); }
 }
 
-hb: HandleBundle = makeHandles(); // this would be invalid since you need to provide owned File and Socket
-process(hb);  // borrows, if process declares `&hb: HandleBundle` (borrows are declared on the parameter; the call site has no `&`)
-// hb is dropped at the end of its scope (not after its last use)
+fn work() -> void {
+    a: Guard = Guard("a");
+    b: Guard = Guard("b");
+    println("working");
+}
+
+work();   // prints "working", then "drop b", then "drop a"
 ```
 
 ### Takeaways
 
-- Instances behave like other owned values: moves invalidate the source; borrows do not.
-- Destruction is deterministic; order is reverse of field construction unless overridden by explicit semantics.
-- No implicit deep copies: cloning is explicit.
+- Instances behave like other values: assignment copies, `move` invalidates the source, borrows do neither.
+- Destruction is deterministic: at the end of the scope, in reverse declaration order.
 - Inheritance does not introduce implicit sharing or reference counting.
 
 ## Naming Rules for Classes
@@ -441,13 +436,13 @@ class Node {
 }
 ```
 
-## `unique` Classes and the `copy` / `drop` Hooks [IN DEVELOPMENT]
+## `unique` Classes and the `copy` / `drop` Hooks [IMPLEMENTED]
 
-Declaring, checking, a `drop` hook running when a value is dropped, and an explicit `x.copy()` are
-[IMPLEMENTED], and so is the derived copy or `copy` hook used by *implicit* copies of a bare local or
-parameter (`a = b`, by-value arguments, `yield a`; a `unique` or otherwise move-only value there is `FS-VAL-0001`,
-write `move`); reading a field, element or enum payload by value copies it as well (`FS-VAL-0001` for a move-only
-one), see [memory management](memory_management.md#5c-assignment-copies-implemented). A `unique` class is move-only.
+A `unique` class is move-only: it is never copied, and using it where a copy would be made is
+`FS-VAL-0001` (write `move`). A `copy` hook is used by both `x.copy()` and the implicit copies made
+by `a = b`, by-value arguments and by-value reads of fields, elements and payloads (see
+[memory management](memory_management.md#5c-assignment-copies-implemented)). A `drop` hook runs when
+a value is dropped.
 
 ```firescript
 unique class File {          // move-only; inherited by subclasses
@@ -509,123 +504,18 @@ ys[0] = 99;              // xs[0] is still 1
 - The method `.clone()` never existed (it was reserved and never implemented); the explicit copy is
   `.copy()`.
 
+## Interfaces [IMPLEMENTED]
+
+A class lists the interfaces it provides with `implements`, marking each implementing method
+`public override`. Generic code asks for them with bounds (`T: A + B`), `implements` lists and
+methods can be conditional (`where`), and `Equatable` and `Hashable` are built in. All of this is on
+the [Interfaces](interfaces.md) page. Using an interface as a type is [PLANNED].
+
+`override` on a method that overrides a base-class method is not required by the compiler yet.
+
 ## Planned Class Features (Not Yet Implemented)
 
 The following features are planned for future versions of firescript:
-
-### Interfaces [IN DEVELOPMENT]
-
-Interface **declarations** and **conformance checking** work: a class that `implements` an interface
-must declare every prototype (see below). An interface cannot be used as a type yet. Conditional
-conformance (a class-level `where` clause) and method-level `where` clauses are [IMPLEMENTED] (see
-below). Interface bounds on
-generic **functions** (`fn f<T: Named + Printable>`) and generic **classes**
-(`class Box<T: Named>`) are [IMPLEMENTED] (see [Generics](type_system.md#generics)); the built-in `Equatable` is
-[IMPLEMENTED] (see [Equatable and `==`](type_system.md#equatable-and--)), and so is the built-in `Hashable`
-(see [Hashable](type_system.md#hashable)). Inside a class `Self` names the class (`&other: Self`).
-
-```firescript
-interface Drawable {
-    fn draw(&this) -> void;      // prototypes end in ';'; interface methods are implicitly public
-    fn isVisible(&this) -> bool;
-}
-
-interface Movable<T> from Drawable {
-    fn move(&mut this, dx: T, dy: T) -> void;
-    fn merge(&this, &other: Self) -> Self;   // `Self` is the implementing type
-}
-
-class Circle implements Drawable {
-    radius: float32;
-
-    public fn Circle(&mut this, radius: float32) {
-        this.radius = radius;
-    }
-
-    public override fn draw(&this) -> void { }
-    public override fn isVisible(&this) -> bool { return true; }
-}
-```
-
-An interface body holds only method prototypes: a method body is `FS-DECL-0034`, and a field, a
-`static` method or a constructor is `FS-DECL-0035`. `export interface` works like exporting a class.
-`interface`, `implements`, `override`, `where`, `public`, `private` and `protected` are reserved words, and `Self` is a reserved
-type name.
-
-**Conformance [IMPLEMENTED].** A class that `implements I` declares every prototype of `I` and of the
-interfaces `I` names in `from` (transitively, each once), each as `public override`, with exactly
-the same receiver (`&this` vs `&mut this`), parameter types (including `&`/`&mut`) and return type.
-`Self` in a prototype means the implementing class, and a generic interface's type parameters are
-replaced by the type arguments of the `implements` entry (`implements Shape<float64>`). The
-implementing methods are ordinary methods and are called as such. Violations:
-
-- a prototype with no matching method is `FS-DECL-0030`;
-- a method whose receiver, parameters, return type or visibility differ from the prototype is `FS-DECL-0025`;
-- a method implementing a prototype without `override` is `FS-DECL-0024`;
-- `override` on a method that overrides nothing (no implemented prototype and no non-private
-  base-class method of that name) is `FS-DECL-0023`;
-- a name in an `implements` list that is not an interface is `FS-DECL-0008`, and one in an
-  interface's `from` list is `FS-DECL-0036`;
-- an exported class that names an interface its module does not export is an error;
-- an interface that uses `Self` in a parameter or return type used as a type is `FS-DECL-0037`; any
-  other interface used as a type is still "not supported yet".
-
-Checks run after imports are merged, so interfaces and classes from other modules are covered.
-
-**Conditional conformance [IMPLEMENTED].** An `implements` list may end in a `where` clause, and a
-generic class may write several `implements` clauses, one per condition:
-
-```firescript
-class Box<T> implements Equatable where T: Equatable
-    implements Hashable where T: Hashable
-{
-    item: T;
-
-    public fn Box(&mut this, item: T) { this.item = item; }
-    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
-    public override fn hash(&this) -> int64 { return this.item.hash(); }
-}
-```
-
-- An instantiation implements a clause's interfaces only if the type arguments meet its `where`
-  bounds. `Box<float64>` is `Equatable` (so `==` works) but not `Hashable` (so it cannot be a `Set`
-  element); any other instantiation is still an ordinary class.
-- The class declares every prototype whatever the clause. A method that only conditional
-  interfaces require exists only where the condition holds, and inside it the type parameters have
-  the clause's bounds. Calling it elsewhere is `FS-TYPE-0012`; an unused one is not compiled.
-- A method that several clauses require (`equals`, through `Equatable` and through
-  `Hashable from Equatable`) takes the clause that all the others imply, so `Box.equals` needs only
-  `T: Equatable`. If none is implied by all the others, it is a compile error.
-- A class-level `where` without an `implements` list is an error; bound the parameter inline
-  (`class C<T: A>`) if the class requires it.
-
-**Method-level `where` [IMPLEMENTED].** A method of a generic class may carry its own `where` clause
-between its return type and its body:
-
-```firescript
-class Box<T> {
-    item: T;
-
-    public fn Box(&mut this, item: T) { this.item = move item; }
-
-    public fn matches(&this, &other: T) -> bool where T: Equatable {
-        return this.item == other;
-    }
-}
-```
-
-- The method exists only in the instantiations that meet the clause. Inside it the type parameters
-  have the clause's bounds (besides the class's own).
-- Calling it (on a value, or `Box<X>.name(...)` for a static method) where the clause does not hold
-  is `FS-TYPE-0012`. This includes a call from a generic function or another method whose type
-  parameter does not declare the bound. An uncalled one is not compiled, so `Box<X>` itself is valid
-  for any `X`.
-- On a method that implements an interface prototype, the clause must follow from that
-  `implements` list (its `where`, and the class's inline bounds), so the method exists wherever the
-  class implements the interface.
-- Only type parameters of the class can be bounded. Constructors and the `copy` / `drop` hooks cannot
-  have a `where` clause, and neither can a free function (bound its parameters inline).
-`override` on a method that overrides a base-class method is not required by the compiler yet.
 
 ### Abstract Classes and Methods
 
@@ -678,9 +568,10 @@ Classes in firescript in the current compiler:
 - [IMPLEMENTED] A class containing itself is `FS-DECL-0053`
 - [PLANNED] Calling parent methods via `this.super.method(...)`
 - [PLANNED] Polymorphism
-- [IN DEVELOPMENT] Interfaces (declarations and conformance checking are [IMPLEMENTED]; bounds on generic functions and classes are [IMPLEMENTED]; use as a type is [PLANNED]; the built-in `Equatable` and `Hashable` are [IMPLEMENTED])
+- [IMPLEMENTED] [Interfaces](interfaces.md) with static dispatch, including the built-in `Equatable` and `Hashable`
+- [PLANNED] Interfaces used as types
 - [IMPLEMENTED] Member visibility (`public` / `private` / `protected`)
 - [PLANNED] `internal` (module-level) member visibility
 - [PLANNED] Abstract classes
-- [IN DEVELOPMENT] `unique` classes and `copy` / `drop` hooks (declarations, rules, the `drop` hook and an explicit `x.copy()` are [IMPLEMENTED]; implicit copies using a hook and `unique` in the existing ownership checks are [PLANNED])
+- [IMPLEMENTED] `unique` classes and `copy` / `drop` hooks
 - [PLANNED] Default parameter values

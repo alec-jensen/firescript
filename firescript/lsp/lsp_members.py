@@ -1,8 +1,13 @@
 """Member (`expr.`) completion for the firescript LSP.
 
 Pure logic with no LSP-library dependency: results are plain
-(name, kind, detail) tuples whose kind is a string the server maps onto
-`CompletionItemKind`.
+(name, kind, detail, parameter names) tuples whose kind is a string the server
+maps onto `CompletionItemKind`.
+
+A value of a type parameter lists the methods of its interface bounds, and a
+method of a generic class that exists only under a `where` clause is left out
+when the receiver's type arguments do not meet it. A type the parse-only view
+cannot judge keeps the method.
 """
 
 import os
@@ -10,6 +15,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
+from builtin_interfaces import EQUATABLE_PRIMITIVES, HASHABLE_PRIMITIVES, get_builtin_interfaces
 from enums import NodeTypes
 from imports import ModuleResolver
 from parser import ASTNode
@@ -245,9 +251,14 @@ class _Env:
 
     def __init__(self, ast: ASTNode, source: str, offset: int, file_path: str):
         self.roots = [ast, *_imported_modules(ast, file_path)]
+        # One view of every top-level definition, for lookups that take an AST.
+        self.merged = ASTNode(ast.node_type, ast.token, ast.name,
+                              [c for root in self.roots for c in root.children or []], ast.index)
         self.scope: dict[str, ASTNode] = {}
         _collect_scope(ast, source, offset, self.scope, True)
         self.current_class = _enclosing_class(ast, source, offset)
+        # Type parameters visible at the cursor -> the interfaces bounding them.
+        self.type_params: dict[str, list[str]] = _visible_type_params(ast, source, offset, self.current_class)
 
     def find_top_level(self, name: str, *kinds: NodeTypes) -> Optional[ASTNode]:
         for root in self.roots:
@@ -258,6 +269,10 @@ class _Env:
 
     def find_class(self, name: str) -> Optional[ASTNode]:
         return self.find_top_level(name, NodeTypes.CLASS_DEFINITION)
+
+    def find_interface(self, name: str) -> Optional[ASTNode]:
+        found = self.find_top_level(name, NodeTypes.INTERFACE_DEFINITION)
+        return found if found is not None else get_builtin_interfaces().get(name)
 
 
 def _collect_scope(node: ASTNode, source: str, offset: int, out: dict[str, ASTNode], in_scope: bool) -> None:
@@ -291,6 +306,180 @@ def _enclosing_class(ast: ASTNode, source: str, offset: int) -> Optional[ASTNode
             if child.index <= offset <= find_block_end(source, child.index):
                 return child
     return None
+
+
+def _bound_texts(bounds: dict) -> dict[str, list[str]]:
+    """`interface_bounds` / `implements` clause form (text, token) -> interface texts."""
+    return {tparam: [text for text, _tok in items] for tparam, items in bounds.items()}
+
+
+def _enclosing_function(node: ASTNode, source: str, offset: int) -> Optional[ASTNode]:
+    for child in node.children or []:
+        if child is None:
+            continue
+        if child.node_type in (
+            NodeTypes.FUNCTION_DEFINITION,
+            NodeTypes.GENERATOR_DEFINITION,
+            NodeTypes.CLASS_METHOD_DEFINITION,
+        ):
+            if child.index <= offset <= find_block_end(source, child.index):
+                return child
+    return None
+
+
+def _visible_type_params(
+    ast: ASTNode, source: str, offset: int, class_node: Optional[ASTNode]
+) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+
+    def add(names, bounds: dict[str, list[str]]) -> None:
+        for name in names:
+            out.setdefault(name, [])
+        for name, refs in bounds.items():
+            out.setdefault(name, []).extend(refs)
+
+    if class_node is None:
+        fn = _enclosing_function(ast, source, offset)
+        if fn is not None:
+            add(getattr(fn, "type_params", None) or [], _bound_texts(getattr(fn, "interface_bounds", None) or {}))
+        return out
+    add(getattr(class_node, "type_params", None) or [], _bound_texts(getattr(class_node, "interface_bounds", None) or {}))
+    method = _enclosing_function(class_node, source, offset)
+    if method is not None:
+        own = getattr(method, "where_bounds", None) or {}
+        if own:
+            add([], own)
+        else:
+            # A method that only conditional interfaces require has their clause's bounds.
+            clauses = _requiring_clauses(ast, class_node, method.name)
+            if clauses and all(clauses):
+                add([], _bound_texts(clauses[0]))
+    return out
+
+
+def _interface_closure(find, ref: str, subst: dict[str, str]) -> list[tuple[ASTNode, dict[str, str]]]:
+    """The interface `ref` and (transitively) its `from` interfaces, each with its type-argument map."""
+    out: list[tuple[ASTNode, dict[str, str]]] = []
+    seen: set[str] = set()
+    pending = [_substitute(ref, subst)]
+    while pending:
+        base, args = _split_generic(pending.pop(0))
+        node = find(base)
+        key = f"{base}<{','.join(args)}>"
+        if node is None or key in seen:
+            continue
+        seen.add(key)
+        mapping = _type_map(node, args)
+        out.append((node, mapping))
+        pending.extend(_substitute(p, mapping) for p in getattr(node, "from_interfaces", None) or [])
+    return out
+
+
+def _requiring_clauses(ast: ASTNode, class_node: ASTNode, method: str) -> list[dict]:
+    """The `where` clause ({} when unconditional) of every `implements` entry of
+    `class_node` whose interface declares `method`."""
+
+    def find(name: str) -> Optional[ASTNode]:
+        for child in ast.children or []:
+            if child is not None and child.node_type == NodeTypes.INTERFACE_DEFINITION and child.name == name:
+                return child
+        return get_builtin_interfaces().get(name)
+
+    names = getattr(class_node, "implements", None) or []
+    clauses = getattr(class_node, "implements_where", None) or []
+    return [
+        clause
+        for ref, clause in zip(names, clauses)
+        if any(
+            proto.name == method
+            for idef, _ in _interface_closure(find, ref, {})
+            for proto in getattr(idef, "prototypes", None) or []
+        )
+    ]
+
+
+def _bound_interfaces(env: _Env, tparam: str) -> list[tuple[ASTNode, dict[str, str]]]:
+    out: list[tuple[ASTNode, dict[str, str]]] = []
+    for ref in env.type_params.get(tparam, []):
+        for idef, mapping in _interface_closure(env.find_interface, ref, {}):
+            out.append((idef, {**mapping, "Self": tparam}))
+    return out
+
+
+def _bound_entries(env: _Env, tparam: str) -> list[MemberEntry]:
+    entries: list[MemberEntry] = []
+    seen: set[str] = set()
+    for idef, mapping in _bound_interfaces(env, tparam):
+        for proto in getattr(idef, "prototypes", None) or []:
+            if not proto.name or proto.name in seen:
+                continue
+            seen.add(proto.name)
+            ret = _method_return(proto, mapping)
+            detail = f"({_method_params(proto, mapping)}) -> {_type_text(ret.name, ret.is_array)}"
+            entries.append((proto.name, "Method", detail, _method_param_names(proto)))
+    return entries
+
+
+def _bound_member(env: _Env, tparam: str, name: str) -> Optional[_Type]:
+    for idef, mapping in _bound_interfaces(env, tparam):
+        for proto in getattr(idef, "prototypes", None) or []:
+            if proto.name == name:
+                return _method_return(proto, mapping)
+    return None
+
+
+def _payloads_implement(env: _Env, enum: ASTNode, iname: str, seen: set) -> bool:
+    return all(
+        _implements(env, ftype.rstrip("?"), iname, seen)
+        for variant in enum.children or []
+        if variant is not None and variant.node_type == NodeTypes.ENUM_VARIANT
+        for _fname, ftype in getattr(variant, "payload_fields", None) or []
+    )
+
+
+def _implements(env: _Env, type_text: str, iname: str, seen: set) -> bool:
+    """Whether the type implements the interface named `iname`; True when unknown."""
+    if (type_text, iname) in seen:
+        return True
+    seen = seen | {(type_text, iname)}
+    if type_text in env.type_params:
+        return any(idef.name == iname for idef, _ in _bound_interfaces(env, type_text))
+    builtin = {"Equatable": EQUATABLE_PRIMITIVES, "Hashable": HASHABLE_PRIMITIVES}.get(iname)
+    if type_text.endswith("[]"):
+        return False
+    if type_text in EQUATABLE_PRIMITIVES:
+        return builtin is not None and type_text in builtin
+    base, args = _split_generic(type_text)
+    enum = env.find_top_level(base, NodeTypes.ENUM_DEFINITION)
+    if enum is not None:
+        return builtin is not None and _payloads_implement(env, enum, iname, seen)
+    class_node = env.find_class(base)
+    if class_node is None:
+        return True
+    for cls, mapping in _class_chain(env, class_node, args):
+        names = getattr(cls, "implements", None) or []
+        for ref, clause in zip(names, getattr(cls, "implements_where", None) or []):
+            if any(idef.name == iname for idef, _ in _interface_closure(env.find_interface, ref, mapping)):
+                if _clause_holds(env, _bound_texts(clause), mapping, seen):
+                    return True
+    return False
+
+
+def _clause_holds(env: _Env, clause: dict[str, list[str]], mapping: dict[str, str], seen: set) -> bool:
+    return all(
+        _implements(env, mapping.get(tparam, tparam), _split_generic(ref)[0], seen)
+        for tparam, refs in clause.items()
+        for ref in refs
+    )
+
+
+def _method_exists(env: _Env, class_node: ASTNode, method: ASTNode, mapping: dict[str, str]) -> bool:
+    """Whether a method of the instance described by `mapping` meets its `where` clause."""
+    own = getattr(method, "where_bounds", None) or {}
+    if own:
+        return _clause_holds(env, own, mapping, set())
+    clauses = _requiring_clauses(env.merged, class_node, method.name)
+    return not clauses or any(_clause_holds(env, _bound_texts(c), mapping, set()) for c in clauses)
 
 
 def _type_map(class_node: ASTNode, type_args: list[str]) -> dict[str, str]:
@@ -376,6 +565,9 @@ def _class_member_entries(env: _Env, class_node: ASTNode, type_args: list[str], 
                 if getattr(ch, "is_constructor", False):
                     continue
                 if bool(getattr(ch, "is_static", False)) != static:
+                    continue
+                # `Box.` names no type arguments, so nothing can be ruled out.
+                if not (static and not type_args) and not _method_exists(env, cls, ch, tmap):
                     continue
                 ret = _method_return(ch, tmap)
                 detail = f"({_method_params(ch, tmap)}) -> {_type_text(ret.name, ret.is_array)}"
@@ -486,6 +678,12 @@ def member_completions(ast: Optional[ASTNode], source: str, offset: int, file_pa
                 return []
             current = apply_indexing(current, seg.index_count)
             continue
+        if current.name.rstrip("?") in env.type_params:
+            current = _bound_member(env, current.name.rstrip("?"), seg.name) if seg.is_call else None
+            if current is None:
+                return []
+            current = apply_indexing(current, seg.index_count)
+            continue
         base, args = _split_generic(current.name)
         class_node = env.find_class(base)
         if class_node is None:
@@ -502,6 +700,8 @@ def member_completions(ast: Optional[ASTNode], source: str, offset: int, file_pa
         return _builtin_entries("array", current.name)
     if current.name == "string":
         return _builtin_entries("string", "")
+    if current.name.rstrip("?") in env.type_params:
+        return _bound_entries(env, current.name.rstrip("?"))
     base, args = _split_generic(current.name)
     class_node = env.find_class(base)
     if class_node is None:

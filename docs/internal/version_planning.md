@@ -807,13 +807,20 @@ whether or not the clause holds (check `lsp/lsp_members.py`). Found, not fixed: 
 or returned by `get()` in a comparison is not dropped (T-IF-05b); a list of `Set` or `HashMap` cannot `add`
 a named one without `move` (they have no `copy()`), reported as a lowering error, not a diagnostic.
 
-#### T-IF-09: Close the slice (S) — `todo`
+#### T-IF-09: Close the slice (S) — `done (uncommitted)`
 
 Depends on: T-IF-08.
 Reference page for interfaces (add it to `mkdocs.yml`), status markers, the feature table in
 `CLAUDE.md`, changelog review, `.` completion showing interface methods on a bounded `T`, and an
 update to the 0.9.0 tables below saying what already landed.
 **Done:** `python tests/run.py --profile ci` passes.
+**Notes for later tasks:** the reference is `docs/reference/interfaces.md`. `lsp_members.py` computes bounds
+and `where` conditions from the parse-only AST (interface prototypes are on `node.prototypes`), so a change to
+the conformance rules needs the same change there. Found, not fixed: `x.equals(x)` called directly on a
+primitive compiles and prints `false`, and on an enum is an internal "FIR verification failed" error (only a
+bounded `T` routes it to `==`); a generic call cannot infer `T` from an imported class's constructor call or
+an enum variant expression (`f(Thing())`, `same(Color.Red, Color.Green)`), and `f<Thing>(Thing())` with an
+imported `Thing` does not parse; `where` on a free function gives a generic parse error, not a targeted one.
 
 ## Unpacking slice
 
@@ -1020,11 +1027,22 @@ documented in the changelog.
 Java-style OOP that compiles to flat, statically dispatched code, and a standard library built
 on it. Full design: [language_model_redesign.md](language_model_redesign.md) §5–§9.
 
+**Already landed** (the Interfaces slice above, T-IF-01 to T-IF-09; reference:
+[interfaces.md](../reference/interfaces.md)): interface declarations with `from`, type parameters
+and `Self`; `implements`, `override` and conformance checks; `public` / `private` / `protected`
+member visibility (from 0.8.0); static dispatch through `T: A + B` bounds on generic functions and
+classes; conditional conformance and method-level `where`; the built-in `Equatable` and `Hashable`;
+`HashMap` and `Set` on `Hashable`; `Pair`, `ArrayList` and `Set` equality. The value-semantics work
+the slice needed from 0.8.0 (copy by default, `move`, `copy` / `drop` hooks, `unique`, inline class
+layout, removal of `copyable`) landed with it (T-IF-05b). The tables below are what remains, except
+where a row says otherwise.
+
 ### Language features
 
 | Feature | Rationale |
 |---|---|
-| Interfaces, with static dispatch by default and `&Interface` for dynamic dispatch (static dispatch, `Equatable` and `Hashable` are pulled forward: see the Interfaces slice above) | Abstraction over AST node types, type representations and backends; `Comparable`, `Iterable`, `Hashable`. |
+| `&Interface` for dynamic dispatch (static dispatch, `Equatable` and `Hashable` have landed) | Abstraction over AST node types, type representations and backends; `Comparable`, `Iterable`. |
+| Enums implementing interfaces; generic base classes (T-IF-04c) | Deferred out of the slice. |
 | Abstract classes | Java-style class hierarchies. |
 | `Object` root class, with vtable pointers only where dynamic dispatch needs them and whole-program devirtualization | A single related hierarchy without a universal per-object cost. |
 | Primitive bindings (`@bind`, std-only), with implicit import, and `Integer` as an interface for generic `<T: Integer>` | `a.abs()` on an `int32`; accept any precision with type safety. |
@@ -1038,20 +1056,21 @@ on it. Full design: [language_model_redesign.md](language_model_redesign.md) §5
 
 ### Compiler improvements
 
-- Interface and abstract-class parsing, semantic checking, and FIR/FLIR lowering (monomorphized
-  static dispatch, vtables only where needed, devirtualization of non-overridden methods)
+- Abstract-class parsing, semantic checking and FIR/FLIR lowering; vtables only where needed for
+  `&Interface` and class hierarchies, devirtualization of non-overridden methods (interface parsing,
+  checks and monomorphized static dispatch have landed)
 - Replace the parse-time copy-down inheritance with real subtyping
 - Binding table (type to class) with deterministic implicit module loading; generalize
   `@builtin_method` beyond the string and array families
 - Function-type syntax, signature matching, and lambda lowering (non-capturing first)
 - Initial standard library abstractions modeled on Java: `Object`, `Comparable<T>`,
-  `Iterable<T>`, `Hashable`, `Equatable`, `Printable`; migrate `HashMap<K,V>` off its fixed
-  hashable-type set onto `Hashable`
+  `Iterable<T>`, `Printable` (`Hashable` and `Equatable` have landed, and `HashMap<K,V>` is on
+  `Hashable`)
 
 ### Test coverage
 
-- Golden tests for interfaces, abstract classes, `Object`, bounds on generic functions, and
-  dispatch (static and dynamic)
+- Golden tests for abstract classes, `Object` and dynamic dispatch (interfaces, bounds and static
+  dispatch are covered in `tests/sources/interfaces/`)
 - Tests that unoverridden methods are devirtualized and that vtables are emitted only where
   needed
 - Binding tests (implicit import, every integer width, generic `Integer` bound)

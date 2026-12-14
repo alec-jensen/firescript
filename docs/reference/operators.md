@@ -134,6 +134,8 @@ Strings support `==` and `!=` for equality by value. Ordering comparisons (`<`, 
 
 `char` supports all six operators; chars are ordered by their code.
 
+Enums support `==` and `!=`, and so does a class that implements the built-in `Equatable` (see [Interfaces](interfaces.md#equatable-implemented)). [IMPLEMENTED]
+
 ## Logical Operators
 
 Logical operators work on `bool` values and produce a `bool` result. `&&` and `||` use short-circuit evaluation — the right operand is only evaluated if the left operand does not determine the result.

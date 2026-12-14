@@ -164,14 +164,13 @@ The table below reflects the **current implementation status** of major language
 | Generic constraints (`Union<A, B>`; `Intersection<A, B>`) | `Union` [IMPLEMENTED]; `Intersection` [PLANNED] |
 | Interface bounds on generic functions (`fn f<T: A + B>`) | [IMPLEMENTED] |
 | Interface bounds on generic classes (`class C<T: A + B>`) | [IMPLEMENTED] (a generic base class `from Base<X>` does not parse yet) |
-| Interfaces (`interface`, `implements`, `where`, `public`/`override`) | declarations, conformance checks and bounds on generic functions and classes [IMPLEMENTED] |
+| Interfaces (`interface`, `from`, `implements`, `override`, `Self`): declarations and conformance checking, static dispatch | [IMPLEMENTED] |
 | Fixed-size arrays | [IMPLEMENTED] |
 | Negative array indexing | [IMPLEMENTED] |
 | Runtime array bounds checks (out-of-range index traps, exit 101) | [IMPLEMENTED] |
 | Array utility methods (`index`, `count`) | [IMPLEMENTED] |
 | Classes (fields, methods, constructors, inheritance) | [IMPLEMENTED] |
 | Generic classes (`class Pair<T, U>`) | [IMPLEMENTED] |
-| Interfaces (`interface`, `implements`, `from`, `override`, `Self`): declarations and conformance checking | [IMPLEMENTED] |
 | Interfaces used as types | [PLANNED] |
 | Class static methods | [IMPLEMENTED] |
 | Member visibility (`public` / `private` / `protected`; private by default, `FS-DECL-0004`) | [IMPLEMENTED]; `internal` [PLANNED] |
@@ -191,9 +190,9 @@ The table below reflects the **current implementation status** of major language
 | Imports and modules | [IMPLEMENTED] |
 | Explicit module exports (private by default) | [IMPLEMENTED] |
 | Ownership model (copies, moves, borrows; derived value kinds) | [IMPLEMENTED] |
-| `a = b` and by-value arguments copy (`move x` hands over; move-only values are `FS-VAL-0001`) | [IMPLEMENTED] for bare locals and parameters; field/element/payload reads still alias [PLANNED] |
+| `a = b` and by-value arguments copy (`move x` hands over; move-only values are `FS-VAL-0001`) | [IMPLEMENTED] |
 | Deterministic drop / destructor insertion (at end of scope, reverse declaration order, on every early exit; module-level variables at program end) | [IMPLEMENTED] (drop flags for a value moved on some branches only, and temporaries at end of statement [PLANNED]) |
-| Reading a field, array element or enum payload by value copies it (`copy`, not an alias) | [IMPLEMENTED] |
+| Reading a field, array element or enum payload by value copies it (not an alias) | [IMPLEMENTED] |
 | `@firescript/std.io` (`print`, `println`) | [IMPLEMENTED] |
 | `@firescript/std.math` | [IMPLEMENTED] |
 | `@firescript/std.types` — `Pair` | [IMPLEMENTED] |
@@ -222,12 +221,10 @@ The table below reflects the **current implementation status** of major language
 | Dynamic arrays (stdlib, `std.collections.ArrayList<T>`) | [IMPLEMENTED] |
 | `std.collections.Set<T>` (hash set of unique elements) | [IMPLEMENTED] |
 | Built-in `input()` function | Removed in 0.5.0 |
-| `enum` declarations, tag-only and named-data-payload variants (`Circle(float64 radius)`) | [IMPLEMENTED] |
+| `enum` declarations, tag-only and named-data-payload variants (`Circle(radius: float64)`) | [IMPLEMENTED] |
 | Generic enums (`enum Option<T>`) | [PLANNED] |
 | Inline class storage (locals, parameters, returns, class fields embedded in their parent, array and `ArrayList`/`HashMap`/`Set` buffer elements, generator frames and yielded values, module-level variables; payloads) | locals/params/returns/fields/elements/generators/module-level variables [IMPLEMENTED]; enum payloads [PLANNED] |
-| `unique class`, `copy` / `drop` hook declarations (parsed and checked; hooks not yet called) | [IN DEVELOPMENT] |
+| `unique class` (move-only) and the `copy` / `drop` hooks (run by explicit and implicit copies and by drops) | [IMPLEMENTED] |
 | `match` expressions, statement and value-producing forms | [IMPLEMENTED] |
-| Explicit `move x` (reserved word; local or by-value parameter operand; `a = b` still moves owned values until implicit copy) | [IMPLEMENTED] |
+| Explicit `move x` (reserved word; local or by-value parameter operand) | [IMPLEMENTED] |
 | Explicit deep copy `x.copy()` (primitives, `string`, arrays, classes, enums, `ArrayList`; `copy` hook replaces the derived copy; move-only is `FS-VAL-0001`) | [IMPLEMENTED] |
-| `drop` hook run when a value is dropped (before field drops, then the base part) | [IMPLEMENTED] |
-| Implicit copy for `a = b` and by-value arguments, `move x` | [PLANNED] |

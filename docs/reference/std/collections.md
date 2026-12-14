@@ -216,7 +216,7 @@ println(ages.has("Bob"));      // false
 ### Key type restrictions
 
 `HashMap<K: Hashable, V>` and `Set<T: Hashable>` require a `Hashable` key or element type
-[IMPLEMENTED] (see [Hashable](../type_system.md#hashable)): an integer type, `bool`, `char`, `string`,
+[IMPLEMENTED] (see [Hashable](../interfaces.md#hashable-implemented)): an integer type, `bool`, `char`, `string`,
 an enum whose payloads are all `Hashable`, or a class that `implements Hashable` with its own `equals`
 and `hash`. Floating-point types and arrays are not. Any other type is the compile error `FS-TYPE-0012`,
 and a generic class that uses these collections declares the bound on its own type parameter (bounds are

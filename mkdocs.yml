@@ -54,6 +54,7 @@ nav:
     - Control Flow: reference/control_flow.md
     - Functions & Methods: reference/functions.md
     - Classes & Inheritance: reference/classes.md
+    - Interfaces: reference/interfaces.md
     - Enums: reference/enums.md
     - Match: reference/match.md
     - Scoping Rules: reference/scoping.md
