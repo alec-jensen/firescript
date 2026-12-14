@@ -1,0 +1,76 @@
+// Regression: `this.super(...)` into imported empty and primitive-only base classes failed
+// FLIR verification (FLIRV-T4). A base with a drop hook still drops exactly once.
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+import classes_regression_super_inline_base_provider.{Marker, Count, Pairing, Tracked};
+
+class SubMarker from Marker {
+    public n: int32;
+
+    public fn SubMarker(&mut this) {
+        this.super();
+        this.n = 1;
+    }
+}
+
+class SubCount from Count {
+    public fn SubCount(&mut this) {
+        this.super(8);
+    }
+}
+
+class SubPairing from Pairing {
+    public s: string;
+
+    public fn SubPairing(&mut this) {
+        this.super();
+        this.s = "m" + "s";
+    }
+}
+
+class SubTracked from Tracked {
+    public fn SubTracked(&mut this, v: int32) {
+        this.super(v);
+    }
+}
+
+fn hooks() -> void {
+    a: SubTracked = SubTracked(1);
+    println(a.v);
+}
+
+fn use(x: SubCount) -> int32 {
+    return x.v + x.twice();
+}
+
+m: SubMarker = SubMarker();
+println(m.n);
+println(m.id());
+c: SubCount = SubCount();
+println(c.v);
+println(c.twice());
+println(use(c));
+p: SubPairing = SubPairing();
+println(p.v);
+println(p.w);
+println(p.s);
+hooks();
+println("after");
+list: ArrayList<SubCount> = ArrayList<SubCount>();
+list.add(SubCount());
+println(list.get(0).v);
+
+/* EXPECT
+1
+42
+8
+16
+24
+21
+2
+ms
+1
+drop Tracked 1
+after
+8
+*/

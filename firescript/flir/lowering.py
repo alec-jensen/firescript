@@ -3633,7 +3633,6 @@ class FIRToFLIRLowering:
         "str_at": ("fs_rt_str_at", I8),
         "str_index_of": ("fs_rt_str_index_of", I32),
         "str_slice": ("fs_rt_str_slice", None),
-        "free_shallow": ("fs_rt_free", VOID),
         "syscall_open": ("fs_rt_syscall_open", "SyscallResult"),
         "syscall_read": ("fs_rt_syscall_read", "SyscallResult"),
         "syscall_write": ("fs_rt_syscall_write", "SyscallResult"),
@@ -3774,14 +3773,11 @@ class FIRToFLIRLowering:
         if self._lower_lowlevel_intrinsic(inst, name, args, ctx):
             return
 
-        if (
-            name == "free_shallow"
-            and inst.operands
-            and self._class_struct_of(inst.operands[0], ctx) is not None
-            and not self._fir_heap_origin(inst.operands[0], ctx)
-        ):
-            # The base-class temporary of a `super(...)` call is an inline value: its fields
-            # moved to `this`, and its slot needs no release.
+        if name == "free_shallow":
+            # ast_to_fir.py's _convert_super_call releases the base-class temporary of a
+            # `super(...)` call after moving its fields onto `this`. A constructor result is
+            # always an inline value (a by-value struct, or the address of a slot), so there
+            # is nothing to free.
             return
         if name in self._INTRINSIC_MAP:
             rt_name, ret = self._INTRINSIC_MAP[name]
@@ -3804,16 +3800,6 @@ class FIRToFLIRLowering:
                 # fs_rt_str_char_code_at yields u8), but the intrinsic's own
                 # type is what its consumer declared (a `char` is an i8).
                 result = self._cvt_to(result, result.value_type, ret_type, ctx)
-            if name == "free_shallow":
-                # ast_to_fir.py's _convert_super_call releases the
-                # temporary base-class object after splicing its fields
-                # onto `this` without running its destructor (the fields
-                # now belong to `this`) -- a deliberate shallow free, not
-                # the "should have called the destructor" mistake
-                # FLIRV-A5 targets. Tag the emitted call so the verifier
-                # can tell the two apart; the underlying runtime call
-                # (fs_rt_free) is identical either way.
-                ctx.block.instructions[-1].metadata["shallow_free"] = True
             if result is not None:
                 self.set_val(inst, result, ctx)
             return

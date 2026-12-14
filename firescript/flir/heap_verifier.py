@@ -365,11 +365,9 @@ class _HeapChecker:
                     # not the "should have called the destructor instead"
                     # mistake this rule targets.
                     is_own_destructor_self_free = pointee is not None and self.function.name == f"{pointee}__destroy"
-                    # ast_to_fir.py's _convert_super_call splices a
-                    # temporary base-class object's fields onto `this`
-                    # then releases the shell without running its
-                    # destructor (the fields already transferred) --
-                    # tagged by lowering.py's lower_call, see there.
+                    # A heap object whose bytes moved into inline storage is released
+                    # without running its destructor (the fields already transferred) --
+                    # tagged `shallow_free` by lowering.py.
                     is_shallow_free = bool(inst.metadata.get("shallow_free"))
                     if self._struct_needs_destructor(pointee) and not is_own_destructor_self_free and not is_shallow_free:
                         self.emit("FLIRV-A5", f"fs_rt_free called directly on '{pointee}', which has owned fields -- call its destructor instead", block, index, inst)

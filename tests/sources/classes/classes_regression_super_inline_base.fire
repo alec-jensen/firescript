@@ -1,0 +1,324 @@
+// Regression: `this.super(...)` into a base class that is empty or holds only primitives (an
+// inline, by-value class) failed FLIR verification (FLIRV-T4): the base temporary was freed
+// as if it were a heap object.
+import @firescript/std.io.println;
+
+class Empty {
+    public fn Empty(&mut this) {
+        println("Empty ctor");
+    }
+
+    public fn seven(&this) -> int32 {
+        return 7;
+    }
+}
+
+class FromEmpty from Empty {
+    public n: int32;
+
+    public fn FromEmpty(&mut this, n: int32) {
+        this.super();
+        this.n = n;
+    }
+}
+
+class EmptyFromEmpty from Empty {
+    public fn EmptyFromEmpty(&mut this) {
+        this.super();
+    }
+}
+
+class Prim {
+    public a: int32;
+
+    public fn Prim(&mut this, a: int32) {
+        this.a = a;
+    }
+
+    public fn geta(&this) -> int32 {
+        return this.a;
+    }
+
+    public fn bump(&mut this) -> void {
+        this.a = this.a + 1;
+    }
+}
+
+class Prim2 from Prim {
+    public b: int64;
+
+    public fn Prim2(&mut this) {
+        this.super(10);
+        this.b = 20i64;
+    }
+}
+
+class Prim3 from Prim2 {
+    public c: bool;
+
+    public fn Prim3(&mut this) {
+        this.super();
+        this.c = true;
+    }
+}
+
+// Heap subclasses (they hold strings) of inline bases.
+class Named from Prim3 {
+    public s: string;
+
+    public fn Named(&mut this) {
+        this.super();
+        this.s = "na" + "med";
+    }
+}
+
+class Leaf from Named {
+    public t: string;
+
+    public fn Leaf(&mut this) {
+        this.super();
+        this.t = "leaf";
+    }
+}
+
+class Str {
+    public name: string;
+
+    public fn Str(&mut this, name: string) {
+        this.name = name;
+    }
+}
+
+class StrSub from Str {
+    public k: int32;
+
+    public fn StrSub(&mut this) {
+        this.super("n" + "m");
+        this.k = 3;
+    }
+}
+
+class Holder {
+    public p: Prim;
+    public e: Empty;
+
+    public fn Holder(&mut this) {
+        this.p = Prim(5);
+        this.e = Empty();
+    }
+}
+
+class HolderSub from Holder {
+    public z: int32;
+
+    public fn HolderSub(&mut this) {
+        this.super();
+        this.z = 9;
+    }
+}
+
+class Generic<T> from Prim {
+    public item: T;
+
+    public fn Generic(&mut this, item: T) {
+        this.super(11);
+        this.item = item;
+    }
+}
+
+// Used as `MaybeBase?`, so the base (and its subclass) is not inline.
+class MaybeBase {
+    public a: int32;
+
+    public fn MaybeBase(&mut this) {
+        this.a = 30;
+    }
+}
+
+class MaybeBaseSub from MaybeBase {
+    public fn MaybeBaseSub(&mut this) {
+        this.super();
+    }
+}
+
+// Only the subclass is used as nullable: an inline base of a heap subclass.
+class InlineBase {
+    public a: int32;
+
+    public fn InlineBase(&mut this) {
+        this.a = 31;
+    }
+}
+
+class MaybeSub from InlineBase {
+    public fn MaybeSub(&mut this) {
+        this.super();
+    }
+}
+
+unique class EmptyHook {
+    public fn EmptyHook(&mut this) {}
+
+    fn drop(&mut this) -> void {
+        println("drop EmptyHook");
+    }
+}
+
+class SubOfEmptyHook from EmptyHook {
+    public fn SubOfEmptyHook(&mut this) {
+        this.super();
+    }
+}
+
+unique class Res {
+    public v: int32;
+
+    public fn Res(&mut this, v: int32) {
+        this.v = v;
+    }
+
+    fn drop(&mut this) -> void {
+        println("drop Res " + (this.v as string));
+    }
+}
+
+class SubOfRes from Res {
+    public w: int32;
+
+    public fn SubOfRes(&mut this) {
+        this.super(1);
+        this.w = 2;
+    }
+}
+
+unique class HookSub from Prim {
+    public fn HookSub(&mut this) {
+        this.super(6);
+    }
+
+    fn drop(&mut this) -> void {
+        println("drop HookSub " + (this.a as string));
+    }
+}
+
+fn make() -> Prim3 {
+    return Prim3();
+}
+
+fn gen() -> generator<Prim2> {
+    yield Prim2();
+    yield Prim2();
+}
+
+fn drops() -> void {
+    e: SubOfEmptyHook = SubOfEmptyHook();
+    r: SubOfRes = SubOfRes();
+    h: HookSub = HookSub();
+    println(r.v + r.w);
+    println(h.a);
+}
+
+f: FromEmpty = FromEmpty(4);
+println(f.n);
+println(f.seven());
+ee: EmptyFromEmpty = EmptyFromEmpty();
+println(ee.seven());
+
+p: Prim2 = Prim2();
+println(p.a);
+println(p.b);
+
+q: Prim3 = make();
+q.bump();
+println(q.a);
+println(q.geta());
+println(q.b);
+println(q.c);
+
+n: Named = Named();
+println(n.a);
+println(n.b);
+println(n.c);
+println(n.s);
+l: Leaf = Leaf();
+println(l.a);
+println(l.s);
+println(l.t);
+
+s: StrSub = StrSub();
+println(s.name);
+println(s.k);
+
+hs: HolderSub = HolderSub();
+println(hs.p.a);
+println(hs.e.seven());
+println(hs.z);
+
+gi: Generic<int32> = Generic<int32>(2);
+println(gi.a);
+println(gi.item);
+gs: Generic<string> = Generic<string>("str");
+println(gs.a);
+println(gs.item);
+
+mb: MaybeBase? = MaybeBase();
+mbs: MaybeBaseSub = MaybeBaseSub();
+println(mbs.a);
+ms: MaybeSub? = MaybeSub();
+ib: InlineBase = InlineBase();
+println(ib.a);
+
+for (x: Prim2 in gen()) {
+    println(x.a);
+}
+p = Prim2();
+println(p.a);
+
+arr: Prim2[] = [Prim2(), Prim2()];
+println(arr[1].b);
+
+drops();
+println("done");
+
+/* EXPECT
+Empty ctor
+4
+7
+Empty ctor
+7
+10
+20
+11
+11
+20
+true
+10
+20
+true
+named
+10
+named
+leaf
+nm
+3
+Empty ctor
+5
+7
+9
+11
+2
+11
+str
+30
+31
+10
+10
+10
+20
+3
+6
+drop HookSub 6
+drop Res 1
+drop EmptyHook
+done
+*/

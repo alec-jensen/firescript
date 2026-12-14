@@ -1,0 +1,60 @@
+//@ helper
+// Provider for classes_regression_super_inline_base_imported.fire.
+import @firescript/std.io.println;
+
+export class Marker
+{
+    public fn Marker(&mut this) {}
+
+    public fn id(&this) -> int32
+    {
+        return 42;
+    }
+}
+
+export class Count
+{
+    public v: int32;
+
+    public fn Count(&mut this, v: int32)
+    {
+        this.v = v;
+    }
+
+    public fn twice(&this) -> int32
+    {
+        return this.v * 2;
+    }
+}
+
+export class Pairing from Count
+{
+    public w: int32;
+
+    public fn Pairing(&mut this)
+    {
+        this.super(21);
+        this.w = 2;
+    }
+}
+
+export class Tracked
+{
+    public v: int32;
+
+    public fn Tracked(&mut this, v: int32)
+    {
+        this.v = v;
+    }
+
+    fn drop(&mut this) -> void
+    {
+        println("drop Tracked " + (this.v as string));
+    }
+
+    fn copy(&this) -> Self
+    {
+        println("copy Tracked");
+        return Tracked(this.v);
+    }
+}
