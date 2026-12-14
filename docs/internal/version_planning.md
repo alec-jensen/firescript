@@ -807,7 +807,7 @@ whether or not the clause holds (check `lsp/lsp_members.py`). Found, not fixed: 
 or returned by `get()` in a comparison is not dropped (T-IF-05b); a list of `Set` or `HashMap` cannot `add`
 a named one without `move` (they have no `copy()`), reported as a lowering error, not a diagnostic.
 
-#### T-IF-09: Close the slice (S) — `done (uncommitted)`
+#### T-IF-09: Close the slice (S) — `done (45273ba)`
 
 Depends on: T-IF-08.
 Reference page for interfaces (add it to `mkdocs.yml`), status markers, the feature table in
