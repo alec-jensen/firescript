@@ -784,7 +784,7 @@ call (`f<Box<int32>>(x)`) do not parse; a std file `return`ing an imported gener
 (`return wrapping_add<int64>(...)`) is rejected at parse time; running `main.py` from inside
 `firescript/` makes std `__drop` calls look like user code.
 
-#### T-IF-08: `ArrayList.contains` and list equality (M) — `done (uncommitted)`
+#### T-IF-08: `ArrayList.contains` and list equality (M) — `done (48db577)`
 
 Depends on: T-IF-07.
 Method-level `where` clauses (slice decision 8). Add `contains` to `ArrayList<T>` in
