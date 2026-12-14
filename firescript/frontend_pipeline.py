@@ -30,6 +30,9 @@ from imports import (
     std_module_exporting_class,
     import_statement_for,
     apply_symbol_aliases,
+    scan_imports,
+    seed_parser,
+    rename_type_aliases,
     CyclicImportException,
     ImportNotFoundException,
 )
@@ -38,6 +41,7 @@ _DEFINITION_TYPES = (
     NodeTypes.FUNCTION_DEFINITION,
     NodeTypes.GENERATOR_DEFINITION,
     NodeTypes.CLASS_DEFINITION,
+    NodeTypes.ENUM_DEFINITION,
     NodeTypes.INTERFACE_DEFINITION,
     NodeTypes.VARIABLE_DECLARATION,
 )
@@ -106,14 +110,49 @@ def tokenize_and_parse(source_text: str, file_path: str) -> Tuple[Parser, ASTNod
     tokens = lexer.tokenize()
 
     has_import_tokens = any(getattr(t, "type", None) == "IMPORT" for t in tokens)
+    # The imported modules are parsed first: their exports seed this file's parser.
+    resolver, imported, dependencies, failure = None, [], [], None
+    if has_import_tokens:
+        resolver, imported, dependencies, failure = _load_dependencies(tokens, source_text, file_path)
+        rename_type_aliases(tokens, imported, dependencies)
     parser_instance = Parser(
         tokens,
         source_text,
         file_path,
         defer_undefined_identifiers=has_import_tokens,
     )
+    seed_parser(parser_instance, imported, dependencies)
+    parser_instance.import_resolver = resolver
+    parser_instance.import_failure = failure
     ast = parser_instance.parse()
     return parser_instance, ast, has_import_tokens
+
+
+def _load_dependencies(tokens: list, source_text: str, file_path: str):
+    """Load the modules the entry file imports. Returns (resolver, import
+    statements, their modules, failure). A module that fails to load is left
+    out (None). `failure` is the error of one that does not parse, already
+    reported; a missing module or a cycle is reported later, at the import
+    (resolve_imports_and_deferred_identifiers)."""
+    entry_abs = os.path.abspath(file_path)
+    import_root = os.path.dirname(entry_abs)
+    resolver = ModuleResolver(import_root)
+    dotted = resolver.path_to_dotted(entry_abs)
+    imported = scan_imports(tokens, source_text, file_path)
+    dependencies = []
+    retry, failure = False, None
+    for spec, _start, _end in imported:
+        module = None
+        if spec.kind != "external" and failure is None:
+            try:
+                module = resolver._load_module(spec.module_path, [dotted])
+            except (CyclicImportException, ImportNotFoundException):
+                retry = True
+                resolver = ModuleResolver(import_root)  # nothing to reuse
+            except Exception as e:
+                failure = e
+        dependencies.append(module)
+    return (None if retry else resolver), imported, dependencies, failure
 
 
 def _locate_name(source: str, name: str, start: int) -> int:
@@ -136,8 +175,11 @@ def resolve_imports_and_deferred_identifiers(
     if not has_imports:
         return ast
 
+    if getattr(parser_instance, "import_failure", None) is not None:
+        raise parser_instance.import_failure
+
     import_root = os.path.dirname(os.path.abspath(file_path))
-    resolver = ModuleResolver(import_root)
+    resolver = getattr(parser_instance, "import_resolver", None) or ModuleResolver(import_root)
 
     # Reuse already-parsed entry AST to avoid reparsing entry failures.
     entry_abs = os.path.abspath(file_path)
@@ -234,7 +276,9 @@ def resolve_imports_and_deferred_identifiers(
             ),
             token=Token("IMPORT", "import", anchor.span[0]),
         )
+    unimported: set[str] = set()
     for name, node, module in find_unimported_references(merged_ast, entry_mod, topo):
+        unimported.add(name)
         parser_instance.report_error(
             SymbolNotImportedError(
                 symbol=name,
@@ -317,7 +361,7 @@ def resolve_imports_and_deferred_identifiers(
     if deferred:
         merged_symbols = getattr(merged_ast, "_merged_symbols", {}) or {}
         for name, tok in deferred:
-            if name in merged_symbols or name in failed_import_names:
+            if name in merged_symbols or name in failed_import_names or name in unimported:
                 continue
             if any(
                 c.node_type == NodeTypes.CLASS_DEFINITION and getattr(c, "name", None) == name

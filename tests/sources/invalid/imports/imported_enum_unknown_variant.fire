@@ -1,0 +1,2 @@
+import imported_types_provider.Mode;
+x: Mode = Mode.Maybe;  //~ ERROR FS-PARSE-0012 @16

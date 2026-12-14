@@ -1,0 +1,30 @@
+// Imported classes and enums under another name, and through a whole-module import.
+import @firescript/std.io.println;
+import imported_types_provider;
+import imported_types_provider.{Mode as Power, Mid as Middle, pick as choose};
+
+class Sub from Middle {
+    public fn Sub(&mut this) { this.super(1); }
+}
+
+x: Power = Power.On;
+println(flip(x) == Power.Off);
+s: Sub = new Sub();
+println(s.show());
+y: Middle = new Middle(2);
+println(y.show());
+println(choose<Power>(x, Power.Off) == Power.On);
+match (x) {
+    Power.On -> println("on"),
+    Power.Off -> println("off"),
+}
+println(makeShape() == Shape.Circle(7));
+
+/* EXPECT
+true
+id 1
+id 2
+true
+on
+true
+*/

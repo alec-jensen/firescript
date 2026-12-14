@@ -1533,6 +1533,9 @@ class TypeSystemMixin(StatementsMixin):
                 node_type_str = target_type
                 node.return_type = target_type
 
+        elif node.node_type == NodeTypes.ENUM_VARIANT_CONSTRUCT:
+            node_type_str = getattr(node, "class_name", None)
+
         elif node.node_type == NodeTypes.FUNCTION_CALL:
             # Basic check for built-ins
             func_name = node.name
@@ -1833,10 +1836,11 @@ class TypeSystemMixin(StatementsMixin):
                 return None
 
             # Validate constructor exists on base
-            if super_class not in self.user_methods or super_class not in self.user_methods[super_class]:
+            base_methods = self.user_methods.get(super_class, self.imported_classes.get(super_class, {}))
+            if super_class not in base_methods:
                 self.invalid_type_error(f"No constructor defined for base type '{super_class}'", node.token)
                 return None
-            sig = self.user_methods[super_class][super_class]
+            sig = base_methods[super_class]
             expected_params = sig.get("params", [])
             if len(child_types) != len(expected_params):
                 self.invalid_type_error(
@@ -1966,6 +1970,12 @@ class TypeSystemMixin(StatementsMixin):
             base_ctor_name = class_name.split("<", 1)[0]
             class_methods = self.user_methods.get(class_name, {})
             sig = class_methods.get(class_name) or class_methods.get(base_ctor_name)
+            if sig is None and base_ctor_name in self.imported_classes:
+                sig = self.imported_classes[base_ctor_name].get(base_ctor_name)
+                if sig is None or "<" in class_name:
+                    # Checked after the merge (semantic_analyzer.py).
+                    node.return_type = class_name
+                    return class_name
             if sig is None:
                 self.invalid_type_error(f"No constructor defined for type '{class_name}'", node.token)
                 return None

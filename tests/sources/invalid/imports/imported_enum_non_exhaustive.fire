@@ -1,0 +1,5 @@
+import imported_types_provider.Mode;
+x: Mode = Mode.On;
+match (x) {  //~ ERROR FS-SEM-0001 @1
+    Mode.On -> 1,
+}

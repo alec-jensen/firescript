@@ -1,0 +1,22 @@
+// A variant written directly as a constructor or method argument was reported as
+// "expected Mode, got None".
+import @firescript/std.io.println;
+import @firescript/std.collections.Set;
+
+enum Mode { On, Off }
+
+class Holder {
+    public mode: Mode;
+    public fn Holder(&mut this, mode: Mode) { this.mode = mode; }
+}
+
+h: Holder = new Holder(Mode.Off);
+println(h.mode == Mode.Off);
+seen: Set<Mode> = new Set<Mode>();
+seen.add(Mode.On);
+println(seen.size());
+
+/* EXPECT
+true
+1
+*/

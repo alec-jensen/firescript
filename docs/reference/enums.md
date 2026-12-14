@@ -12,7 +12,7 @@ enum Color {
 }
 ```
 
-Variants are separated by commas. A trailing comma and comments between or after variants are allowed. An enum can be exported from a module with `export enum Name { ... }`.
+Variants are separated by commas. A trailing comma and comments between or after variants are allowed. An enum can be exported from a module with `export enum Name { ... }` and imported like any other symbol (see [Imports](imports.md)).
 
 ## Variants with Payloads [IMPLEMENTED]
 

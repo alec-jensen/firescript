@@ -466,6 +466,7 @@ Each heading below is a directory under `tests/sources/`.
 - **enum_owned_payload_drop.fire** - Owned payload data (a `string` field, and a class field elsewhere) is dropped correctly when the active variant goes out of scope; the destructor is tag-dispatched so only the active variant's owned fields are ever freed (never a different variant's, since payload storage is shared/overlapping). Also covers a class with an owned-enum-typed field, and 5000 construct/match/drop cycles as a leak/double-free sanity check.
 - **enum_field_in_class_drop.fire** - Regression: an owned identifier (a class instance) passed as an enum variant's payload argument (`Slot.Holds(b)`) must be moved into the payload, not also auto-dropped at its own scope exit. Covers both a plain owned field (`Holder.note: Note`) and a nested owned-class-inside-enum-inside-class field (`Shelf.slot: Slot` where `Slot.Holds` carries a `Box`), verifying the payload's data survives to the point it's read via `match`.
 - **enum_owned_payload_no_destructor_needed.fire** - Companion to `enum_owned_payload_drop.fire`: an owned-class payload field whose class has *no* owned fields of its own (`class_needs_destructor` is False for it), so the enum's generated destructor must free it directly via `fs_rt_free` instead of calling a nested per-class destructor.
+- **enums_regression_variant_argument.fire** - A variant written directly as a constructor or method argument
 
 ### `match/`
 - **match_statement_basic.fire** - Statement-form `match` over a tag-only enum with per-arm print side effects
@@ -693,6 +694,11 @@ Split from a single `array_operations_comprehensive.fire` into per-behavior file
 - **identifiers_keyword_prefix.fire** - Regression: an identifier starting with a keyword-like literal token as a prefix (`false_flag`, `true_flag`, `nullable_count`) lexes as a single `IDENTIFIER`, not the literal token (`true`/`false`/`null`) followed by a stray remainder identifier (see `firescript/lexer.py`'s `BOOLEAN_LITERAL`/`NULL_LITERAL`/`VOID_LITERAL` patterns, which were missing the trailing `\b` word boundary every other keyword pattern has)
 
 ### `imports/`
+- **imported_enums.fire** - Regression (FS-13): an imported `export enum` (tag-only and data variants): construction, `match`, `==`/`equals`, `hash`, copy/move, `Set`/`HashMap`/`ArrayList`/`Option` type arguments, imported class fields, inferred and explicit generic calls, and an exported function using a private enum
+- **imported_classes.fire** - Regression (FS-13): `new` on an imported class, inheriting from one (inherited methods using the module's private base class and helper), imported generic class construction and static calls, and the statement form `pick<Item>(item, item);`
+- **imported_type_aliases.fire** - Imported classes and enums renamed with `as`, and reached through a whole-module import
+- **imported_types_provider.fire** - Helper for the three tests above
+- `invalid/imports/imported_*.fire` - Diagnostics for imported types: private enum (FS-IMP-0004), enum used without import (FS-IMP-0006), unknown variant, wrong variant arity, non-exhaustive match, copying a move-only enum, wrong imported constructor and `this.super` arguments (helper `invalid/imports/imported_types_provider.fire`)
 - **imports_multi.fire** - Multiple symbol imports (merges `math_utils` and `string_utils`)
 - **imports_symbols.fire** - Specific symbol imports (`utils`)
 - **imports_wildcard.fire** - Wildcard imports (`utils.*`)

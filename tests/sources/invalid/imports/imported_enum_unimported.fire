@@ -1,0 +1,2 @@
+import imported_types_provider.current;
+ok: bool = current() == Mode.On;  //~ ERROR FS-IMP-0006 @25

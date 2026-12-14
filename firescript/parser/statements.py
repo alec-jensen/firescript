@@ -617,7 +617,14 @@ class StatementsMixin(ExpressionsMixin):
                 next_token
                 and next_token.type == "LESS_THAN"
                 and token_type == "IDENTIFIER"
-                and self.current_token.value in self.generic_functions
+                and (
+                    self.current_token.value in self.generic_functions
+                    # One that may come from an import: `name<T>(...)` or `Name<T>.make(...)`.
+                    or (
+                        self.defer_undefined_identifiers
+                        and self._looks_like_generic_call_statement()
+                    )
+                )
             ):
                 # A standalone generic *function* call statement, e.g.
                 # fs_rt_array_copy<int32>(&dst, &src, n); -- parse via the

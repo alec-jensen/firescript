@@ -1,0 +1,1 @@
+import imported_types_provider.Secret;  //~ ERROR FS-IMP-0004 @32

@@ -299,7 +299,7 @@ class ExpressionsMixin(ParserBase):
             # Generic class constructor: new Pair<int32, string>(args)
             composite_class_name: Optional[str] = None
             if (
-                cls_tok.value in self.generic_class_templates
+                (cls_tok.value in self.generic_class_templates or cls_tok.value in self.imported_classes)
                 and self.current_token
                 and self.current_token.type == "LESS_THAN"
             ):
@@ -308,7 +308,7 @@ class ExpressionsMixin(ParserBase):
                     return None
                 composite_class_name = self._register_generic_class_instance(cls_tok.value, type_args, cls_tok)
             else:
-                if cls_tok.value not in self.user_types:
+                if cls_tok.value not in self.user_types and cls_tok.value not in self.imported_classes:
                     self.invalid_expression_error(f"Unknown type '{cls_tok.value}' in constructor", cls_tok)
             if not self.consume("OPEN_PAREN"):
                 self.expected_token_error("'(' after constructor type", self.current_token)
@@ -664,10 +664,11 @@ class ExpressionsMixin(ParserBase):
                         self.consume("OPEN_PAREN")
                         arguments = self._parse_argument_list()
                         node = ASTNode(NodeTypes.FUNCTION_CALL, token, composite_name, arguments, token.index)
-                        node.return_type = composite_name
-                        # The name may be a generic function from another
-                        # module, not a class: the semantic analyzer decides
-                        # once the imports are merged.
+                        # A name that is not an imported class is most likely a
+                        # generic function from another module: the semantic
+                        # analyzer decides, and types it, once the imports are
+                        # merged.
+                        node.return_type = composite_name if token.value in self.imported_classes else None
                         node.deferred_generic = True
                         continue
                     else:

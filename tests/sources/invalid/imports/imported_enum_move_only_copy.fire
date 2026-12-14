@@ -1,0 +1,3 @@
+import imported_types_provider.Holding;
+a: Holding = Holding.Empty;
+b: Holding = a.copy();  //~ ERROR FS-VAL-0001 @16

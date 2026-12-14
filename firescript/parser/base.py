@@ -236,12 +236,29 @@ class ParserBase:
         # yet; this is consulted alongside that check wherever composite
         # generic-instantiation syntax (Name<Args>) is recognized.
         self._current_generic_class_name: Optional[str] = None
+        # Imported classes (name -> method signatures), seeded for parsing by
+        # imports.seed_parser.
+        self.imported_classes: dict[str, dict] = {}
         # Generic class tracking: template name -> AST node / type param list
         self.generic_class_templates: dict[str, ASTNode] = {}
         self.generic_class_params: dict[str, list[str]] = {}
         
         # Custom type constraint aliases: constraint_name -> type_union_string
         self.constraint_aliases: dict[str, str] = {}
+
+    def withdraw_imported_classes(self) -> None:
+        """Forget what was registered about imported classes so that parsing could
+        succeed. The type check leaves their uses to the checks that run on the
+        merged modules."""
+        local = {c.name for c in self.ast.children if c.node_type == NodeTypes.CLASS_DEFINITION}
+        names = set(self.imported_classes) - local
+        for registry in (
+            self.user_classes, self.user_methods, self.user_class_bases,
+            self._class_field_nodes, self._class_method_nodes,
+        ):
+            for key in [k for k in registry if k.split("<", 1)[0] in names]:
+                del registry[key]
+        self.user_types -= {t for t in self.user_types if t.split("<", 1)[0] in names}
 
     def _current_class_context(self) -> tuple[Optional[str], bool, Optional[str]]:
         if not self._class_context_stack:
@@ -517,6 +534,19 @@ class ParserBase:
                 return -1  # hit a statement boundary — can't be a type param list
             i += 1
         return -1
+
+    def _looks_like_generic_call_statement(self) -> bool:
+        """Lookahead: current token is a name followed by '<'. True for
+        ``name<TYPE_ARGS>(`` and ``Name<TYPE_ARGS>.method(``."""
+        start_idx, start_token = self._token_idx, self.current_token
+        self.advance()
+        after = self.peek(1)
+        if after is None or after.type == "GREATER_THAN":
+            found = False
+        else:
+            found = self._looks_like_generic_constructor_call() or self._looks_like_generic_type_method_call()
+        self._token_idx, self.current_token = start_idx, start_token
+        return found
 
     def _looks_like_generic_constructor_call(self) -> bool:
         """Lookahead: current token is '<'.

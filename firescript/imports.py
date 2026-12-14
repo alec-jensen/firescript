@@ -70,8 +70,10 @@ def _rewrite_symbol_aliases(node: ASTNode, alias_map: Dict[str, str]) -> None:
     if not alias_map:
         return
     if node.node_type in (NodeTypes.FUNCTION_CALL, NodeTypes.IDENTIFIER, NodeTypes.CONSTRUCTOR_CALL):
-        if node.name in alias_map:
-            node.name = alias_map[node.name]
+        # (`alias<int32>(x)` parsed as one name.)
+        base, angle, type_args = node.name.partition("<")
+        if base in alias_map:
+            node.name = alias_map[base] + angle + type_args
     for child in getattr(node, "children", []) or []:
         _rewrite_symbol_aliases(child, alias_map)
 
@@ -99,9 +101,134 @@ class Module:
     source_text: str = ""
     imports: List[ImportSpec] = field(init=False)
     exports: Dict[str, ASTNode] = field(default_factory=dict)
+    # The parser that produced `ast`; its registries seed importing files.
+    parser: Optional[Parser] = None
 
     def __post_init__(self) -> None:
         self.imports = list(iter_imports(self.ast))
+
+
+def scan_imports(tokens: list, source_text: str, filename: str) -> List[Tuple[ImportSpec, int, int]]:
+    """The top-level import statements of a token stream, read before the file
+    itself is parsed: (spec, first token index, index after the statement).
+    Malformed statements are left for the real parse to report."""
+    found: List[Tuple[ImportSpec, int, int]] = []
+    scanner = Parser(tokens, source_text, filename)
+    # Reporting logs at once, so the scan must not report: the real parse will.
+    failures: List[object] = []
+    scanner.report_error = lambda *args, **kwargs: failures.append(None)
+    depth = 0
+    for index, token in enumerate(tokens):
+        if token.type == "OPEN_BRACE":
+            depth += 1
+        elif token.type == "CLOSE_BRACE":
+            depth -= 1
+        if token.type != "IMPORT" or depth != 0:
+            continue
+        scanner._token_idx = index
+        scanner.current_token = token
+        failure_count = len(failures)
+        node = scanner._parse_import()
+        if node is None or len(failures) != failure_count:
+            continue
+        end = scanner._token_idx if scanner.current_token is not None else len(tokens)
+        for spec in iter_imports(ASTNode(NodeTypes.ROOT, None, "program", [node], 0)):
+            found.append((spec, index, end))
+    return found
+
+
+def _import_names(spec: ImportSpec, module: "Module") -> List[Tuple[str, str]]:
+    """(exported name, local name) for everything `spec` brings into scope."""
+    if spec.kind != "symbols":
+        return [(name, name) for name in module.exports]
+    return [
+        (sym["name"], sym.get("alias") or sym["name"])
+        for sym in spec.symbols
+        if sym.get("name") in module.exports
+    ]
+
+
+def rename_type_aliases(
+    tokens: list, imported: List[Tuple[ImportSpec, int, int]], modules: List[Optional["Module"]]
+) -> None:
+    """Spell every use of a class or enum imported `as` another name with its real
+    name, before parsing: type names live in type strings all over the AST, and
+    everything downstream looks them up by the name they were declared with."""
+    renames: Dict[str, str] = {}
+    for (spec, _start, _end), module in zip(imported, modules):
+        if module is None:
+            continue
+        for name, local in _import_names(spec, module):
+            if local != name and module.exports[name].node_type in (
+                NodeTypes.CLASS_DEFINITION,
+                NodeTypes.ENUM_DEFINITION,
+            ):
+                renames[local] = name
+    if not renames:
+        return
+    in_import = {i for _spec, start, end in imported for i in range(start, end)}
+    previous = None
+    for index, token in enumerate(tokens):
+        if (
+            token.type == "IDENTIFIER"
+            and token.value in renames
+            and index not in in_import
+            and (previous is None or previous.type != "DOT")
+        ):
+            token.value = renames[token.value]
+        previous = token
+
+
+_CLASS_REGISTRIES = (
+    "user_classes",
+    "user_methods",
+    "user_class_bases",
+    "_class_field_nodes",
+    "_class_method_nodes",
+)
+
+
+def seed_parser(
+    parser: Parser, imported: List[Tuple[ImportSpec, int, int]], modules: List[Optional["Module"]]
+) -> None:
+    """Register the classes and enums a file imports with its parser, as if they
+    had been declared there, so constructors, inheritance and enum variants are
+    understood while the file is parsed. The class entries are withdrawn again
+    before the parser's type check (Parser.withdraw_imported_classes): uses of
+    an imported class are checked after the modules are merged."""
+    for (spec, _start, _end), module in zip(imported, modules):
+        if module is None or module.parser is None:
+            continue
+        source = module.parser
+        for name, _local in _import_names(spec, module):
+            node = module.exports[name]
+            if node.node_type == NodeTypes.ENUM_DEFINITION:
+                parser.user_types.add(name)
+                parser.user_enums[name] = source.user_enums[name]
+            elif node.node_type == NodeTypes.CLASS_DEFINITION:
+                parser.imported_classes[name] = source.user_methods.get(name, {})
+                if name in source.generic_class_templates:
+                    # Instances of an imported generic class are only checked
+                    # after the merge; its name is all the parser needs.
+                    continue
+                for registry in _CLASS_REGISTRIES:
+                    values = getattr(source, registry)
+                    if name in values:
+                        getattr(parser, registry)[name] = values[name]
+                if name in source.user_types:
+                    parser.user_types.add(name)
+
+
+def _mark_origin(node: ASTNode, path: str) -> None:
+    """Remember which file a node of an imported module was written in. A class
+    that inherits from an imported one gets copies of its methods, which keep
+    belonging to the base's file."""
+    node.origin_file = path
+    for child in getattr(node, "children", []) or []:
+        if child is not None:
+            _mark_origin(child, path)
+    for proto in getattr(node, "prototypes", []) or []:
+        _mark_origin(proto, path)
 
 
 class ModuleResolver:
@@ -111,6 +238,8 @@ class ModuleResolver:
             import_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.import_root = os.path.abspath(import_root)
         self.modules: Dict[str, Module] = {}
+        self._parsers: Dict[str, Parser] = {}
+        self._load_stack: List[str] = []
         # Store the firescript package directory for @firescript/ imports
         self.firescript_root = os.path.dirname(os.path.abspath(__file__))
 
@@ -150,14 +279,22 @@ class ModuleResolver:
         return no_ext.replace(os.sep, ".")
 
     def parse_file(self, file_path: str) -> tuple[ASTNode, str]:
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                file_content = f.read()
-        except FileNotFoundError:
-            raise FileNotFoundError(file_path)
-        lexer = Lexer(file_content)
-        tokens = lexer.tokenize()
+        with open(file_path, "r", encoding="utf-8") as f:
+            file_content = f.read()
+        tokens = Lexer(file_content).tokenize()
+        imported = scan_imports(tokens, file_content, safe_relpath(file_path))
+        # Imported modules are parsed first: their exports seed this file's parser.
+        dotted = self._load_stack[-1] if self._load_stack else self.path_to_dotted(file_path)
+        dependencies: List[Optional[Module]] = []
+        for spec, _start, _end in imported:
+            base = spec.module_path
+            if spec.kind == "external" or not base or base.startswith("."):
+                dependencies.append(None)  # rejected by _load_module
+                continue
+            dependencies.append(self._load_module(self.dependency_dotted(dotted, base), self._load_stack))
+        rename_type_aliases(tokens, imported, dependencies)
         parser = Parser(tokens, file_content, safe_relpath(file_path))
+        seed_parser(parser, imported, dependencies)
         ast = parser.parse()
         if parser.errors:
             # Surface the first parser error to the caller
@@ -165,12 +302,13 @@ class ModuleResolver:
             raise RuntimeError(
                 f"Parse error in {file_path}: {err.message} at {err.line}:{err.column}"
             )
+        self._parsers[file_path] = parser
         return ast, file_content
 
     def collect_exports(self, mod: Module) -> Dict[str, ASTNode]:
         exports: Dict[str, ASTNode] = {}
         for c in mod.ast.children:
-            if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION) and bool(getattr(c, "is_exported", False)):
+            if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION) and bool(getattr(c, "is_exported", False)):
                 exports[c.name] = c
         return exports
 
@@ -205,34 +343,41 @@ class ModuleResolver:
             err = ImportNotFoundError(module=f"{dotted} (looked in {path})")
             raise ImportNotFoundException(err)
 
+        # The cycle check above needs this module on the stack while parse_file
+        # loads its dependencies.
+        outer_stack = self._load_stack
+        self._load_stack = load_stack
+        load_stack.append(dotted)
         ast, source_text = self.parse_file(path)
-        mod = Module(dotted, path, ast, source_text)
+        self._load_stack = outer_stack
+        _mark_origin(ast, path)
+        mod = Module(dotted, path, ast, source_text, parser=self._parsers.get(path))
         apply_symbol_aliases(mod)
         self.modules[dotted] = mod
 
         # Resolve dependencies (DFS)
-        load_stack.append(dotted)
         for imp in mod.imports:
             if imp.kind == "external":
                 raise RuntimeError(f"External packages are not supported: {imp.module_path}")
             base = imp.module_path
             if not base or base.startswith("."):
                 raise RuntimeError(f"Relative imports are not supported: {base}")
-            # For stdlib modules, try resolving the import relative to the module's
-            # own package before falling back to an absolute lookup.
-            dep_dotted = base
-            pkg = self._stdlib_package_for(dotted)
-            if pkg is not None and not base.startswith("firescript."):
-                candidate = pkg + "." + base
-                candidate_path = self.dotted_to_path(candidate)
-                if os.path.isfile(candidate_path):
-                    dep_dotted = candidate
-            self._load_module(dep_dotted, load_stack)
+            self._load_module(self.dependency_dotted(dotted, base), load_stack)
         load_stack.pop()
 
-        # Collect exports after dependencies (optional for now)
         mod.exports = self.collect_exports(mod)
         return mod
+
+    def dependency_dotted(self, dotted: str, base: str) -> str:
+        """The module `import base` names inside module `dotted`."""
+        # For stdlib modules, try resolving the import relative to the module's
+        # own package before falling back to an absolute lookup.
+        pkg = self._stdlib_package_for(dotted)
+        if pkg is not None and not base.startswith("firescript."):
+            candidate = pkg + "." + base
+            if os.path.isfile(self.dotted_to_path(candidate)):
+                return candidate
+        return base
 
     def resolve_for_entry(self, entry_file: str) -> Tuple[Module, List[Module]]:
         # Derive entry module dotted name from file path
@@ -270,6 +415,7 @@ _REFERENCE_DEFINITIONS = (
     NodeTypes.FUNCTION_DEFINITION,
     NodeTypes.GENERATOR_DEFINITION,
     NodeTypes.CLASS_DEFINITION,
+    NodeTypes.ENUM_DEFINITION,
     NodeTypes.INTERFACE_DEFINITION,
     NodeTypes.VARIABLE_DECLARATION,
 )
@@ -328,6 +474,7 @@ def find_unimported_references(
 
     type_params: set[str] = set()
     found: Dict[str, Tuple[ASTNode, str]] = {}
+    enums = {c.name for c in root.children or [] if c.node_type == NodeTypes.ENUM_DEFINITION}
 
     def note(name: str, node: ASTNode) -> None:
         if name in defined_elsewhere and name not in visible and name not in type_params:
@@ -348,8 +495,13 @@ def find_unimported_references(
         nt = node.node_type
         if nt in (NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL):
             note(node.name.split("<", 1)[0], node)
-        elif nt == NodeTypes.TYPE_METHOD_CALL:
+        elif nt in (NodeTypes.TYPE_METHOD_CALL, NodeTypes.ENUM_VARIANT_CONSTRUCT):
             note((getattr(node, "class_name", None) or "").split("<", 1)[0], node)
+        elif nt == NodeTypes.MATCH_ARM:
+            note(getattr(node, "enum_name", None) or "", node)
+        elif nt == NodeTypes.IDENTIFIER and node.name in enums:
+            # `Mode.On` of an enum this file never imported parses as a field access.
+            note(node.name, node)
         elif nt in (NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER, NodeTypes.CLASS_FIELD):
             note_type(node.var_type, node)
         elif nt in (
@@ -373,7 +525,8 @@ def find_unimported_references(
             for ref in getattr(node, "from_interfaces", None) or []:
                 note_type(ref, node)
         for child in node.children or []:
-            if child is not None:
+            # (Methods inherited from an imported class belong to its file.)
+            if child is not None and getattr(child, "source_file", entry.path) == entry.path:
                 walk(child)
 
     for child in root.children or []:
@@ -527,7 +680,7 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
 
     def annotate_source_file(node: ASTNode, source_file: str):
         """Recursively annotate all nodes in a tree with their source file"""
-        setattr(node, "source_file", source_file)
+        setattr(node, "source_file", getattr(node, "origin_file", source_file))
         for child in getattr(node, "children", []) or []:
             annotate_source_file(child, source_file)
         # Interface prototypes live beside `children`, not in it.
@@ -556,20 +709,38 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
         seen[name] = node
         seen_module[name] = module_by_path.get(source_file, source_file)
 
-    def collect_called_function_names(node: ASTNode) -> list[str]:
+    def collect_referenced_names(node: ASTNode) -> Tuple[list, list]:
+        """(called function names, referenced type names) of a definition."""
         # First-encounter order (not a set) so the merged AST is deterministic.
-        names: dict[str, None] = {}
+        calls: dict[str, None] = {}
+        types: dict[str, None] = {}
+
+        def note_types(text) -> None:
+            if isinstance(text, str):
+                types.update(dict.fromkeys(_TYPE_NAME.findall(text)))
 
         def walk(n: ASTNode):
-            if getattr(n, "node_type", None) == NodeTypes.FUNCTION_CALL:
+            nt = getattr(n, "node_type", None)
+            if nt == NodeTypes.FUNCTION_CALL:
                 fn = getattr(n, "name", None)
                 if isinstance(fn, str) and fn:
-                    names.setdefault(fn)
+                    calls.setdefault(fn)
+                    # `Point(1)` and `Box<int32>(1)` construct a class.
+                    note_types(fn)
+            elif nt == NodeTypes.CONSTRUCTOR_CALL:
+                note_types(n.name)
+            for attr in ("var_type", "return_type", "base_class", "class_name", "enum_name"):
+                note_types(getattr(n, attr, None))
+            for type_arg in getattr(n, "type_args", None) or []:
+                note_types(type_arg)
+            for _field, payload_type in getattr(n, "payload_fields", None) or []:
+                note_types(payload_type)
             for ch in getattr(n, "children", []) or []:
-                walk(ch)
+                if ch is not None:
+                    walk(ch)
 
         walk(node)
-        return list(names)
+        return list(calls), list(types)
 
     # Add exports from all modules in topo order (dependencies first)
     for mod in ordered:
@@ -587,7 +758,7 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
                 root.children.append(child)
         top_level_by_name: Dict[str, ASTNode] = {}
         for child in mod.ast.children:
-            if child.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
+            if child.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
                 child_name = getattr(child, "name", None)
                 if child_name:
                     top_level_by_name[child_name] = child
@@ -605,28 +776,21 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
                 return
 
             resolving_for_module.add(symbol_name)
-            if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION):
-                deps = collect_called_function_names(node)
-                for dep_name in deps:
-                    if dep_name in top_level_by_name:
-                        append_symbol_with_deps(dep_name)
-            elif node.node_type == NodeTypes.CLASS_DEFINITION:
-                # Exported classes may call private top-level helpers from methods.
-                for class_child in node.children or []:
-                    if class_child.node_type != NodeTypes.CLASS_METHOD_DEFINITION:
-                        continue
-                    deps = collect_called_function_names(class_child)
-                    for dep_name in deps:
-                        if dep_name in top_level_by_name:
-                            append_symbol_with_deps(dep_name)
+            calls, types = collect_referenced_names(node)
+            # A definition may use private helpers, classes and enums of its module.
+            for dep_name in calls:
+                append_symbol_with_deps(dep_name)
+            for dep_name in types:
+                dep = top_level_by_name.get(dep_name)
+                if dep is not None and dep.node_type in (NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION):
+                    append_symbol_with_deps(dep_name)
             resolving_for_module.remove(symbol_name)
 
             append_export(node, mod.path)
             emitted_for_module.add(symbol_name)
 
         for export_name, node in mod.exports.items():
-            if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
-                append_symbol_with_deps(export_name)
+            append_symbol_with_deps(export_name)
 
     # Read entry module source for error reporting
     cache_source_text(entry.path, entry.source_text)
@@ -638,7 +802,7 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
         # Annotate entry nodes with source file
         annotate_source_file(c, entry.path)
         # Prevent duplicate symbol definitions when an import pulled in a symbol with same name
-        if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
+        if c.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION, NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION, NodeTypes.INTERFACE_DEFINITION, NodeTypes.VARIABLE_DECLARATION):
             if getattr(c, "name", None) in seen:
                 conflicts.append({
                     "symbol": c.name,

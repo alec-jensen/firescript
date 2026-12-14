@@ -1,0 +1,58 @@
+//@ helper
+// Provider for imported_enums.fire, imported_classes.fire and imported_type_aliases.fire.
+
+enum Secret { Hidden, Shown }
+
+export enum Mode { On, Off }
+
+export enum Shape {
+    Circle(radius: int32),
+    Rect(w: int32, h: int32),
+    Named(label: string),
+}
+
+export fn flip(m: Mode) -> Mode {
+    return match (m) {
+        Mode.On -> Mode.Off,
+        Mode.Off -> Mode.On,
+    };
+}
+
+export fn secretName() -> string {
+    s: Secret = Secret.Hidden;
+    return match (s) { Secret.Hidden -> "hidden", Secret.Shown -> "shown" };
+}
+
+export fn makeShape() -> Shape {
+    return Shape.Circle(7);
+}
+
+export class Holder {
+    public mode: Mode;
+    public fn Holder(&mut this, mode: Mode) { this.mode = mode; }
+}
+
+export class Box<T> {
+    public value: T;
+    public fn Box(&mut this, value: T) { this.value = value; }
+    public fn get(&this) -> T { return this.value; }
+    public static fn of(value: T) -> Box<T> { return Box<T>(value); }
+}
+
+class Base {
+    protected id: int32;
+    protected tag: string;
+    public fn Base(&mut this, id: int32) {
+        this.id = id;
+        this.tag = "base";
+    }
+    public fn show(&this) -> string { return label(this.id); }
+}
+
+fn label(x: int32) -> string { return "id " + (x as string); }
+
+export class Mid from Base {
+    public fn Mid(&mut this, id: int32) { this.super(id); }
+}
+
+export fn pick<T>(a: T, b: T) -> T { return a; }

@@ -1,0 +1,79 @@
+// Regression (FS-13): `export enum` could not be imported. Imported enums behave like local ones.
+import @firescript/std.io.println;
+import @firescript/std.types.Option;
+import @firescript/std.collections.{ArrayList, Set, HashMap};
+import imported_types_provider.{Mode, Shape, Holder, Box, flip, makeShape, secretName, pick};
+
+fn describe(&s: Shape) -> string {
+    return match (s) {
+        Shape.Circle(radius) -> "circle " + (radius as string),
+        Shape.Rect(w, h) -> "rect " + ((w * h) as string),
+        Shape.Named(label) -> label,
+    };
+}
+
+m: Mode = Mode.On;
+println(flip(m) == Mode.Off);
+println(m.equals(Mode.On));
+println(m != flip(m));
+same: Mode = Mode.On;
+println(m.hash() == same.hash());
+
+a: Shape = Shape.Rect(2, 3);
+b: Shape = Shape.Named("n" + "amed");
+c: Shape = makeShape();
+println(describe(a));
+println(describe(b));
+println(describe(c));
+println(a == c);
+d: Shape = b.copy();
+e: Shape = move b;
+println(describe(d));
+println(describe(e));
+
+set: Set<Mode> = new Set<Mode>();
+set.add(Mode.On);
+set.add(Mode.On);
+println(set.size());
+
+map: HashMap<Mode, int32> = new HashMap<Mode, int32>();
+map.set(Mode.Off, 4);
+println(map.has(Mode.Off));
+
+list: ArrayList<Mode> = new ArrayList<Mode>();
+list.add(Mode.Off);
+println(list.contains(Mode.Off));
+
+o: Option<Mode> = Option<Mode>.Some(Mode.On);
+println(o.isSome());
+
+h: Holder = new Holder(Mode.Off);
+println(h.mode == Mode.Off);
+bx: Box<Mode> = new Box<Mode>(Mode.On);
+println(bx.get() == Mode.On);
+
+println(pick(Mode.Off, Mode.On) == Mode.Off);
+println(pick<Mode>(Mode.On, Mode.Off) == Mode.On);
+println(secretName());
+
+/* EXPECT
+true
+true
+true
+true
+rect 6
+named
+circle 7
+false
+named
+named
+1
+true
+true
+true
+true
+true
+true
+true
+hidden
+*/

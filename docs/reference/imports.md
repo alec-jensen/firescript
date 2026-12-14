@@ -67,6 +67,10 @@ import @firescript/std.math.*
 import @firescript/std.math.sqrt as squareRoot
 ```
 
+### Imported classes, enums and generics [IMPLEMENTED]
+
+An exported class, enum or generic function is used like a local one: construct it (`new Animal("rex")`, `Mode.On`), inherit from it (`class Dog from Animal`), `match` on it and write type arguments (`identity<Animal>(a)`). A class or enum imported with `as` is the same type under another name. Only the names you import are visible: a private enum or class of a module cannot be imported (`FS-IMP-0004`), though the module's exported definitions can use it.
+
 ## Paths and Resolution
 
 The project root is the base for all import paths. It is the folder containing the entry point of the program (e.g., `src/main.fire`). The compiler resolves import paths from this root.

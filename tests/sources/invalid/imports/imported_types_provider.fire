@@ -1,0 +1,18 @@
+//@ helper
+enum Secret { Hidden, Shown }
+
+export enum Mode { On, Off }
+
+unique class Resource {
+    public v: int32;
+    public fn Resource(&mut this) { this.v = 1; }
+}
+
+export enum Holding { Has(r: Resource), Empty }
+
+export fn current() -> Mode { return Mode.On; }
+
+export class Animal {
+    public name: string;
+    public fn Animal(&mut this) { this.name = "a"; }
+}

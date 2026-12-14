@@ -1240,6 +1240,7 @@ class DeclarationsMixin(TypeSystemMixin):
                             self.consume("SEMICOLON")
 
         logging.debug("Resolving variable types...")
+        self.withdraw_imported_classes()
         self.resolve_variable_types(self.ast)
         logging.debug("Variable type resolution finished.")
 

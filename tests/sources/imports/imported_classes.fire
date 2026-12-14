@@ -1,0 +1,49 @@
+// Regression (FS-13): `new` on an imported class, inheriting from one, and an explicit
+// type argument on a call of an imported generic function.
+import @firescript/std.io.println;
+import imported_types_provider.{Mode, Holder, Box, Mid, pick};
+
+class Leaf from Mid {
+    public fn Leaf(&mut this) { this.super(42); }
+    public fn next(&this) -> int32 { return this.id + 1; }
+}
+
+class Item {
+    public v: int32;
+    public fn Item(&mut this, v: int32) { this.v = v; }
+}
+
+h: Holder = new Holder(Mode.On);
+println(h.mode == Mode.On);
+p: Holder = Holder(Mode.Off);
+println(p.mode == Mode.Off);
+
+mid: Mid = new Mid(1);
+println(mid.show());
+leaf: Leaf = new Leaf();
+println(leaf.show());
+println(leaf.next());
+
+boxed: Box<int32> = Box<int32>.of(9);
+println(boxed.value);
+other: Box<int32> = Box<int32>(10);
+println(other.get());
+
+item: Item = new Item(3);
+copied: Item = pick<Item>(item, item);
+println(copied.v);
+pick<Item>(item, item);
+q: int32 = pick(5, 6);
+println(q);
+
+/* EXPECT
+true
+true
+id 1
+id 42
+43
+9
+10
+3
+5
+*/
