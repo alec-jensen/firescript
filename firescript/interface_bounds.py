@@ -44,6 +44,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from builtin_interfaces import EQUATABLE_PRIMITIVES, HASHABLE_PRIMITIVES
 from enums import NodeTypes
 from errors import (
+    MethodNotFoundError,
     InvalidBoundError,
     InvalidOperatorError,
     InvalidTypeError,
@@ -588,31 +589,105 @@ class BoundsMixin:
                     InvalidOperatorError(operator=node.name, type_name=lt, source_file=sf), index, sf
                 )
 
-    # -- `x.hash()` on a built-in value type or an enum (lib.eq.2) --------------------------
+    # -- method calls on a built-in value type, an enum or an array (lib.eq.1, lib.eq.2) ------
 
-    def _check_builtin_hash(self, node, receiver_type: str, receiver_is_array: bool) -> bool:
-        """`x.hash()` where `x` is not a class or a type parameter: mark the node (lowered to
-        the compiler's hash of the value) or report a type that is not Hashable. Returns
-        False when the receiver is a class (or unknown), so the ordinary method path applies."""
+    def _check_builtin_value_call(self, node, receiver_type: str, receiver_is_array: bool) -> bool:
+        """`x.method(...)` where `x` is not a class or a type parameter. `equals` is rewritten
+        to `x == y`, `hash` is marked (lowered to the compiler's hash of the value), and a
+        method the type lacks is reported. Returns False when the ordinary method path
+        applies: a class or unknown receiver, or a string or array builtin method."""
         t = receiver_type[:-1] if receiver_type.endswith("?") else receiver_type
-        is_array = receiver_is_array or t.endswith("[]")
+        if receiver_is_array and not t.endswith("[]"):
+            t = f"{t}[]"
+        is_array = t.endswith("[]")
         base = self._split_type_args(t)[0]
         if not is_array and base not in EQUATABLE_PRIMITIVES and base not in self.enum_variants:
             return False
-        if is_array or not self._type_implements(t, "Hashable", ()):
-            shown = f"{t}[]" if receiver_is_array else t
+        name = node.name
+        if name not in ("equals", "hash", "copy"):
+            family = "array" if is_array else ("string" if t == "string" else None)
+            if family and self._builtin_method_sig(family, name) is not None:
+                return False
+            if self.check_references:
+                self._bounds_report(
+                    MethodNotFoundError(type_name=t, method_name=name, source_file=self._bounds_source_file()),
+                    node,
+                )
+            return True
+        iface = {"equals": "Equatable", "hash": "Hashable"}.get(name)
+        if iface and (is_array or not self._type_implements(t, iface, ())):
             self._bounds_report(
                 UnsatisfiedBoundError(
-                    detail=f"Type '{shown}' does not implement interface 'Hashable', which 'hash' needs",
-                    source_file=getattr(self._bounds_current_fn(), "source_file", None) or self.source_file,
+                    detail=f"Type '{t}' does not implement interface '{iface}', which '{name}' needs",
+                    source_file=self._bounds_source_file(),
                 ),
                 node,
             )
             return True
-        node.is_builtin_hash = True
-        node.hash_type = t
-        node.return_type = "int64"
+        expected = 1 if name == "equals" else 0
+        args = node.children[1:]
+        if len(args) != expected:
+            self._invalid_type(
+                f"Method '{name}' for '{t}' expected {expected} args, got {len(args)}", node
+            )
+        elif name == "hash":
+            node.is_builtin_hash = True
+            node.hash_type = t
+            node.return_type = "int64"
+        elif name == "equals":
+            self._rewrite_builtin_equals(node, t, args[0])
         return True
+
+    def _value_type_of(self, node) -> Optional[str]:
+        """The type of a receiver or argument, including the shapes the parser could not
+        type because they go through an imported class (a field, an element, a call)."""
+        known = self._type_of(node)
+        if known:
+            return known
+        if node.node_type == NodeTypes.ARRAY_ACCESS and node.children:
+            array = self._value_type_of(node.children[0])
+            if array == "string":
+                return "char"
+            return array[:-2] if array and array.endswith("[]") else None
+        if node.node_type == NodeTypes.FIELD_ACCESS and node.children:
+            owner = self._value_type_of(node.children[0])
+            base, targs = self._split_type_args(owner.rstrip("?")) if owner else ("", [])
+            seen: Set[str] = set()
+            while base and base not in seen:
+                seen.add(base)
+                cdef = self.class_defs.get(base)
+                if cdef is None:
+                    break
+                subst = dict(zip(getattr(cdef, "type_params", []) or [], targs))
+                for field in cdef.children:
+                    if field.node_type == NodeTypes.CLASS_FIELD and field.name == node.name:
+                        ftype = substitute_type(field.var_type or "", subst)
+                        return f"{ftype}[]" if field.is_array else ftype
+                parent = getattr(cdef, "base_class", None)
+                base, targs = self._split_type_args(substitute_type(parent, subst)) if parent else ("", [])
+            return None
+        return self._deferred_call_type(node)
+
+    def _rewrite_builtin_equals(self, node, t: str, arg) -> None:
+        """`a.equals(b)` on a built-in value type or an enum is `a == b` (lib.eq.1): the node
+        becomes that expression, so both operands are only read."""
+        actual = self._value_type_of(arg)
+        kind, detail = self._argument_problem(t, False, arg, actual, True)
+        if kind == "range":
+            self._invalid_type(detail, arg)
+            return
+        if kind != "ok":
+            self._invalid_type(
+                f"Argument 1 for method 'equals' expected type {t}, got {actual}", arg
+            )
+            return
+        node.node_type = NodeTypes.EQUALITY_EXPRESSION
+        node.name = "=="
+        node.return_type = "bool"
+        node.is_builtin_equals = True
+
+    def _bounds_source_file(self):
+        return getattr(self._bounds_current_fn(), "source_file", None) or self.source_file
 
     # -- method calls on a type parameter (type.gen.11) ----------------------------------
 
@@ -723,7 +798,9 @@ class BoundsMixin:
         """A value produced by a bound-method call must match the declared type (the
         parser could not compare them: the call's type was unknown while parsing)."""
         if expr is None or (
-            getattr(expr, "bound_proto", None) is None and not getattr(expr, "is_builtin_hash", False)
+            getattr(expr, "bound_proto", None) is None
+            and not getattr(expr, "is_builtin_hash", False)
+            and not getattr(expr, "is_builtin_equals", False)
         ):
             return
         actual = getattr(expr, "return_type", None)

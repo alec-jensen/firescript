@@ -1893,7 +1893,7 @@ class ASTToFIRConverter:
             NodeTypes.CONSTRUCTOR_CALL,
             NodeTypes.SUPER_CALL,
             NodeTypes.MATCH_EXPRESSION,
-        ):
+        ) or getattr(node, "is_builtin_equals", False):
             self._convert_expression(node, as_statement=True)
             return
 

@@ -1,0 +1,24 @@
+// Direct `equals` (and `hash`) on values that come from another module: fields and method
+// results of an imported class, and an imported function's result.
+import @firescript/std.io.println;
+import equals_direct_provider.{Record, answer};
+
+r: Record = Record(5i64, "r");
+println(r.id.equals(5i64));
+println(r.name.equals("r"));
+println(r.name.equals("s"));
+println(r.label().equals("r!"));
+println(answer().equals(42));
+x: int32 = 42;
+println(x.equals(answer()));
+println(r.id.hash() == r.id.hash());
+
+/* EXPECT
+true
+true
+false
+true
+true
+true
+true
+*/

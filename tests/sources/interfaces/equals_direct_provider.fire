@@ -1,0 +1,20 @@
+//@ helper
+// Provider for equals_direct_imported.fire.
+export class Record
+{
+    public id: int64;
+    public name: string;
+
+    public fn Record(&mut this, id: int64, name: string)
+    {
+        this.id = id;
+        this.name = name;
+    }
+
+    public fn label(&this) -> string { return this.name + "!"; }
+}
+
+export fn answer() -> int32
+{
+    return 42;
+}

@@ -1,0 +1,12 @@
+// Errors found while parsing a file without imports: `equals` on a class that does not
+// declare it, and the `bool` result of `equals` used as another type.
+class Plain
+{
+    public fn Plain(&mut this) { }
+}
+
+p: Plain = Plain();
+a: bool = p.equals(p);  //~ ERROR FS-SEM-0010 @11
+x: int32 = 5;
+k: int32 = x.equals(x);  //~ ERROR FS-SEM-0002 @1
+x.foo();  //~ ERROR FS-SEM-0010 @1

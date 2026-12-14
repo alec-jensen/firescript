@@ -1,0 +1,36 @@
+// Direct `equals` on a receiver that is not Equatable, with the wrong argument type or
+// count, and a method a primitive or enum does not have, are diagnostics.
+import @firescript/std.io.println;
+
+enum Color { Red }
+enum Temp { Known(plain: Plain) }
+
+class Plain
+{
+    public fn Plain(&mut this) { }
+}
+
+x: int32 = 5;
+w: int64 = 5i64;
+c: Color = Color.Red;
+s: string = "s";
+xs: int32[2] = [1, 2];
+a: bool = xs.equals(xs);  //~ ERROR FS-TYPE-0012 @14
+p: Plain = Plain();
+t: Temp = Temp.Known(Plain());
+b: bool = t.equals(t);  //~ ERROR FS-TYPE-0012 @13
+d: bool = x.equals(w);  //~ ERROR FS-SEM-0010 @20
+e: bool = x.equals(c);  //~ ERROR FS-SEM-0010 @20
+f: bool = c.equals(1);  //~ ERROR FS-SEM-0010 @20
+g: bool = s.equals(x);  //~ ERROR FS-SEM-0010 @20
+h: bool = x.equals(null);  //~ ERROR FS-SEM-0010 @20
+i: bool = x.equals();  //~ ERROR FS-SEM-0010 @13
+j: bool = x.equals(x, x);  //~ ERROR FS-SEM-0010 @13
+small: int8 = 1i8;
+l: bool = small.equals(1000);  //~ ERROR FS-SEM-0010 @24
+x.foo();  //~ ERROR FS-SEM-0012 @3
+y: int32 = x.foo();  //~ ERROR FS-SEM-0012 @14
+c.missing();  //~ ERROR FS-SEM-0012 @3
+w.length();  //~ ERROR FS-SEM-0012 @3
+x.copy(1);  //~ ERROR FS-SEM-0010 @3
+x.hash(1);  //~ ERROR FS-SEM-0010 @3

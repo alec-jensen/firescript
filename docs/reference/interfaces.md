@@ -239,8 +239,13 @@ fn same<T: Equatable>(&a: T, &b: T) -> bool {
   comparison by identity.
 - On a value of a type parameter, `==` and `!=` need `T: Equatable` (`FS-TYPE-0017` otherwise).
 - Two enum values are equal when they are the same variant with equal payload fields.
-- On a primitive, `string` or enum, write `a == b`. Calling `a.equals(b)` is only supported through
-  a bounded `T`; a direct call on these types does not work yet [PLANNED].
+- On a primitive, `string` or enum, `a.equals(b)` is `a == b`, called directly or through a
+  bounded `T`. It works on a variable, parameter, borrow, field, array element or call result and
+  borrows both operands. The argument must have the receiver's type. A receiver that is not
+  `Equatable` (an array, an enum with a non-`Equatable` payload) is `FS-TYPE-0012`. On a literal or
+  variant expression (`"a".equals(s)`, `Color.Red.equals(c)`) it does not parse yet [PLANNED].
+- A primitive or enum has no other methods than `equals`, `hash` (when `Hashable`), `copy` and, for
+  `string`, the string methods.
 
 ## `Hashable` [IMPLEMENTED]
 

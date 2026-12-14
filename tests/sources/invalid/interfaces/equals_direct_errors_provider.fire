@@ -1,0 +1,13 @@
+//@ helper
+// Provider for equals_direct_errors_imported.fire.
+export class Record
+{
+    public id: int64;
+
+    public fn Record(&mut this) { this.id = 1i64; }
+}
+
+export fn answer() -> int32
+{
+    return 42;
+}

@@ -1,0 +1,164 @@
+// `a.equals(b)` called directly on a built-in value type or an enum is `a == b` (it used to
+// compile to a silent `false` on integers and to an internal error on enums). It works on
+// variables, parameters, `&` borrows, fields, array elements and call results, and only
+// reads both operands.
+import @firescript/std.io.println;
+
+enum Color { Red, Green }
+enum Shape { Dot, Circle(radius: int32), Named(label: string, color: Color) }
+
+unique class Token implements Equatable
+{
+    public id: int32;
+
+    public fn Token(&mut this, id: int32) { this.id = id; }
+
+    public override fn equals(&this, &other: Self) -> bool { return this.id == other.id; }
+}
+
+enum Slot { Full(token: Token), Empty }
+
+class Box
+{
+    public count: int32;
+    public name: string;
+    public color: Color;
+
+    public fn Box(&mut this)
+    {
+        this.count = 3;
+        this.name = "box";
+        this.color = Color.Green;
+    }
+
+    public fn isThree(&this) -> bool { return this.count.equals(3) && this.name.equals("box"); }
+}
+
+fn sameShape(&a: Shape, &b: Shape) -> bool { return a.equals(b); }
+
+fn sameInt(a: int64, &b: int64) -> bool { return a.equals(b); }
+
+fn three() -> int32 { return 3; }
+
+fn greeting() -> string { return "he" + "llo"; }
+
+fn integers() -> void
+{
+    a: int8 = -5i8;
+    b: int16 = 300i16;
+    c: int32 = 7;
+    d: int64 = 9000000000i64;
+    e: uint8 = 200u8;
+    f: uint16 = 60000u16;
+    g: uint32 = 4000000000u32;
+    h: uint64 = 18000000000u64;
+    println(a.equals(a) && b.equals(b) && c.equals(c) && d.equals(d));
+    println(e.equals(e) && f.equals(f) && g.equals(g) && h.equals(h));
+    println(a.equals(-4i8));
+    println(c.equals(7));
+    println(d.equals(9000000001i64));
+    println(sameInt(d, d));
+}
+
+fn floats() -> void
+{
+    a: float32 = 1.5f32;
+    b: float64 = 2.5;
+    c: float128 = 1.5 as float128;
+    println(a.equals(a) && b.equals(b) && c.equals(c));
+    println(b.equals(2.0));
+}
+
+fn others() -> void
+{
+    t: bool = true;
+    x: char = 'x';
+    s: string = "hello";
+    println(t.equals(true));
+    println(t.equals(false));
+    println(x.equals('x'));
+    println(x.equals('y'));
+    println(s.equals(greeting()));
+    println(greeting().equals("help"));
+}
+
+fn enums() -> void
+{
+    red: Color = Color.Red;
+    println(red.equals(Color.Red));
+    println(red.equals(Color.Green));
+    a: Shape = Shape.Named("s", Color.Red);
+    b: Shape = Shape.Named("s", Color.Red);
+    c: Shape = Shape.Named("s", Color.Green);
+    println(a.equals(b));
+    println(a.equals(c));
+    println(sameShape(a, b));
+    println(sameShape(Shape.Circle(1), Shape.Circle(2)));
+    println(a.equals(b) == (a == b));
+    one: Slot = Slot.Full(Token(1));
+    other: Slot = Slot.Full(Token(1));
+    println(one.equals(other));
+    println(one.equals(one));
+    println(other.equals(one));
+}
+
+fn places() -> void
+{
+    box: Box = Box();
+    xs: int32[3] = [1, 2, 3];
+    names: string[2] = ["a", "b"];
+    println(box.isThree());
+    println(box.count.equals(three()));
+    println(box.name.equals("box"));
+    println(box.color.equals(Color.Green));
+    println(xs[2].equals(box.count));
+    println(names[0].equals(names[1]));
+    println(three().equals(xs[0]));
+    println(!box.count.equals(4));
+    println(box.count.equals(3).equals(true));
+    xs[0].equals(1);
+    println(box.name);
+}
+
+integers();
+floats();
+others();
+enums();
+places();
+
+/* EXPECT
+true
+true
+false
+true
+false
+true
+true
+false
+true
+false
+true
+false
+true
+false
+true
+false
+true
+false
+true
+false
+true
+true
+true
+true
+true
+true
+true
+true
+true
+false
+false
+true
+true
+box
+*/

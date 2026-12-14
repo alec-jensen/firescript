@@ -1,0 +1,9 @@
+// Direct `equals` argument checks and unknown methods on values from another module.
+import equals_direct_errors_provider.{Record, answer};
+
+r: Record = Record();
+x: int32 = 1;
+a: bool = r.id.equals(x);  //~ ERROR FS-SEM-0010 @23
+b: bool = x.equals(r.id);  //~ ERROR FS-SEM-0010 @22
+c: int32 = answer().equals(1);  //~ ERROR FS-SEM-0010 @1
+r.id.nothing();  //~ ERROR FS-SEM-0012 @6

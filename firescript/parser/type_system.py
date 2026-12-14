@@ -1725,6 +1725,16 @@ class TypeSystemMixin(StatementsMixin):
                 node.return_type = object_type
                 node.is_builtin_copy = True
             elif (
+                method_name == "equals"
+                and isinstance(object_type, str)
+                and (object_type.endswith("[]") or object_type in EQUATABLE_PRIMITIVES
+                     or object_type in self.user_enums)
+            ):
+                # `x.equals(y)` on a built-in value type or an enum is `x == y` (lib.eq.1).
+                # The receiver and argument are checked after import merging
+                # (interface_bounds.py).
+                node.return_type = "bool"
+            elif (
                 method_name == "hash"
                 and not arg_types
                 and isinstance(object_type, str)
