@@ -739,6 +739,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/enums/" class="md-nav__link">
         
   
@@ -1002,10 +1030,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1023,8 +1051,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1368,10 +1396,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1389,8 +1417,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1699,28 +1727,28 @@
 </thead>
 <tbody>
 <tr>
-<td>Copyable</td>
-<td>Fixed-size value with no destructor; copied bitwise.</td>
+<td>Plain data</td>
+<td>A value with no destructor (primitives, and classes made only of plain data); copied bitwise.</td>
 </tr>
 <tr>
-<td>Owned</td>
-<td>Resource/heap-managing value with unique ownership semantics.</td>
+<td>Move-only</td>
+<td>A value that cannot be copied (<code>unique</code> classes, generators, and anything holding one); it can only be moved.</td>
 </tr>
 <tr>
 <td>Move</td>
 <td>Transfer of ownership; original binding becomes invalid.</td>
 </tr>
 <tr>
-<td>Borrow (<code>&amp;T</code>)</td>
-<td>Read-only, non-owning view whose lifetime is limited to an expression or call boundary.</td>
+<td>Borrow (<code>&amp;T</code>, <code>&amp;mut T</code>)</td>
+<td>Non-owning view (read-only, or mutable with <code>&amp;mut</code>) whose lifetime is limited to an expression or call boundary.</td>
 </tr>
 <tr>
-<td>Clone</td>
-<td>Explicit duplication of an owned value’s contents (deep or COW per type).</td>
+<td>Copy (<code>a = b</code>, <code>x.copy()</code>)</td>
+<td>Duplication of a value that is not move-only: an independent deep copy.</td>
 </tr>
 <tr>
 <td>Drop</td>
-<td>Deterministic destruction at an inserted point (last use or scope exit).</td>
+<td>Deterministic destruction at the end of the value's scope (or on an early exit from it).</td>
 </tr>
 <tr>
 <td>Module</td>
@@ -1738,12 +1766,13 @@
 </table>
 <h3 id="expanded-definitions">Expanded Definitions<a class="headerlink" href="#expanded-definitions" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Copyable:</strong> Includes <code>intN</code>, <code>floatN</code>, <code>bool</code>, and <code>char</code>. These are fixed-size scalars stored on the stack. Copies are bitwise; no destructor runs.</li>
-<li><strong>Owned:</strong> Includes user-defined objects, closures, arrays, and strings. These values are stored on the heap with pointers on the stack. Ownership is unique unless an explicit sharing container (future <code>Rc</code>, <code>Arc</code>) is used.</li>
-<li><strong>Move:</strong> Occurs on assignment, passing to a parameter of owned type, or returning a value. After a move, the source binding cannot be used (use-after-move error).</li>
-<li><strong>Borrow:</strong> Lightweight, read-only access. Cannot be stored in owned fields or escape its originating scope/call. Does not incur runtime overhead.</li>
-<li><strong>Clone:</strong> Creates an independent owned value (planned; explicit <code>.clone()</code> is not yet implemented). Semantics (deep vs copy-on-write) determined by the type implementation but always preserves logical independence.</li>
-<li><strong>Drop:</strong> Compiler-inserted destructor invocation (<code>drop(this)</code>) ensuring timely resource release (files, sockets, buffers) without tracing GC.</li>
+<li><strong>Plain data:</strong> <code>intN</code>, <code>uintN</code>, <code>floatN</code>, <code>bool</code>, <code>char</code>, and any class whose fields are all plain data (no hooks, not <code>unique</code>); derived, never declared. Such a class is stored inline; copies are bitwise and no destructor runs.</li>
+<li><strong>Needs cleanup:</strong> strings, arrays, enums, and classes holding one. These are stored on the heap with a pointer in place. Each value has a single owner unless an explicit sharing container (future <code>Rc</code>, <code>Arc</code>) is used; copying duplicates the held data.</li>
+<li><strong>Move-only:</strong> <code>unique</code> classes, generators, and anything holding one. <code>a = b</code> on one is <code>FS-VAL-0001</code>; use <code>move</code>.</li>
+<li><strong>Move:</strong> Written <code>move x</code> (explicit), or implied when a local or by-value parameter is returned. <code>a = b</code> and by-value arguments copy instead. After a move, the source binding cannot be used until it is assigned again (use-after-move error <code>FS-VAL-0003</code>).</li>
+<li><strong>Borrow:</strong> Lightweight access to a value of any type, read-only with <code>&amp;</code> and mutable with <code>&amp;mut</code>. Cannot be stored in owned fields or escape its originating scope/call. Does not incur runtime overhead.</li>
+<li><strong>Copy:</strong> <code>a = b</code>, a by-value argument and <code>x.copy()</code> create an independent deep copy of a value that is not move-only (implemented). A class may define its own copy with a <code>copy</code> hook; the copy always preserves logical independence. (There is no <code>.clone()</code>.)</li>
+<li><strong>Drop:</strong> Compiler-inserted destructor invocation (never written by user code) ensuring timely resource release (files, sockets, buffers) without tracing GC.</li>
 <li><strong>Module:</strong> A single <code>.fire</code> file or a collection of files that can be imported. Modules encapsulate code and can expose public APIs.</li>
 <li><strong>Package:</strong> A distributable unit of code, often hosted in a package registry. Packages can contain multiple modules and dependencies.</li>
 <li><strong>Library:</strong> A set of pre-written modules provided with the firescript installation, offering standard functionality (e.g., <code>std.io</code>, <code>std.math</code>).</li>

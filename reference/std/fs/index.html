@@ -744,6 +744,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../enums/" class="md-nav__link">
         
   
@@ -1009,10 +1037,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" checked>
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1030,8 +1058,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1649,10 +1677,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1670,8 +1698,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2156,18 +2184,18 @@
 <h3 id="file"><code>File</code><a class="headerlink" href="#file" title="Permanent link">&para;</a></h3>
 <p>Represents a file path and provides methods for common file operations.</p>
 <pre><code class="language-firescript">class File {
-    path: string;
+    public path: string;
 
-    fn File(&amp;mut this, path: string);
+    public fn File(&amp;mut this, path: string);
 
-    fn read(&amp;this) -&gt; FileResult;
-    fn readBytes(&amp;this, bytes: int32) -&gt; FileResult;
-    fn writeAll(&amp;this, data: string) -&gt; FileResult;
-    fn appendAll(&amp;this, data: string) -&gt; FileResult;
-    fn exists(&amp;this) -&gt; bool;
-    fn remove(&amp;this) -&gt; FileResult;
-    fn renameTo(&amp;mut this, new_path: string) -&gt; FileResult;
-    fn moveTo(&amp;mut this, dst_path: string) -&gt; FileResult;
+    public fn read(&amp;this) -&gt; FileResult;
+    public fn readBytes(&amp;this, bytes: int32) -&gt; FileResult;
+    public fn writeAll(&amp;this, data: string) -&gt; FileResult;
+    public fn appendAll(&amp;this, data: string) -&gt; FileResult;
+    public fn exists(&amp;this) -&gt; bool;
+    public fn remove(&amp;this) -&gt; FileResult;
+    public fn renameTo(&amp;mut this, new_path: string) -&gt; FileResult;
+    public fn moveTo(&amp;mut this, dst_path: string) -&gt; FileResult;
 }
 </code></pre>
 <p><strong>Constructor:</strong></p>
@@ -2184,15 +2212,15 @@ myFile: File = File(&quot;hello.txt&quot;);
 <h3 id="fileresult"><code>FileResult</code><a class="headerlink" href="#fileresult" title="Permanent link">&para;</a></h3>
 <p>Encapsulates the result of a file operation.</p>
 <pre><code class="language-firescript">class FileResult {
-    status: int32;
-    data: string;
+    public status: int32;
+    public data: string;
 
-    fn FileResult(&amp;mut this, status: int32, data: string);
+    public fn FileResult(&amp;mut this, status: int32, data: string);
 
-    fn ok(&amp;this) -&gt; bool;
-    fn err_code(&amp;this) -&gt; int32;
-    fn result_status(&amp;this) -&gt; int32;
-    fn result_data(&amp;this) -&gt; string;
+    public fn ok(&amp;this) -&gt; bool;
+    public fn err_code(&amp;this) -&gt; int32;
+    public fn result_status(&amp;this) -&gt; int32;
+    public fn result_data(&amp;this) -&gt; string;
 }
 </code></pre>
 <p><strong>Fields:</strong>

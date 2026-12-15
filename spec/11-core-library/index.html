@@ -733,6 +733,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/enums/" class="md-nav__link">
         
   
@@ -996,10 +1024,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1017,8 +1045,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1362,10 +1390,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1383,8 +1411,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2025,13 +2053,13 @@ println(shape.toString());   // Shape.Circle(radius=2.0)
 <h3 id="equality-hashing-and-ordering">Equality, hashing, and ordering<a class="headerlink" href="#equality-hashing-and-ordering" title="Permanent link">&para;</a></h3>
 <h4 id="static-semantics_2">Static semantics<a class="headerlink" href="#static-semantics_2" title="Permanent link">&para;</a></h4>
 <p>r[lib.eq.1]
-<code>Equatable</code> declares <code>fn equals(&amp;this, other: &amp;Self) -&gt; bool</code>. It provides <code>==</code>, and <code>a != b</code> is <code>!a.equals(b)</code>.
+<code>Equatable</code> declares <code>fn equals(&amp;this, &amp;other: Self) -&gt; bool</code>. It provides <code>==</code>, and <code>a != b</code> is <code>!a.equals(b)</code>.
 Equality is symmetric and transitive, and reflexive except for a floating-point NaN.</p>
 <p>r[lib.eq.2]
 <code>Hashable from Equatable</code> declares <code>fn hash(&amp;this) -&gt; int64</code>. Equal [[value|values]] have equal hashes. A
 hash is a function of the [[value]] alone: it does not differ between runs or between programs.</p>
 <p>r[lib.eq.3]
-<code>Comparable from Equatable</code> declares <code>fn compare(&amp;this, other: &amp;Self) -&gt; int32</code>, which is negative,
+<code>Comparable from Equatable</code> declares <code>fn compare(&amp;this, &amp;other: Self) -&gt; int32</code>, which is negative,
 zero, or positive as <code>this</code> is less than, equal to, or greater than <code>other</code>. It provides <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, and
 <code>&gt;=</code>, and its order is total. The floating-point types order by the IEEE 754 total order, so that inside
 generic code a NaN sorts after every other number, while <code>&lt;</code> on a concrete floating-point type follows
@@ -2039,7 +2067,7 @@ generic code a NaN sorts after every other number, while <code>&lt;</code> on a 
 <h3 id="numbers">Numbers<a class="headerlink" href="#numbers" title="Permanent link">&para;</a></h3>
 <h4 id="static-semantics_3">Static semantics<a class="headerlink" href="#static-semantics_3" title="Permanent link">&para;</a></h4>
 <p>r[lib.num.1]
-<code>Number</code> declares <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, and <code>rem</code>, each <code>fn name(&amp;this, other: &amp;Self) -&gt; Self</code>, and the
+<code>Number</code> declares <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, and <code>rem</code>, each <code>fn name(&amp;this, &amp;other: Self) -&gt; Self</code>, and the
 conversions of section 11.7. <code>Signed from Number</code> declares <code>neg(&amp;this) -&gt; Self</code> and <code>abs(&amp;this) -&gt; Self</code>.
 <code>Integer from Number</code> declares <code>pow</code>, <code>bitAnd</code>, <code>bitOr</code>, <code>bitXor</code>, <code>bitNot</code>, <code>shl</code>, and <code>shr</code>, and the
 integer operations of section 11.7. <code>Float from Signed</code> declares the floating-point operations of
@@ -2175,7 +2203,9 @@ r[lib.list.1]
 methods are `length(&amp;this) -&gt; int64`, `add(&amp;mut this, value: T) -&gt; void`,
 `removeLast(&amp;mut this) -&gt; Option&lt;T&gt;`, `get(&amp;this, index: int64) -&gt; Option&lt;&amp;T&gt;`,
 `insert(&amp;mut this, index: int64, value: T) -&gt; void`, `removeAt(&amp;mut this, index: int64) -&gt; T`,
-`clear(&amp;mut this) -&gt; void`, and the `Sliceable` methods.
+`clear(&amp;mut this) -&gt; void`,
+`contains(&amp;this, value: &amp;T) -&gt; bool where T: Equatable`, and the `Sliceable` methods. `contains`
+returns whether some element is equal to `value`, comparing the elements where they are.
 
 r[lib.list.2]
 `ArrayList&lt;T&gt;` implements `Indexable&lt;T&gt;`, `Sliceable&lt;T&gt;`, `Iterable&lt;&amp;T, I&gt;`, `IterableMut&lt;&amp;mut T, I&gt;`,
@@ -2254,7 +2284,7 @@ and `saturatingPow`, which return the nearest representable [[value]]; and `chec
 `Result&lt;Self, DivisionError&gt;`.
 
 r[lib.int.2]
-Each integer type has `floorDiv(&amp;this, other: &amp;Self) -&gt; Self` and `floorMod(&amp;this, other: &amp;Self) -&gt; Self`,
+Each integer type has `floorDiv(&amp;this, &amp;other: Self) -&gt; Self` and `floorMod(&amp;this, &amp;other: Self) -&gt; Self`,
 which round the quotient toward negative infinity, and `abs`, `min`, `max`, and `clamp`.
 
 r[lib.int.3]
@@ -2266,7 +2296,7 @@ throw as `/` and `%` do ([[err.op.5]]).
 #### Static semantics
 
 r[lib.float.1]
-Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&amp;this, b: &amp;Self, c: &amp;Self) -&gt;
+Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&amp;this, &amp;b: Self, &amp;c: Self) -&gt;
 Self`, which computes `this * b + c` with one rounding; `floor`, `ceil`, `round` (ties away from zero),
 and `trunc`; `isNaN`, `isInfinite`, and `isFinite`; and `abs`, `min`, `max`, and `clamp`. The remaining
 mathematical functions are outside the core.
@@ -2373,6 +2403,9 @@ fn findAnswer(values: int32[]) -&gt; void {
 <code>Pair&lt;T, U&gt;(first, second)</code>, and has no [[copy hook]] and no [[drop hook]].</p>
 <p>r[lib.pair.2]
 <code>Pair&lt;T, U&gt;</code> is [[unpackable]]. Its parts are <code>first</code> and <code>second</code>, in that order.</p>
+<p>r[lib.pair.3]
+<code>Pair&lt;T, U&gt;</code> implements <code>Equatable</code> when <code>T</code> and <code>U</code> do, comparing <code>first</code> and then <code>second</code>. It
+implements <code>Hashable</code> when <code>T</code> and <code>U</code> do.</p>
 <h4 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">&para;</a></h4>
 <p><code>Pair</code> is the only unpackable type in this draft. A type added later states its parts in its own rule, and
 the rules of unpacking ([[stmt.unpack.3]]) apply to it unchanged. An unpackable type has no [[drop hook]],

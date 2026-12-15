@@ -913,6 +913,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../enums/" class="md-nav__link">
         
   
@@ -1176,10 +1204,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1197,8 +1225,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1542,10 +1570,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1563,8 +1591,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1921,7 +1949,7 @@
 
 
 <h1 id="types-variables">Types &amp; Variables<a class="headerlink" href="#types-variables" title="Permanent link">&para;</a></h1>
-<p><strong>Note:</strong> The generic placeholder <code>T</code> and declarations without an initializer are not supported by the compiler. Built-in Copyable types (<code>intN</code>, <code>floatN</code>, <code>bool</code>, <code>char</code>) are stack-allocated. Owned types (<code>string</code>, arrays, user-defined classes) are heap-allocated with move semantics.</p>
+<p><strong>Note:</strong> The generic placeholder <code>T</code> and declarations without an initializer are not supported by the compiler. Primitive types (<code>intN</code>, <code>floatN</code>, <code>bool</code>, <code>char</code>) and classes made only of them are stored in place; other class values are stored in place as local variables too (but behind a heap pointer in fields and elements); <code>string</code>, arrays and enums are heap-allocated. Assignment copies a value (<code>move x</code> hands it over).</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <p>Types are defined in the <a href="../type_system/">Type System</a> documentation.</p>
 <h2 id="naming-rules">Naming Rules<a class="headerlink" href="#naming-rules" title="Permanent link">&para;</a></h2>
@@ -1969,7 +1997,7 @@ int32: int32 = 0;     // reserved type name
 </tr>
 <tr>
 <td>Modifiers</td>
-<td><code>const</code> <code>copyable</code> <code>static</code> <code>mut</code> <code>owned</code></td>
+<td><code>const</code> <code>unique</code> <code>static</code> <code>mut</code> <code>owned</code> <code>move</code></td>
 </tr>
 <tr>
 <td>Other keywords</td>

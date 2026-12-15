@@ -923,6 +923,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../enums/" class="md-nav__link">
         
   
@@ -1186,10 +1214,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1207,8 +1235,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1552,10 +1580,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1573,8 +1601,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2006,7 +2034,7 @@ pow: int32  = a ** b;  // 1000
 // string bad = &quot;Value: &quot; + 42;           // ❌ Error: cannot concatenate string and int32
 </code></pre>
 <h2 id="assignment-operators">Assignment Operators<a class="headerlink" href="#assignment-operators" title="Permanent link">&para;</a></h2>
-<p>The basic assignment operator <code>=</code> stores a value in a variable. For Owned types (strings, arrays, user-defined classes), assignment performs a <strong>move</strong> — the source is invalidated. For Copyable types (<code>intN</code>, <code>floatN</code>, <code>bool</code>), assignment performs a bitwise copy.</p>
+<p>The basic assignment operator <code>=</code> stores a value in a variable. Assigning a named value <strong>copies</strong> it (a bitwise copy for primitives and plain-data classes, a deep copy for strings, arrays, enums and other classes); the source stays valid. <code>b = move a</code> hands the value over instead, and <code>a</code> becomes invalid. A move-only value (a <code>unique</code> class) must be moved.</p>
 <pre><code class="language-firescript">x: int32 = 10;
 x = 20;         // x is now 20
 
@@ -2140,6 +2168,7 @@ gte: bool = a &gt;= b;  // false
 </code></pre>
 <p>Strings support <code>==</code> and <code>!=</code> for equality by value. Ordering comparisons (<code>&lt;</code>, <code>&gt;</code>, etc.) on strings are not supported.</p>
 <p><code>char</code> supports all six operators; chars are ordered by their code.</p>
+<p>Enums support <code>==</code> and <code>!=</code>, and so does a class that implements the built-in <code>Equatable</code> (see <a href="../interfaces/#equatable-implemented">Interfaces</a>). [IMPLEMENTED]</p>
 <h2 id="logical-operators">Logical Operators<a class="headerlink" href="#logical-operators" title="Permanent link">&para;</a></h2>
 <p>Logical operators work on <code>bool</code> values and produce a <code>bool</code> result. <code>&amp;&amp;</code> and <code>||</code> use short-circuit evaluation — the right operand is only evaluated if the left operand does not determine the result.</p>
 <table>

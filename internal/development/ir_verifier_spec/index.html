@@ -733,6 +733,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../reference/interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../reference/enums/" class="md-nav__link">
         
   
@@ -996,10 +1024,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1017,8 +1045,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1362,10 +1390,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1383,8 +1411,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2131,8 +2159,9 @@ variant payload; being the operand of <code>Drop</code>; being the operand of <c
   <code>borrow_mut</code> twice.</li>
 <li><strong>O5</strong> <code>Drop</code> operands must have owned type. Dropping a copyable value is
   invalid.</li>
-<li><strong>O6</strong> <code>Move</code>/<code>Clone</code> operands must have owned type (copying a copyable
-  value is a plain use, not a <code>Move</code>).</li>
+<li><strong>O6</strong> <code>Move</code> operands must have owned type (moving a copyable
+  value is a plain use). <code>Copy</code> (an explicit <code>x.copy()</code>) is legal on any
+  copyable value and only reads its operand.</li>
 <li><strong>O7</strong> <em>Parameter contracts:</em> an <code>own</code>-mode parameter must be consumed on
   every path (the callee owns it). A <code>borrow</code>/<code>borrow_mut</code> parameter must
   <strong>never</strong> be consumed (not dropped, not moved out, not returned as owned,
@@ -2200,6 +2229,7 @@ variant payload; being the operand of <code>Drop</code>; being the operand of <c
   most once per function; <code>slotload</code> result type and <code>slotstore</code> value type
   equal the declared slot type.</li>
 <li><strong>T6</strong> <code>gload</code>/<code>gstore</code> name a declared (mutable) global of the same type;
+  <code>gaddr</code> names a mutable global, and its pointee is that global's struct;
   <code>gstore</code> only targets <code>mutable_globals</code>.</li>
 </ul>
 <h3 id="53-memory-access-flirv-m-tier-1-m1m3-tier-2-m4m5">5.3 Memory access (FLIRV-M) — Tier 1 (M1–M3), Tier 2 (M4–M5)<a class="headerlink" href="#53-memory-access-flirv-m-tier-1-m1m3-tier-2-m4m5" title="Permanent link">&para;</a></h3>
@@ -2367,7 +2397,7 @@ back the emitter support it stands in for will reintroduce false positives.</p>
 </ul>
 <h3 id="82-open-gaps">8.2 Open gaps<a class="headerlink" href="#82-open-gaps" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong><code>Move</code>/<code>Clone</code> on copyable values</strong> (FIRV-O6): the converter may still
+<li><strong><code>Move</code> on copyable values</strong> (FIRV-O6): the converter may still
   emit these since lowering treats them as pass-through
   (<code>flir/lowering.py:823–824</code>). Fix belongs in the converter.</li>
 <li><strong>Generator frame ownership.</strong> Frames live in caller stack slots and

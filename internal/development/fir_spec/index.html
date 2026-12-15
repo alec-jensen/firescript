@@ -733,6 +733,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../reference/interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../reference/enums/" class="md-nav__link">
         
   
@@ -996,10 +1024,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1017,8 +1045,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1362,10 +1390,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1383,8 +1411,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1724,7 +1752,7 @@
 <li>Arithmetic: <code>binop</code>, <code>unop</code>, <code>cast</code></li>
 <li>Memory: <code>alloc</code>, <code>loadfield</code>, <code>storefield</code>, <code>indexarray</code>, <code>storearray</code></li>
 <li>Locals: <code>local</code>, <code>loadvar</code>, <code>storevar</code> (FIR is not SSA; mutable locals are explicit named bindings instead of block parameters)</li>
-<li>Ownership: <code>move</code>, <code>borrow</code>, <code>clone</code>, <code>drop</code></li>
+<li>Ownership: <code>move</code>, <code>borrow</code>, <code>copy</code> (an explicit <code>x.copy()</code>), <code>drop</code></li>
 <li>Calls: <code>call</code>, <code>mcall</code></li>
 <li>Generators: <code>yield</code>, <code>gennew.generator&lt;T&gt; @name(args)</code>, <code>gennext.bool gen</code>, <code>genvalue.T gen</code> (generator functions render with the <code>generator</code> keyword instead of <code>function</code>; <code>for-in</code> over a generator converts to a gennew/gennext/genvalue loop)</li>
 <li>Control: <code>br</code>, <code>jmp</code>, <code>ret</code>, <code>unreachable</code></li>

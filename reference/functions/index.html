@@ -918,6 +918,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../enums/" class="md-nav__link">
         
   
@@ -1181,10 +1209,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1202,8 +1230,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1547,10 +1575,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1568,8 +1596,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1982,11 +2010,9 @@ fn calculateAverage(&amp;numbers: int32[]) -&gt; float32 {
 </code></pre>
 <h3 id="ownership-notes">Ownership Notes<a class="headerlink" href="#ownership-notes" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Parameters of Owned types (strings, arrays, user-defined objects) move into the function. After a call, an argument of an owned type is no longer valid unless the function returns it.</li>
-<li>Borrow syntax (<code>&amp;T</code>) passes a read-only view without moving ownership. Borrowed arguments remain valid after the call.</li>
-<li>For Copyable types (e.g., <code>intN</code>, <code>floatN</code>, <code>bool</code>, <code>char</code>), calls pass by value; borrowing is not defined for Copyable types.</li>
-<li>String concatenation produces new <code>string</code> values. Strings are Owned and use move semantics.</li>
-<li>Arrays are Owned and use move semantics.</li>
+<li>A by-value parameter receives a copy of a named argument (<code>f(move x)</code> hands it over instead; a move-only value must be moved).</li>
+<li>Borrow syntax (<code>&amp;T</code>, <code>&amp;mut T</code>) works for every type, primitives included, and passes a view without copying or moving; with <code>&amp;mut</code>, the function's changes reach the caller's value. Borrowed arguments remain valid after the call.</li>
+<li>String concatenation produces new <code>string</code> values.</li>
 </ul>
 <p>See <a href="../memory_management/">Memory Management</a> for the full rules.</p>
 <h2 id="generic-functions">Generic Functions<a class="headerlink" href="#generic-functions" title="Permanent link">&para;</a></h2>
@@ -2017,25 +2043,26 @@ for (v: int32 in countdown(3)) {
 }
 </code></pre>
 <p>The standard library's <code>@firescript/std.ranges</code> module provides ready-made <code>range</code>, <code>rangeFrom</code>, and <code>rangeStep</code> generators.</p>
+<p>[IMPLEMENTED] Generator parameters follow the same rules as function parameters: a by-value argument is copied, so the generator works on its own copy and the caller's value is unchanged and still usable; <code>move x</code> hands the value over instead (a move-only value must be passed with <code>move</code>, <code>FS-VAL-0001</code>); a borrowed parameter (<code>&amp;b: Box</code>) is not copied. The generator's copy is dropped when the generator finishes.</p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <p>Methods are functions that belong to class instances. Methods must declare a receiver: <code>&amp;this</code> for read-only access, <code>&amp;mut this</code> for mutable access (constructors use <code>&amp;mut this</code>); omitting it is a compile error. Consuming receivers (<code>this</code>) are [PLANNED]. Static methods belong to the class itself and take no receiver:</p>
 <pre><code class="language-firescript">class Person {
-    name: string;
-    age: int32;
+    public name: string;
+    public age: int32;
 
     // Constructor
-    fn Person(&amp;mut this, name: string, age: int32) {
+    public fn Person(&amp;mut this, name: string, age: int32) {
         this.name = name;
         this.age = age;
     }
 
     // Instance method (read-only receiver)
-    fn introduce(&amp;this) -&gt; string {
+    public fn introduce(&amp;this) -&gt; string {
         return &quot;My name is &quot; + this.name + &quot; and I'm &quot; + (this.age as string) + &quot; years old&quot;;
     }
 
     // Static method
-    static fn getSpecies() -&gt; string {
+    public static fn getSpecies() -&gt; string {
         return &quot;Human&quot;;
     }
 }

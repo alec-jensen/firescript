@@ -733,6 +733,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/enums/" class="md-nav__link">
         
   
@@ -996,10 +1024,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1017,8 +1045,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1362,10 +1390,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1383,8 +1411,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1712,10 +1740,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-visibility-planned" class="md-nav__link">
+  <a href="#4-visibility-in-development" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Visibility [PLANNED]
+        4. Visibility [IN DEVELOPMENT]
       
     </span>
   </a>
@@ -2299,7 +2327,10 @@ reference borrows from <code>this</code> in a method (the body must derive it fr
 reference parameters in a free function. A reference is live from creation to its last use in its
 block (the whole loop if used inside one); a reference-carrying value whose type has a drop hook is
 live until dropped.</p>
-<h2 id="4-visibility-planned">4. Visibility [PLANNED]<a class="headerlink" href="#4-visibility-planned" title="Permanent link">&para;</a></h2>
+<h2 id="4-visibility-in-development">4. Visibility [IN DEVELOPMENT]<a class="headerlink" href="#4-visibility-in-development" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><code>public</code>, <code>private</code> and <code>protected</code> are enforced (T-IF-02b, FS-DECL-0004); <code>internal</code> is still [PLANNED].</p>
+</blockquote>
 <p>Class members get <code>private</code>, <code>protected</code>, and <code>public</code>, modeled on C++. Module-level <code>export</code> is
 unchanged. Today there is no member visibility; this is a semantic-analyzer check with no backend
 impact. Decided 2026-11-20:</p>

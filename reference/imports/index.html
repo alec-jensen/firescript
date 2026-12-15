@@ -744,6 +744,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../enums/" class="md-nav__link">
         
   
@@ -1033,6 +1061,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#imported-classes-enums-and-generics-implemented" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Imported classes, enums and generics [IMPLEMENTED]
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1192,10 +1231,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1213,8 +1252,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1558,10 +1597,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1579,8 +1618,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1769,6 +1808,17 @@
     <span class="md-ellipsis">
       
         Importing standard library modules and external packages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#imported-classes-enums-and-generics-implemented" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Imported classes, enums and generics [IMPLEMENTED]
       
     </span>
   </a>
@@ -2003,6 +2053,8 @@ import @firescript/std.math.*
 
 import @firescript/std.math.sqrt as squareRoot
 </code></pre>
+<h3 id="imported-classes-enums-and-generics-implemented">Imported classes, enums and generics [IMPLEMENTED]<a class="headerlink" href="#imported-classes-enums-and-generics-implemented" title="Permanent link">&para;</a></h3>
+<p>An exported class, enum or generic function is used like a local one: construct it (<code>new Animal("rex")</code>, <code>Mode.On</code>), inherit from it (<code>class Dog from Animal</code>), <code>match</code> on it and write type arguments (<code>identity&lt;Animal&gt;(a)</code>). A class or enum imported with <code>as</code> is the same type under another name. Only the names you import are visible: a private enum or class of a module cannot be imported (<code>FS-IMP-0004</code>), though the module's exported definitions can use it.</p>
 <h2 id="paths-and-resolution">Paths and Resolution<a class="headerlink" href="#paths-and-resolution" title="Permanent link">&para;</a></h2>
 <p>The project root is the base for all import paths. It is the folder containing the entry point of the program (e.g., <code>src/main.fire</code>). The compiler resolves import paths from this root.</p>
 <ul>

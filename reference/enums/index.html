@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://firescript.alecj.com/reference/enums/">
       
       
-        <link rel="prev" href="../classes/">
+        <link rel="prev" href="../interfaces/">
       
       
         <link rel="next" href="../match/">
@@ -741,6 +741,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1131,10 +1159,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1152,8 +1180,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1497,10 +1525,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1518,8 +1546,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1839,7 +1867,7 @@
     Blue
 }
 </code></pre>
-<p>Variants are separated by commas. A trailing comma and comments between or after variants are allowed. An enum can be exported from a module with <code>export enum Name { ... }</code>.</p>
+<p>Variants are separated by commas. A trailing comma and comments between or after variants are allowed. An enum can be exported from a module with <code>export enum Name { ... }</code> and imported like any other symbol (see <a href="../imports/">Imports</a>).</p>
 <h2 id="variants-with-payloads-implemented">Variants with Payloads [IMPLEMENTED]<a class="headerlink" href="#variants-with-payloads-implemented" title="Permanent link">&para;</a></h2>
 <p>A variant may carry named fields. Each field is written <code>name: Type</code>, like a class field:</p>
 <pre><code class="language-firescript">enum Shape {
@@ -1866,7 +1894,7 @@ a = Message.Say(&quot;again&quot;);
 </code></pre>
 <p>Passing the wrong number of arguments (<code>Shape.Circle(3.0, 4.0)</code>, <code>Shape.Point(1)</code>) is a compile error (<code>FS-PARSE-0012</code>).</p>
 <h2 id="ownership-implemented">Ownership [IMPLEMENTED]<a class="headerlink" href="#ownership-implemented" title="Permanent link">&para;</a></h2>
-<p>Enums are owned types, like classes that are not marked <code>copyable</code>. Passing an enum value to a function or into another variant's payload moves it, and the value is dropped when its owner goes out of scope. Only the active variant's owned fields are dropped. Reassigning a variable drops its previous value first, even when the old and new variants have different payload shapes. Enums can be used as class fields.</p>
+<p>Enums are heap-allocated and always need cleanup (whatever their payloads). Passing a named enum value to a function or into another variant's payload copies it (<code>move x</code> hands it over), and the value is dropped when its owner goes out of scope. Only the active variant's owned fields are dropped. Reassigning a variable drops its previous value first, even when the old and new variants have different payload shapes. Enums can be used as class fields.</p>
 <h2 id="reading-payloads">Reading Payloads<a class="headerlink" href="#reading-payloads" title="Permanent link">&para;</a></h2>
 <p>The only way to read a payload is a <a href="../match/"><code>match</code></a> arm, which binds the fields as read-only borrows.</p>
 <h2 id="generic-enums-planned">Generic Enums [PLANNED]<a class="headerlink" href="#generic-enums-planned" title="Permanent link">&para;</a></h2>
@@ -1906,7 +1934,7 @@ a = Message.Say(&quot;again&quot;);
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../classes/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Classes &amp; Inheritance">
+          <a href="../interfaces/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Interfaces">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1916,7 +1944,7 @@ a = Message.Say(&quot;again&quot;);
                 Previous
               </span>
               <div class="md-ellipsis">
-                Classes & Inheritance
+                Interfaces
               </div>
             </div>
           </a>

@@ -733,6 +733,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../reference/interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../reference/enums/" class="md-nav__link">
         
   
@@ -996,10 +1024,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" >
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1017,8 +1045,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1362,10 +1390,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1383,8 +1411,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1690,7 +1718,7 @@
 </code></pre>
 <p><code>render()</code> prints the bare <code>kind</code> for scalars, <code>ptr&lt;pointee&gt;</code> for pointers, and <code>%StructName</code> for structs. Size and alignment are derived (<code>_SCALAR_SIZES[kind]</code> for scalars, the struct's own <code>size</code>/<code>align</code> for <code>kind == "struct"</code>), not stored per-value.</p>
 <h2 id="instructions-functions">Instructions &amp; Functions<a class="headerlink" href="#instructions-functions" title="Permanent link">&para;</a></h2>
-<p>FLIR instructions are low-level, primitive-focused, and dotted-mnemonic just like FIR's (see <a href="../fir_spec/">fir_spec.md</a>): <code>const.i64</code>, <code>binop</code>-family ops rendered as <code>add.i64</code>/<code>sub.i64</code>/<code>le.i64</code>/etc., <code>load.&lt;type&gt;</code>, <code>store.&lt;type&gt;</code>, <code>slot</code>/<code>slotload</code>/<code>slotstore</code> for named locals, <code>call.&lt;type&gt;</code>, <code>br</code>, <code>jmp</code>, <code>ret</code>. Functions have primitive or pointer parameters only and are monomorphized; blocks are labeled <code>L0</code>, <code>L1</code>, ... and every function/global/extern symbol is <code>@</code>-prefixed.</p>
+<p>FLIR instructions are low-level, primitive-focused, and dotted-mnemonic just like FIR's (see <a href="../fir_spec/">fir_spec.md</a>): <code>const.i64</code>, <code>binop</code>-family ops rendered as <code>add.i64</code>/<code>sub.i64</code>/<code>le.i64</code>/etc., <code>load.&lt;type&gt;</code>, <code>store.&lt;type&gt;</code>, <code>slot</code>/<code>slotload</code>/<code>slotstore</code> for named locals, <code>gload</code>/<code>gstore</code> to read and write a global as a whole value and <code>gaddr</code> for the address of a mutable global (a struct read and written in place), <code>call.&lt;type&gt;</code>, <code>br</code>, <code>jmp</code>, <code>ret</code>. Functions have primitive or pointer parameters only and are monomorphized; blocks are labeled <code>L0</code>, <code>L1</code>, ... and every function/global/extern symbol is <code>@</code>-prefixed.</p>
 <h2 id="lowering-examples">Lowering Examples<a class="headerlink" href="#lowering-examples" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>loadfield.T obj, "x"</code> → <code>load.T %ptr, &lt;offset&gt;</code></li>
@@ -1772,6 +1800,12 @@ func @unwrap_or_default__Box_string(box: ptr&lt;Box_string&gt;, fallback: ptr&lt
   classes are by-value structs. Classes with owned fields get a generated
   <code>&lt;Struct&gt;__destroy</code> function (null-checks each owned field, recursing into
   owned class fields, then frees self).</li>
+<li><strong>Class storage and globals</strong>: a not trivially copyable class value is a
+  pointer (<code>ptr&lt;Struct&gt;</code>) to inline storage: a stack slot, an embedded field
+  with a <code>bool</code> presence flag, or a cell (<code>__cell_&lt;S&gt;</code>: <code>value</code>, <code>has</code>) in an
+  array element, generator frame, generator out slot or mutable global
+  (addressed with <code>gaddr</code>). Enum payloads hold heap objects. Mutable globals
+  live in zero-initialised <code>.bss</code>, each aligned to its type (at least 8).</li>
 <li><strong>Monomorphization</strong>: deterministic name mangling <code>base__arg1_arg2</code> (e.g.
   <code>Pair__int32_string</code>, <code>println__int32</code>); methods are <code>Class__T__method</code>.
   Reachability-driven from non-generic roots via a FIFO worklist.</li>

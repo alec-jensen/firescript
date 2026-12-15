@@ -744,6 +744,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../interfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interfaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../enums/" class="md-nav__link">
         
   
@@ -1009,10 +1037,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_18" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_19" checked>
         
           
-          <label class="md-nav__link" for="__nav_4_18" id="__nav_4_18_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_19" id="__nav_4_19_label" tabindex="0">
             
   
   
@@ -1030,8 +1058,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_18_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4_18">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_19_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_19">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1344,10 +1372,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#owned-vs-copyable-element-types" class="md-nav__link">
+  <a href="#element-types-and-ownership" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Owned vs. Copyable element types
+        Element types and ownership
       
     </span>
   </a>
@@ -1533,10 +1561,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_21" >
         
           
-          <label class="md-nav__link" for="__nav_4_20" id="__nav_4_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_21" id="__nav_4_21_label" tabindex="0">
             
   
   
@@ -1554,8 +1582,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_21">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1729,10 +1757,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#owned-vs-copyable-element-types" class="md-nav__link">
+  <a href="#element-types-and-ownership" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Owned vs. Copyable element types
+        Element types and ownership
       
     </span>
   </a>
@@ -1923,19 +1951,23 @@
 <code>HashMap&lt;K,V&gt;</code> (a hash table).</p>
 <blockquote>
 <p>Status: <code>ArrayList&lt;T&gt;</code> <code>add</code>/<code>removeLast</code>/<code>get</code>/<code>set</code>/<code>size</code>/<code>enumerate</code> and <code>HashMap&lt;K,V&gt;</code>
-<code>set</code>/<code>get</code>/<code>has</code>/<code>remove</code>/<code>size</code> are all [IMPLEMENTED] and tested.</p>
+<code>set</code>/<code>get</code>/<code>has</code>/<code>remove</code>/<code>size</code> are all [IMPLEMENTED] and tested, as are <code>ArrayList&lt;T&gt;.contains</code>
+and <code>ArrayList&lt;T&gt;</code> equality.</p>
 </blockquote>
 <h2 id="arraylistt"><code>ArrayList&lt;T&gt;</code><a class="headerlink" href="#arraylistt" title="Permanent link">&para;</a></h2>
-<pre><code class="language-firescript">class ArrayList&lt;T&gt; {
-    fn ArrayList(&amp;mut this);
+<pre><code class="language-firescript">class ArrayList&lt;T&gt; implements Equatable where T: Equatable {
+    public fn ArrayList(&amp;mut this);
 
-    fn size(&amp;this) -&gt; int32;
+    public fn size(&amp;this) -&gt; int32;
 
-    fn add(&amp;mut this, value: T);
-    fn removeLast(&amp;mut this) -&gt; T;
+    public fn add(&amp;mut this, value: T);
+    public fn removeLast(&amp;mut this) -&gt; T;
 
-    fn get(&amp;this, i: int32) -&gt; T;
-    fn set(&amp;mut this, i: int32, value: T);
+    public fn get(&amp;this, i: int32) -&gt; T;
+    public fn set(&amp;mut this, i: int32, value: T);
+
+    public fn contains(&amp;this, &amp;value: T) -&gt; bool where T: Equatable;
+    public override fn equals(&amp;this, &amp;other: Self) -&gt; bool;   // when T is Equatable
 }
 </code></pre>
 <p><strong>Example:</strong></p>
@@ -1968,22 +2000,32 @@ println(v.size());   // 2
   <code>[-size(), size())</code> (a negative index counts from the end, as for core arrays); anything
   else, including an index inside the spare capacity, traps with
   <code>firescript runtime error: IndexOutOfBounds: index N, length L</code> [IMPLEMENTED].</li>
+<li><code>contains(value)</code>: Whether some element equals <code>value</code> [IMPLEMENTED]. It exists only when <code>T</code> is
+  <code>Equatable</code>: an <code>ArrayList&lt;T&gt;</code> of any other type is an ordinary list, and calling <code>contains</code> on it
+  is <code>FS-TYPE-0012</code>. The elements are compared in place, so nothing is copied or dropped.</li>
+<li><code>a == b</code> / <code>a != b</code>: An <code>ArrayList&lt;T&gt;</code> is <code>Equatable</code> when <code>T</code> is [IMPLEMENTED]: two lists are
+  equal when they have the same length and their elements are equal in order. Spare capacity does
+  not count. Comparing lists of a type that is not <code>Equatable</code> is <code>FS-SEM-0014</code>.</li>
+<li><code>copy()</code>: The built-in <code>x.copy()</code> returns an independent deep copy of the list: its own
+  buffer (with the same spare capacity) and its own copy of every element, so a <code>string</code>
+  list's strings are duplicated too [IMPLEMENTED]. <code>HashMap</code> and <code>Set</code> do not support <code>copy()</code> yet.</li>
 </ul>
-<h3 id="owned-vs-copyable-element-types">Owned vs. Copyable element types<a class="headerlink" href="#owned-vs-copyable-element-types" title="Permanent link">&para;</a></h3>
-<p><code>ArrayList&lt;T&gt;</code> itself is an Owned type. Its destructor always frees its own backing buffer,
+<h3 id="element-types-and-ownership">Element types and ownership<a class="headerlink" href="#element-types-and-ownership" title="Permanent link">&para;</a></h3>
+<p><code>ArrayList&lt;T&gt;</code> itself always needs cleanup. Its destructor always frees its own backing buffer,
 and (via a compiler-internal <code>@owns_elements</code> mechanism) also drops each live element
-first when <code>T</code> is itself an Owned type (a class or <code>string</code>) -- so <code>add</code>/<code>removeLast</code>/<code>set</code>
-are safe for any <code>T</code>.</p>
-<p><strong><code>get()</code> (and therefore <code>enumerate&lt;T&gt;</code>, which calls <code>get()</code> internally) is only safe
-for Copyable-ish <code>T</code></strong> (numeric types, <code>bool</code>, <code>char</code>). <code>get()</code> reads an element out by
-value <em>without</em> removing it from the <code>ArrayList</code>, so for an Owned <code>T</code> the returned value and
-the <code>ArrayList</code>'s own copy would alias the same heap allocation -- both the caller and the
-<code>ArrayList</code>'s eventual destructor would try to free it, a double-free. firescript does not yet
-have <code>Owned</code>/<code>Copyable</code> generic constraints to enforce this restriction at the type
-level (planned for a future release; see <code>docs/internal/version_planning.md</code>'s 0.7.0
-"Wyvern" milestone), so it isn't enforced by the compiler today -- calling <code>get()</code> on a
-<code>ArrayList</code> of an Owned <code>T</code> will compile, but risks a runtime double-free.</p>
-<p><strong>Example (Owned element type, <code>add</code>/<code>removeLast</code>/<code>set</code> only):</strong></p>
+first when <code>T</code> itself needs cleanup (a <code>string</code>, an array, an enum, or a class that is not plain data) [IMPLEMENTED].
+Class elements are stored inside the buffer itself, not in an allocation each [IMPLEMENTED]: an
+<code>ArrayList&lt;Doc&gt;</code> (and a <code>HashMap</code> or <code>Set</code> of class values) allocates only its buffer, and growing
+it moves the elements to the bigger buffer without running their <code>copy</code> or <code>drop</code> hooks.</p>
+<p>Reading an element by value <strong>copies it</strong> [IMPLEMENTED]: <code>get(i)</code> (and <code>enumerate&lt;T&gt;</code>, which calls
+<code>get()</code>) returns an independent copy, so the list keeps its own element and drops it exactly once
+(<code>string</code> elements are duplicated, class elements are copied field by field or through their <code>copy</code>
+hook). <code>add(v)</code> and <code>set(i, v)</code> take their argument with <code>move</code>; <code>set</code> drops the element it replaces;
+<code>removeLast()</code> copies the last element out and drops the original. Changing a value read out of a list
+changes only the copy: <code>row: ArrayList&lt;bool&gt; = grid.get(0); row.set(0, false); grid.set(0, row);</code>.
+A move-only <code>T</code> (a <code>unique</code> class) cannot be read out by value, so <code>ArrayList&lt;T&gt;</code> is rejected at the
+instantiation with <code>FS-VAL-0002</code>. A temporary copy (<code>grid.get(0).size()</code>) is not dropped yet.</p>
+<p><strong>Example (Owned element type):</strong></p>
 <pre><code class="language-firescript">import @firescript/std.collections.ArrayList;
 import @firescript/std.io.println;
 
@@ -1999,7 +2041,7 @@ println(names.size());  // 1
 <pre><code class="language-firescript">fn enumerate&lt;T&gt;(&amp;v: ArrayList&lt;T&gt;) -&gt; generator&lt;Pair&lt;int32, T&gt;&gt;;
 </code></pre>
 <p>Yields <code>(index, value)</code> pairs as <code>Pair&lt;int32, T&gt;</code> while iterating an <code>ArrayList&lt;T&gt;</code>. Calls
-<code>get()</code> internally, so it's subject to the same Copyable-<code>T</code> caveat above.</p>
+<code>get()</code> internally, so each value is a copy of the element.</p>
 <pre><code class="language-firescript">import @firescript/std.collections.ArrayList;
 import @firescript/std.collections.enumerate;
 import @firescript/std.types.Pair;
@@ -2017,17 +2059,17 @@ for (pair: Pair&lt;int32, int32&gt; in enumerate(v)) {
 </code></pre>
 <h2 id="hashmapkv"><code>HashMap&lt;K,V&gt;</code><a class="headerlink" href="#hashmapkv" title="Permanent link">&para;</a></h2>
 <pre><code class="language-firescript">class HashMap&lt;K, V&gt; {
-    fn HashMap(&amp;mut this);
+    public fn HashMap(&amp;mut this);
 
-    fn size(&amp;this) -&gt; int32;
+    public fn size(&amp;this) -&gt; int32;
 
-    fn set(&amp;mut this, key: K, value: V);
-    fn has(&amp;this, key: K) -&gt; bool;
-    fn get(&amp;mut this, key: K) -&gt; V;
-    fn remove(&amp;mut this, key: K) -&gt; V;
+    public fn set(&amp;mut this, key: K, value: V);
+    public fn has(&amp;this, key: K) -&gt; bool;
+    public fn get(&amp;mut this, key: K) -&gt; V;
+    public fn remove(&amp;mut this, key: K) -&gt; V;
 
-    fn keys(&amp;this) -&gt; ArrayList&lt;K&gt;;
-    fn values(&amp;this) -&gt; ArrayList&lt;V&gt;;
+    public fn keys(&amp;this) -&gt; ArrayList&lt;K&gt;;
+    public fn values(&amp;this) -&gt; ArrayList&lt;V&gt;;
 }
 </code></pre>
 <p>An open-addressing hash table with linear probing and tombstones, growing (capacity
@@ -2051,10 +2093,10 @@ for (i: int32 = 0; i &lt; ks.size(); i++) {
 }
 </code></pre>
 <ul>
-<li><code>keys()</code> duplicates each key (a fresh string for a <code>string</code> key), so the returned list and the
-  map each own their keys: it is safe for any <code>K</code>, and the list stays valid when the map changes.</li>
-<li><code>values()</code> reads each value out <em>without</em> removing it, so, like <code>get()</code>, it is only safe for
-  Copyable-ish <code>V</code> (numeric types, <code>bool</code>, <code>char</code>).</li>
+<li><code>keys()</code> copies each key, so the returned list and the map each own their keys, and the list
+  stays valid when the map changes.</li>
+<li><code>values()</code> returns a copy of each value, in the same order as <code>keys()</code> [IMPLEMENTED]; the list and
+  the map each own theirs.</li>
 </ul>
 <p><strong>Example:</strong></p>
 <pre><code class="language-firescript">import @firescript/std.collections.HashMap;
@@ -2082,22 +2124,25 @@ println(ages.has(&quot;Bob&quot;));      // false
 <li><code>get(key)</code> / <code>remove(key)</code>: Only well-defined when <code>has(key)</code> is <code>true</code> first -- like
   core array indexing (and <code>ArrayList&lt;T&gt;.get()</code>), there's no presence check. Calling either for
   an absent key reads whatever currently occupies the slot probing would have chosen for
-  an insert, which for a removed slot can be a stale, already-moved-out pointer for an
-  Owned <code>V</code>. Always check <code>has()</code> first.</li>
-<li><code>remove(key)</code> moves the stored value out and marks the slot a tombstone in the same
-    operation, so it's safe to call for any <code>V</code> (Owned or Copyable) -- matching
-    <code>ArrayList&lt;T&gt;.removeLast()</code>'s equivalent safety argument.</li>
-<li><code>get(key)</code> reads the value out <em>without</em> removing it, so (like <code>ArrayList&lt;T&gt;.get()</code>) it's
-    only safe for Copyable-ish <code>V</code> (numeric types, <code>bool</code>, <code>char</code>) -- for an Owned <code>V</code> the
-    returned copy and the map's own copy would alias the same allocation.</li>
+  an insert, which for a removed slot can be a stale pointer for an Owned <code>V</code>. Always check
+  <code>has()</code> first.</li>
+<li><code>remove(key)</code> copies the stored value out, drops the original and marks the slot a tombstone in
+    the same operation, so it's safe to call for any <code>V</code> that is not move-only -- matching
+    <code>ArrayList&lt;T&gt;.removeLast()</code>.</li>
+<li><code>get(key)</code> returns a copy of the value and leaves the entry in place (like <code>ArrayList&lt;T&gt;.get()</code>);
+    the map keeps its own value and drops it exactly once. <code>set</code> on an existing key drops the old value.</li>
 </ul>
 <h3 id="key-type-restrictions">Key type restrictions<a class="headerlink" href="#key-type-restrictions" title="Permanent link">&para;</a></h3>
-<p><code>HashMap&lt;K,V&gt;</code> is restricted to a fixed hashable key set: integer types (<code>int8</code>..<code>uint64</code>),
-<code>bool</code>, <code>char</code>, and <code>string</code>. firescript has no <code>Hashable</code> trait to dispatch hashing
-through generically yet (planned for a future release alongside <code>Owned</code>/<code>Copyable</code>
-generic constraints; see <code>docs/internal/version_planning.md</code>'s 0.7.0 "Wyvern" milestone).
-Instantiating <code>HashMap&lt;K,V&gt;</code> with any other <code>K</code> and then actually using it (<code>set</code>/<code>get</code>/
-<code>has</code>/<code>remove</code>) is a compile-time error, not a silent miscompile.</p>
+<p><code>HashMap&lt;K: Hashable, V&gt;</code> and <code>Set&lt;T: Hashable&gt;</code> require a <code>Hashable</code> key or element type
+[IMPLEMENTED] (see <a href="../../interfaces/#hashable-implemented">Hashable</a>): an integer type, <code>bool</code>, <code>char</code>, <code>string</code>,
+an enum whose payloads are all <code>Hashable</code>, or a class that <code>implements Hashable</code> with its own <code>equals</code>
+and <code>hash</code>. Floating-point types and arrays are not. Any other type is the compile error <code>FS-TYPE-0012</code>,
+and a generic class that uses these collections declares the bound on its own type parameter (bounds are
+never inferred).</p>
+<p>Keys and elements are copied (when the table grows, and by <code>keys()</code> / <code>items()</code>), so a move-only
+(<code>unique</code>) type cannot be one: <code>FS-VAL-0002</code>. A class key follows the usual value rules: each copy the
+collection makes is dropped exactly once. Changing a key after it is stored is not possible, since
+<code>keys()</code> and <code>items()</code> return copies.</p>
 <h3 id="why-no-optionv-for-not-found">Why no <code>Option&lt;V&gt;</code> for "not found"?<a class="headerlink" href="#why-no-optionv-for-not-found" title="Permanent link">&para;</a></h3>
 <p><code>get()</code>/<code>remove()</code> return <code>V</code> directly rather than <code>Option&lt;V&gt;</code> -- use <code>has()</code> first (or, for
 <code>remove()</code>, rely on it being safe to call unconditionally; see above). This is no longer a
@@ -2112,23 +2157,23 @@ compiler-level fix.</p>
 <li><code>ArrayList&lt;T&gt;</code>/<code>HashMap&lt;K,V&gt;</code> are built on compiler intrinsics private to <code>std/collections/</code>:
   <code>fs_rt_array_new&lt;T&gt;</code>/<code>fs_rt_array_copy&lt;T&gt;</code> allocate/copy a <code>T[]</code> buffer of a
   runtime-determined element count (ordinary fixed-size arrays can only be sized by a
-  compile-time literal), and <code>fs_rt_hash&lt;K&gt;</code> computes a key's hash, dispatched by concrete
-  <code>K</code> at compile time. These are not user-facing API.</li>
+  compile-time literal). These are not user-facing API.</li>
 <li><code>Stack&lt;T&gt;</code>, <code>Queue&lt;T&gt;</code>, and <code>Deque&lt;T&gt;</code> are planned follow-ups (see
   <code>docs/internal/version_planning.md</code>'s 0.6.0 "Griffin" milestone) -- not yet implemented.</li>
 </ul>
 <h2 id="sett"><code>Set&lt;T&gt;</code><a class="headerlink" href="#sett" title="Permanent link">&para;</a></h2>
 <p>[IMPLEMENTED]</p>
-<pre><code class="language-firescript">class Set&lt;T&gt; {
-    fn Set(&amp;mut this);
+<pre><code class="language-firescript">class Set&lt;T: Hashable&gt; implements Equatable {
+    public fn Set(&amp;mut this);
 
-    fn size(&amp;this) -&gt; int32;
+    public fn size(&amp;this) -&gt; int32;
 
-    fn add(&amp;mut this, value: T) -&gt; bool;
-    fn has(&amp;this, &amp;value: T) -&gt; bool;
-    fn remove(&amp;mut this, &amp;value: T) -&gt; bool;
+    public fn add(&amp;mut this, value: T) -&gt; bool;
+    public fn has(&amp;this, &amp;value: T) -&gt; bool;
+    public fn remove(&amp;mut this, &amp;value: T) -&gt; bool;
 
-    fn items(&amp;this) -&gt; ArrayList&lt;T&gt;;
+    public fn items(&amp;this) -&gt; ArrayList&lt;T&gt;;
+    public fn equals(&amp;this, &amp;other: Self) -&gt; bool;
 }
 </code></pre>
 <p>A hash set: every element appears at most once.</p>
@@ -2139,7 +2184,9 @@ compiler-level fix.</p>
   element to remove.</li>
 <li><code>items()</code> returns a new <code>ArrayList&lt;T&gt;</code> with a copy of every element, in internal order (not
   insertion order). Use it to loop over a set.</li>
-<li><code>T</code> is restricted to the same types as <code>HashMap</code> keys: integer types, <code>bool</code>, <code>char</code>, <code>string</code>.</li>
+<li><code>T</code> must be <code>Hashable</code>, like a <code>HashMap</code> key (see <a href="#key-type-restrictions">Key type restrictions</a>).</li>
+<li><code>a == b</code> (and <code>a != b</code>) compares two sets of the same type: equal when they have the same size and
+  every element of one is in the other, whatever order they were added in. A <code>Set</code> is not <code>Hashable</code>.</li>
 </ul>
 <pre><code class="language-firescript">import @firescript/std.collections.Set;
 import @firescript/std.io.println;
