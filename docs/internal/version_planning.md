@@ -905,6 +905,250 @@ reference docs.
 `enumerate` reads elements with `get()`, so it stays unsafe for owned element types
 (`ArrayList<string>`). Unpacking does not change that.
 
+## Consolidation slice
+
+**Status: confirmed by the owner 2026-12-17**, decisions and order as drafted. Drafted from the
+2026-12-17 direction review (Level FS-36); the tasks are Level FS-44 to FS-58 under FS-43.
+
+**Goal:** one representation of a type, one pass that decides the type of each expression, one
+place that decides moves and drops, and names that belong to their module. The language does not
+change: a task changes behavior only where its block lists a bug it fixes.
+
+**Why:** the review found the same rules implemented several times over strings, and most internal
+compiler errors trace back to that:
+
+- Types are strings from the parser to FLIR lowering, split and re-parsed by about ten separate
+  helpers.
+- Type checking runs inside the parser, before imports are merged, and is then partly redone after
+  the merge (`semantic_analyzer.py`) and again as a best-effort guess in `ast_to_fir._expr_type`.
+- Moves and drops are decided in the preprocessor (before analysis), the semantic analyzer,
+  `ast_to_fir.py` and `flir/lowering.py`. The 0.8.0 section says to consolidate this before
+  changing the rules; T-IF-05b changed the rules first.
+- All modules are merged into one flat namespace, so private names collide across modules.
+
+It also decides how hard the self-hosted compiler is to write: strings re-parsed everywhere,
+attributes attached to nodes at run time and module-level registries do not translate to
+firescript.
+
+**In:** a `TypeRef` value and its adoption; checked types recorded on the AST; the type checker
+moved out of the parser and run once after the merge; module-scoped names; one ownership pass;
+internal errors told apart from diagnostics; a compilation context; a compile-time benchmark.
+**Out:** a new typed tree between the AST and FIR, register allocation, structured machine
+instructions in place of assembly text, caching the compiled runtime, the Linux port, reference
+types, and any change to a language rule.
+
+**Order:** before the Unpacking slice and 0.7.0. Unpacking edits the parser and the
+checks this slice moves, so doing it first means moving it afterwards. Do not run this slice at
+the same time as any task that edits `parser/`, `semantic_analyzer.py`, `preprocessor.py` or
+`ast_to_fir.py`.
+
+### Slice decisions
+
+Proposed 2026-12-17; **confirmed by the owner 2026-12-17** without edits:
+
+1. **No expectation changes.** Every task ends with `python tests/run.py --profile ci` passing
+   and no test expectation edited, except: T-CS-01 (the internal-error format), and a test whose
+   internal error (`FIRV-*`, `FLIRV-*`, lowering error) becomes a diagnostic or a working program.
+   Each such change is named in the commit.
+2. **`TypeRef` is plain immutable data**: a name, type arguments, an array flag and a nullable
+   flag, with `parse` and `format` in one module. It holds no pointer to a declaration, so it
+   ports to firescript as written. The AST keeps its string fields (`var_type`, `return_type`)
+   until T-CS-06; everything else takes and returns `TypeRef`.
+3. **Checked types live on the AST node**, in one declared field, not in a second tree. A typed
+   tree is the better end state but is a rewrite of every consumer; it belongs to the self-hosted
+   design.
+4. **The checker runs once, on the merged program.** Checking each module alone and then
+   re-checking after the merge goes away rather than being kept in step. Diagnostics keep their
+   file, line and column through `origin_file` (`imports._mark_origin`).
+5. **The semantic analyzer owns move state and drop points**, because it is the pass that reports
+   use-after-move. It records them; `ast_to_fir.py` emits from the record; the preprocessor stops
+   inserting `drop()` calls before analysis. The FIR ownership verifier stays as the independent
+   check. (Alternative, not chosen: decide in FIR. It would put user diagnostics behind the IR.)
+6. **A top-level definition is identified by its module and its name.** A private name is visible
+   only in its module and never collides with another module's.
+
+### Read before any task in this slice
+
+- The sizes are estimates from reading, not from trying. T-CS-08 and T-CS-11 will need splitting;
+  follow session protocol rule 7.
+- Determinism and the IR snapshots are the safety net: mangled names and emitted code must stay
+  byte-identical through T-CS-02 to T-CS-07.
+- Level FS-37 to FS-42 (2026-12-17) hold soundness bugs and a poisoned-allocator test mode from
+  the fuzzing work. If that mode has landed, run the memory tests under it at the end of T-CS-11
+  and T-CS-12.
+
+### Tasks
+
+#### T-CS-01: Tell internal compiler errors apart from diagnostics (S) — `todo`
+
+Depends on: nothing.
+`_report_conversion_failure` (`main.py`) reports any exception from AST-to-FIR conversion or FLIR
+lowering as `FS-CGEN-0002`, and `main.py` has 14 `except Exception` blocks, so a compiler bug and
+a user error look the same. Add an internal-error report with an `FSC-` code (the prefix the
+specification reserves for diagnostics that are not language rules) that says it is a compiler
+bug and names the stage. Keep a coded diagnostic only where the stage raises on purpose for a
+user error; go through the raise sites in `ast_to_fir.py` and `flir/lowering.py` and sort them.
+**Done:** a Python test that makes each stage raise an unexpected exception and checks the
+internal-error form and a non-zero exit; changelog (error format).
+
+#### T-CS-02: `TypeRef` (M) — `todo`
+
+Depends on: nothing.
+Add the value type from decision 2 under `firescript/utils/`, with `parse`, `format`, type
+argument access and substitution of type parameters. Reimplement `substitute_type` and
+`split_type_args` (`utils/type_utils.py`) on it. `substitute_type` is a `\w+` regular expression
+today, so it replaces any identifier equal to a type parameter's name; check whether that is the
+cause of Level FS-21 and add its regression test if so.
+**Done:** a Python test that round-trips (`format(parse(s)) == s`) every type string in the test
+sources and the standard library; CI profile unchanged.
+
+#### T-CS-03: Front end onto `TypeRef` (M) — `todo`
+
+Depends on: T-CS-02.
+Replace the separate helpers (`semantic_analyzer.py` near line 278, `nullability.py` near 62,
+`member_visibility.py` near 20, `ownership_kind.py` near 74, `lsp/lsp_members.py` near 159) and
+the inline `split("<")`, `endswith("?")`, `endswith("[]")` and `[:-1]` surgery in
+`parser/type_system.py`, `parser/base.py`, `interface_bounds.py` and `interface_conformance.py`.
+About 170 lines are involved; split by file group if it does not fit a session.
+**Done:** no type-string surgery left in those files outside `TypeRef` (state the grep used in
+the commit); CI profile unchanged.
+
+#### T-CS-04: FIR conversion and lowering onto `TypeRef` (M) — `todo`
+
+Depends on: T-CS-02.
+`ast_to_fir.py`: `_fir_type`, `_split_type_args` and the other string parsing (about 70 lines).
+`flir/lowering.py`: `type_map` becomes a map to `TypeRef`, `mangle_mono` and `sanitize` take
+one, and `_emit_free_value` stops splitting strings (about 65 lines).
+**Done:** the FIR/FLIR snapshots and the determinism kind are byte-identical; CI profile
+unchanged.
+
+#### T-CS-05: Record the checked type on every expression (M, risky) — `todo`
+
+Depends on: T-CS-02.
+Declare one field on `ASTNode` for the checked type and set it wherever the checker computes one
+(`_get_node_type` and `_type_check_node_impl` in `parser/type_system.py`, and the post-merge
+re-check in `semantic_analyzer.py`). Record the resolved type arguments of a generic call on the
+call node the same way. Then add a Python test that walks the merged AST of every run test and
+compares the recorded type with what `ast_to_fir._expr_type` returns.
+**Done:** the comparison passes, or each remaining disagreement is listed in this block with a
+Level item. No behavior change.
+
+#### T-CS-06: FIR conversion reads the checked types (M) — `todo`
+
+Depends on: T-CS-04, T-CS-05.
+Delete `_expr_type`, `_infer_type_args`, `_infer_class_method_type_args`,
+`_infer_generator_type_args` and the `_expected_type_str` side channel (34 uses) from
+`ast_to_fir.py`; read the recorded type and type arguments. A node with no recorded type is an
+internal error (T-CS-01), never a guess of `"string"`. Check Level FS-3 and FS-17 afterwards;
+both look like this code.
+**Done:** the functions are gone; snapshots and determinism unchanged apart from listed fixes;
+regression tests for any bug this fixes.
+
+#### T-CS-07: Take the type checker out of the parser class (M) — `todo`
+
+Depends on: T-CS-05.
+Mechanical move only. The `TypeSystem` mixin in the parser chain becomes its own class that
+takes an AST and the declaration tables. `parse()` stops calling `resolve_variable_types` and
+`type_check` (end of `parse` in `parser/declarations.py`); `compiler_pipeline.py` calls the
+checker as a stage, in the same per-module-then-merged order as today. Update the stage list in
+`docs/internal/development/fir_flir_overview.md`.
+**Done:** the parser produces an AST without checking it; CI profile unchanged.
+
+#### T-CS-08: Check once, after the merge (M, riskiest; split before starting) — `todo`
+
+Depends on: T-CS-07.
+Run the checker only on the merged program and delete the deferral machinery:
+`defer_undefined_identifiers` and `withdraw_imported_classes` (`parser/base.py`),
+`_deferred_call_type`, `_resolve_deferred_expr_type` and `_recheck_binary_expression_types`
+(`semantic_analyzer.py`), and the language rules inside
+`frontend_pipeline.resolve_imports_and_deferred_identifiers`. Generic instances are registered in
+this pass, not while parsing (`_register_generic_class_instance` and `_ensure_generic_instance`
+in `parser/base.py`). Suggested split: (a) run the single pass beside the old path and compare
+the diagnostics over the whole suite; (b) switch over and delete the old path; (c) move generic
+instance registration. Level FS-7, FS-17, FS-30 and FS-33 are all "imported name checked late";
+re-test each.
+**Done:** every rule has one implementation, tested with the class or function in the same file
+and imported; no diagnostic lost or moved to another line; the note "Checks are deferred for
+imported names" under the Interfaces slice is removed.
+
+#### T-CS-09: Module-scoped names (M) — `todo`
+
+Depends on: nothing. Do not run alongside T-CS-08; both edit `imports.py`.
+`build_merged_ast` (`imports.py`) concatenates every module into one scope. Two modules that each
+have a private `fn helper()` fail with `FS-IMP-0005` when both are imported, and an entry-file
+declaration replaces a module's private one of the same name (Level FS-34). Give each top-level
+definition the identity in decision 6: rename private names per module at merge time, and bind an
+import alias to the identity in place of rewriting tokens (`rename_type_aliases`) and the AST
+(`_rewrite_symbol_aliases`). Diagnostics show the name the user wrote.
+**Done:** run tests for two modules with the same private function, class and enum name, and for
+FS-34; determinism passes; changelog.
+
+#### T-CS-10: One copy of the duplicated helpers (S) — `todo`
+
+Depends on: T-CS-07.
+`_definitely_terminates` exists in `preprocessor.py` and `semantic_analyzer.py` (the second says
+it mirrors the first). `_is_subclass_of` (`parser/type_system.py`) and `_is_subclass`
+(`semantic_analyzer.py`) answer the same question from different tables, as do
+`_check_local_function_call` and `_check_call_arguments`. Keep one of each. If T-CS-08 already
+removed a pair, say so and skip it.
+**Done:** one definition of each; CI profile unchanged.
+
+#### T-CS-11: Decide moves and drops in one pass (M, risky; split before starting) — `todo`
+
+Depends on: T-CS-08, T-CS-10.
+Today `enable_and_insert_drops` (`preprocessor.py`, 538 lines) splices `drop()` calls into the AST
+before analysis using its own scope and move tracking; the analyzer tracks moves again
+(`_mark_moved`), and so does `ast_to_fir.py` (`_mark_owned_identifier_moved`,
+`_loop_move_observations`). Implement decision 5: the analyzer records move state and the drop
+points of each scope and each early exit, `ast_to_fir.py` emits drops from that record into the
+existing `OwnershipMap`, and the preprocessor insertion is deleted. Suggested split: (a) the
+analyzer computes drop points and a test compares them with the preprocessor's over the suite;
+(b) `ast_to_fir.py` emits from the record; (c) delete the preprocessor pass and the second and
+third move trackers. Related bugs to re-test: T-UP-01, Level FS-4, FS-15, FS-37.
+**Done:** one implementation of move tracking and of drop placement; the allocation-count and
+drop-order tests pass unchanged; update the first bullet under 0.8.0 "Compiler improvements".
+
+#### T-CS-12: Lowering stops re-deriving kinds and layout (size to be set) — `todo`
+
+Depends on: T-CS-04, T-CS-11.
+`flir/lowering.py` decides again, per instantiation, whether a type is inline and what its
+destructor and copy do (`_is_inline_str`, `ensure_destructor`, `ensure_drop_in_place`,
+`ensure_copy_value`, `ensure_copy_into`, `ensure_copy_array`), and finds a list's capacity by the
+field name `_cap` (in the array-field copy). Read first and size the task: the aim is one table,
+computed once from `ownership_kind.py`, that lowering only consults, and a directive argument in
+place of the field-name convention.
+**Done:** to be written when sized.
+
+#### T-CS-13: A compilation context in place of module globals (S) — `todo`
+
+Depends on: T-CS-08.
+`utils/type_utils.py` keeps `_USER_CLASSES`, `_ENUMS` and `_KINDS` at module level, with
+`reset_registries` "for testing". Pass one context object through the pipeline and delete the
+globals. Caches of parsed standard-library sources (`builtin_interfaces.py`, `builtin_methods.py`,
+`main._RUNTIME_FIR_CACHE`) may stay if they hold nothing that depends on the user's program;
+check and say which.
+**Done:** a Python test compiles two unrelated programs in one process, in both orders, with the
+same results; the LSP uses a fresh context per document.
+
+#### T-CS-14: Compile-time benchmark (S) — `todo`
+
+Depends on: nothing.
+Nothing measures how long the compiler takes. A script under `scripts/` reports wall time per
+stage for hello world, the largest standard-library test and a generated program of a few
+thousand lines. The review measured about 2 s for hello world, most of it in FLIR lowering with
+the runtime compiled in. Replace `self.worklist.pop(0)` in `flir/lowering.py` with a deque.
+No caching in this task.
+**Done:** the numbers are recorded in this block, with the commit they were taken at.
+
+#### T-CS-15: Close the slice (S) — `todo`
+
+Depends on: every task above.
+Update the 0.8.0 section (which still lists landed work as future),
+`docs/internal/development/fir_flir_overview.md` and `flir_spec.md` (stage ownership, the removed
+`copyable class`, struct arguments), and the "Read before any task" notes under the Interfaces
+slice. Re-run T-CS-14 and record the numbers beside the first set.
+**Done:** `python tests/run.py --profile ci` passes; the docs name one owner for each rule.
+
 ## 0.7.0 — Chimera
 
 **Carried over from 0.6.0** (found during the 0.6.0 close-out, not yet scheduled as tasks):
