@@ -1603,6 +1603,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#tooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tooling
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#new-language-features" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1625,7 +1636,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#tooling" class="md-nav__link">
+  <a href="#tooling_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Tooling
@@ -2026,6 +2037,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#tooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tooling
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#new-language-features" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2048,7 +2070,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#tooling" class="md-nav__link">
+  <a href="#tooling_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Tooling
@@ -2438,6 +2460,12 @@
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <p>firescript follows <a href="https://semver.org/">Semantic Versioning</a>. This makes it easier to understand the impact of changes in each release.</p>
 <h2 id="currently-in-development">Currently in Development<a class="headerlink" href="#currently-in-development" title="Permanent link">&para;</a></h2>
+<h3 id="tooling">Tooling<a class="headerlink" href="#tooling" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The compiler is several times faster. The largest part is a build cache: the compiled form of the built-in runtime is kept in <code>firescript/__fscache__/</code> and reused by later compiles. The cache is rebuilt automatically whenever any compiler or standard library file changes, a compile that uses it produces exactly the same binary as one that does not, and the directory can be deleted at any time. Set the environment variable <code>FIRESCRIPT_NO_CACHE=1</code> to compile without it.</li>
+<li>A compile no longer leaves a scratch assembly file (<code>build/temp/&lt;name&gt;.&lt;pid&gt;.s</code>) behind. <code>--emit asm</code> still writes its <code>.s</code> file as before.</li>
+<li>New compiler flag <code>--memcheck</code>, for finding memory bugs: the built program fills freed memory with the byte <code>0xDD</code>, never reuses it, and on a second free of the same block prints <code>firescript memcheck error: double free</code> to standard error and exits with status 99. Leaks are not reported. Without the flag, programs are built as before.</li>
+</ul>
 <h3 id="new-language-features">New Language Features<a class="headerlink" href="#new-language-features" title="Permanent link">&para;</a></h3>
 <ul>
 <li>A method of a generic class can have its own <code>where</code> clause (<code>public fn matches(&amp;this, &amp;other: T) -&gt; bool where T: Equatable</code>). The method exists only for type arguments that meet it, its body has those bounds, and calling it elsewhere is <code>FS-TYPE-0012</code>; the class itself works with any type. Constructors and the <code>copy</code> / <code>drop</code> hooks cannot have one. See <code>docs/reference/interfaces.md</code>.</li>
@@ -2466,6 +2494,9 @@
 </ul>
 <h3 id="breaking-changes">Breaking Changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>Changing what is being iterated is an error.</strong> Inside <code>for ... in</code> over a variable, field or element, assigning to it (or to something containing it), moving it, calling a <code>&amp;mut this</code> method on it or passing it to a <code>&amp;mut</code> parameter is now rejected; the same holds for a variable borrowed by a generator that is being iterated or is held in a variable. This could free the storage the loop was reading.</li>
+<li><strong>A nullable number, <code>bool</code> or <code>char</code> must be checked before an operator or <code>yield</code> uses it.</strong> <code>x + 1</code>, <code>x &lt; y</code>, <code>x++</code> or <code>x += 1</code> on an <code>int32?</code> that is not proven non-null is now <code>FS-SEM-0018</code> (most of these already failed with an internal compiler error).</li>
+<li>Also newly rejected: a second <code>&amp;mut</code>/borrow combination of one <code>string</code> in a single call; passing a module-level <code>string</code> as <code>&amp;mut</code> to a function that also uses it by name; moving a value on a path that leaves a loop by <code>break</code> but not on the loop's other exits (it was freed twice); returning a value from a constructor or generator; and code nested more than 256 levels deep, or with operator chains deeper than 1000 (<code>FS-PARSE-0017</code>).</li>
 <li><strong><code>Hashable</code> is a reserved name and <code>HashMap</code> / <code>Set</code> need it.</strong> A class, interface or type parameter cannot be called <code>Hashable</code> (delete a user-declared <code>interface Hashable</code>). <code>HashMap&lt;K, V&gt;</code> and <code>Set&lt;T&gt;</code> now require <code>K: Hashable</code> / <code>T: Hashable</code>: generic code of your own that holds one must declare that bound (<code>Equatable</code> is no longer enough), and a type that cannot be hashed is now <code>FS-TYPE-0012</code> where the collection is named.</li>
 <li><strong>A class cannot contain itself.</strong> Class values are now stored inline (as a local, parameter or return value, a class value lives in a stack slot instead of a heap allocation of its own), so a class whose fields include the class itself, directly (<code>next: Node?</code>), through a generic class (<code>Option&lt;Node&gt;</code>), through other classes or through its base class, is the new compile error <code>FS-DECL-0053</code>. Hold such values in an array or an <code>ArrayList</code> (<code>children: Node[]</code>); <code>Box&lt;T&gt;</code> is planned. See <code>docs/reference/classes.md</code>.</li>
 <li><strong>Values are dropped at the end of their scope instead of after their last use.</strong> A local or by-value parameter that needs cleanup now lives until the end of the block that declares it and is dropped there, in reverse declaration order (parameters after the function's locals), and on every <code>return</code> (after the return value is evaluated), <code>break</code> and <code>continue</code>; each loop iteration drops its own locals at the end of the body. Module-level variables are now dropped at normal program end (the end of the top-level code, or the return from <code>main()</code>), in reverse declaration order; they were never dropped before. This is observable through <code>drop</code> hooks: a hook now runs at the end of the scope even if the value was last used much earlier, so guard-style classes (a value created only for its <code>drop</code> hook) work. A value moved out on only some branches of an <code>if</code> is dropped at the end of the branch that keeps it. See <code>docs/reference/memory_management.md</code> (Drop timing) and <code>docs/spec/07-values.md</code> (<code>value.drop.*</code>).</li>
@@ -2483,7 +2514,7 @@
 <li><strong>A method call on a value of a generic function's type parameter must come from a bound.</strong> In <code>fn f&lt;T&gt;(&amp;a: T) { a.name(); }</code> the call is now the compile error <code>FS-TYPE-0017</code> (it previously produced an internal compiler error or a misleading diagnostic); bound the parameter with an interface (<code>fn f&lt;T: Named&gt;</code>).</li>
 <li><strong>New reserved words.</strong> <code>interface</code>, <code>implements</code>, <code>override</code>, <code>where</code>, <code>public</code>, <code>private</code> and <code>protected</code> are now keywords, so none of them can be used as a variable, function, field, class or type-parameter name; <code>Self</code> is a reserved type name and cannot name a class, interface or type parameter. Rename any identifier that uses one of these words.</li>
 </ul>
-<h3 id="tooling">Tooling<a class="headerlink" href="#tooling" title="Permanent link">&para;</a></h3>
+<h3 id="tooling_1">Tooling<a class="headerlink" href="#tooling_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Member completion after <code>.</code> now lists the methods of a type parameter's interface bounds (<code>a.</code> inside <code>fn f&lt;T: Named&gt;(&amp;a: T)</code>), and no longer offers a method that exists only under a <code>where</code> clause the receiver's type arguments do not meet (such as <code>contains</code> on an <code>ArrayList</code> of a class that is not <code>Equatable</code>).</li>
 <li>The VS Code grammar and the language server's keyword completion no longer offer <code>copyable</code>.</li>
@@ -2496,6 +2527,16 @@
 </ul>
 <h3 id="bug-fixes">Bug Fixes<a class="headerlink" href="#bug-fixes" title="Permanent link">&para;</a></h3>
 <ul>
+<li>Many invalid programs that stopped with an internal compiler error or a Python traceback now get an ordinary diagnostic at the right place: a function or class name used as a value, a mistyped or non-iterable <code>for ... in</code>, using the result of a <code>void</code> call, unknown classes and static methods, wrong type-argument or constructor-argument counts, printing a class or enum value, duplicate methods and constructors, two <code>&amp;mut</code> uses of one variable in a call, replacing an array with one of a different size, assigning a whole array or object to a <code>&amp;mut</code> parameter (not supported), and deeply nested input.</li>
+<li>Assigning to a <code>&amp;mut</code> <code>string</code> parameter works and changes the caller's string.</li>
+<li><code>for ... in</code> works over a generator held in a variable.</li>
+<li><code>x++</code> and <code>x += 1</code> work on a nullable integer that has been checked for <code>null</code>.</li>
+<li>Moving a value in only some arms of a <code>match</code> statement works.</li>
+<li>An unsized array variable or parameter assigned an array of another length now has that length; before, indexing could read past the array.</li>
+<li>A program with very many syntax errors no longer takes a long time to report them.</li>
+<li>Also fixed: integer literals with a leading zero (<code>007</code>), a nullable number field in a class without a constructor, importing only <code>FileResult</code> from <code>std.fs</code>, and compiling several files in one process (<code>--dir</code>), where one file could affect the next. Casting to <code>void</code>, using a variable in its own initializer, mistyped enum payloads and static-method arguments, and reading a missing field of an imported class are now ordinary errors.</li>
+<li>A <code>match</code> arm that binds a <code>string</code>, class, array or enum field now rejects changes to the value it borrows (assigning it or what contains it, moving it, a <code>&amp;mut</code> call or argument, and for a module-level variable any call that may access it) with <code>FS-SEM-0001</code>. Before, this compiled and the binding read freed memory. See <code>docs/reference/match.md</code> ("Borrowed scrutinee").</li>
+<li><code>match</code> on a field or array element (<code>match h.note</code>, <code>match items[0]</code>) no longer frees the payload a second time. Returning a binding, or using it as an arm's value, now copies it (a move-only one is <code>FS-VAL-0001</code>) instead of handing out freed memory; <code>match move x</code> and <code>return</code> inside a <code>match</code> on a call result no longer fail inside the compiler.</li>
 <li><code>this.super(...)</code> into a base class that is empty or holds only primitives (also an imported one) failed with an internal compiler error (<code>FLIRV-T4</code>, FLIR verification) instead of compiling.</li>
 <li>Imported classes and enums can be used like local ones. <code>export enum</code> could not be imported at all ("Module has no symbol"); <code>new</code> on an imported class reported "Unknown type" / "No constructor defined", as did a class inheriting from an imported one; and a statement such as <code>importedGeneric&lt;H&gt;(g);</code> did not parse. An imported class or enum may also be renamed with <code>as</code>, and an exported definition may use private classes and enums of its module.</li>
 <li>An enum variant written directly as a constructor or method argument (<code>new Holder(Mode.Off)</code>, <code>set.add(Mode.On)</code>) no longer reports "expected Mode, got None".</li>
