@@ -56,6 +56,7 @@ firescript follows [Semantic Versioning](https://semver.org/). This makes it eas
 - **New reserved words.** `interface`, `implements`, `override`, `where`, `public`, `private` and `protected` are now keywords, so none of them can be used as a variable, function, field, class or type-parameter name; `Self` is a reserved type name and cannot name a class, interface or type parameter. Rename any identifier that uses one of these words.
 
 ### Tooling
+- A bug in the compiler is now reported as one. When a stage fails unexpectedly, the message is `internal compiler error during <stage>: ...` with code `FSC-INT-0001` (category `internal` in `--message-format json`), and says that your program is not at fault. Before, it looked like an error in the program (`FS-CGEN-0002`, or an uncoded message) or was a Python traceback; the traceback is now printed only with `-d`. `FS-CGEN-0002` is left for programs the compiler rejects on purpose at that point.
 - Member completion after `.` now lists the methods of a type parameter's interface bounds (`a.` inside `fn f<T: Named>(&a: T)`), and no longer offers a method that exists only under a `where` clause the receiver's type arguments do not meet (such as `contains` on an `ArrayList` of a class that is not `Equatable`).
 - The VS Code grammar and the language server's keyword completion no longer offer `copyable`.
 - The VS Code grammar and the language server's keyword completion know the new `move` keyword.

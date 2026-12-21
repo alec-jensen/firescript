@@ -979,7 +979,7 @@ Proposed 2026-12-17; **confirmed by the owner 2026-12-17** without edits:
 
 ### Tasks
 
-#### T-CS-01: Tell internal compiler errors apart from diagnostics (S) — `todo`
+#### T-CS-01: Tell internal compiler errors apart from diagnostics (S) — `in-progress (task/T-CS-01)`
 
 Depends on: nothing.
 `_report_conversion_failure` (`main.py`) reports any exception from AST-to-FIR conversion or FLIR
@@ -990,6 +990,12 @@ bug and names the stage. Keep a coded diagnostic only where the stage raises on 
 user error; go through the raise sites in `ast_to_fir.py` and `flir/lowering.py` and sort them.
 **Done:** a Python test that makes each stage raise an unexpected exception and checks the
 internal-error form and a non-zero exit; changelog (error format).
+
+Notes for later tasks: any exception out of a stage is reported as `FSC-INT-0001`
+(`errors.InternalCompilerError`) unless it is an `errors.RejectedProgram`. A user error found in
+conversion or lowering raises `FIRRejection` or `LoweringRejection`; plain `FIRConversionError` and
+`LoweringError` mean the front end let something through. T-CS-06's "no recorded type" is the
+second kind. `lint_text` reports the same way.
 
 #### T-CS-02: `TypeRef` (M) — `todo`
 

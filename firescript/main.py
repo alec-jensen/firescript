@@ -6,7 +6,7 @@ import time
 
 from log_formatter import LogFormatter
 from compiler_pipeline import CompilerPipeline
-from errors import CompileTimeError, ConversionError, ParserError, SemanticError
+from errors import CompileTimeError, ConversionError, InternalCompilerError, ParserError, RejectedProgram
 from utils.file_utils import get_line, get_line_and_coumn_from_index, safe_relpath
 import targets
 
@@ -48,12 +48,22 @@ def setup_logging(debug_mode=False, message_format="text"):
     root_logger.addHandler(console_handler)
 
 
-def _report_conversion_failure(stage, exc, source_text, source_file):
-    """Report an AST->FIR / FIR->FLIR failure as a normal coded diagnostic.
+# What loading an imported module may raise because of the program or its files.
+_IMPORT_ERRORS = (RejectedProgram, OSError, UnicodeDecodeError)
 
-    No traceback is printed unless debug logging is enabled.
+
+def _report_stage_failure(stage, exc, source_text, source_file):
+    """Report an exception out of a compiler stage. A RejectedProgram is the
+    user's error and gets a normal coded diagnostic; anything else is a bug in
+    the compiler and is reported as one.
+
+    No traceback is printed unless debug logging is enabled. Call it from the
+    `except` block.
     """
-    err = ConversionError(message=getattr(exc, "detail", None) or str(exc), source_file=source_file)
+    if isinstance(exc, RejectedProgram):
+        err = ConversionError(message=getattr(exc, "detail", None) or str(exc), source_file=source_file)
+    else:
+        err = InternalCompilerError(stage, exc, source_file=source_file)
     node = getattr(exc, "node", None)
     index = getattr(node, "index", None)
     if index is None:
@@ -67,14 +77,14 @@ def _report_conversion_failure(stage, exc, source_text, source_file):
         except (IndexError, ValueError):
             pass
     logging.error(err)
-    logging.error(f"{stage} failed")
+    logging.error(f"{stage[0].upper()}{stage[1:]} failed")
     if logging.getLogger().isEnabledFor(logging.DEBUG):
         import traceback
         traceback.print_exc()
 
 
 def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
-                 emit="bin", no_link=False, link_args=None):
+                 emit="bin", no_link=False, link_args=None, source_text=""):
     """FLIR -> x86-64 assembly -> machine code -> PE32+ executable.
 
     Everything is done in-process with the pure-Python assembler and PE
@@ -84,7 +94,7 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
     # a second supported target would need these picked per-target instead
     # of hardcoded to the x86_64/windows backend.
     from codegen.x86_64.flir_to_asm import FLIRToAsmBackend
-    from backend.x86_64.assembler import assemble, AssemblerError
+    from backend.x86_64.assembler import assemble
     from backend.windows.pe import write_pe
 
     base_name = os.path.splitext(os.path.basename(file_path))[0]
@@ -97,10 +107,8 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
 
     try:
         asm_text = FLIRToAsmBackend(flir_module).generate()
-    except Exception as e:
-        logging.error(f"Code generation failed: {e}")
-        import traceback
-        traceback.print_exc()
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("code generation", e, source_text, file_path)
         return False
     stage_start = _log_stage_duration("Code generation", stage_start)
 
@@ -122,8 +130,8 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
 
     try:
         obj = assemble(asm_text)
-    except AssemblerError as e:
-        logging.error(f"Assembly failed: {e}")
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("assembly", e, source_text, file_path)
         return False
     stage_start = _log_stage_duration("Assemble", stage_start)
 
@@ -136,10 +144,11 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
         final_out += ".exe"
     try:
         write_pe(obj, final_out, import_dll_map=import_dll_map)
-    except Exception as e:  # noqa: BLE001
+    except OSError as e:
         logging.error(f"Linking (PE write) failed: {e}")
-        import traceback
-        traceback.print_exc()
+        return False
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("linking (PE write)", e, source_text, file_path)
         return False
     _log_stage_duration("Link", stage_start)
 
@@ -342,7 +351,7 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
     except FileNotFoundError:
         logging.error(f"File not found: {file_path}")
         return False
-    except Exception as e:
+    except (OSError, UnicodeDecodeError) as e:
         logging.error(f"Error reading file {file_path}: {e}")
         return False
 
@@ -353,7 +362,11 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
         safe_relpath(file_path),
         file_path,
     )
-    ast = pipeline.parse()
+    try:
+        ast = pipeline.parse()
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("parsing", e, file_content, file_path)
+        return False
     tokens = pipeline.tokens
     if logging.getLogger().isEnabledFor(logging.DEBUG):
         # Guarded: rendering every token and the whole AST is far too
@@ -369,8 +382,11 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
             ast = pipeline.resolve_imports()
             logging.debug("Import resolution completed successfully.")
             logging.debug("Import merge completed successfully.")
-        except Exception as e:
+        except _IMPORT_ERRORS as e:
             logging.error(f"Import resolution failed: {e}")
+            return False
+        except Exception as e:  # noqa: BLE001
+            _report_stage_failure("import resolution", e, file_content, file_path)
             return False
 
         if pipeline.parser_errors:
@@ -388,8 +404,8 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
     try:
         ast = pipeline.preprocess()
         logging.debug("Preprocessing (drop insertion) completed.")
-    except Exception as e:
-        logging.error(f"Preprocessing failed: {e}")
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("preprocessing", e, file_content, file_path)
         return False
     stage_start = _log_stage_duration("Preprocessing", stage_start)
 
@@ -401,10 +417,8 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
             logging.error(f"Semantic analysis failed with {len(analyzer.errors)} errors")
             return False
         logging.debug("Semantic analysis completed.")
-    except Exception as e:
-        logging.error(f"Semantic analysis failed: {e}")
-        import traceback
-        traceback.print_exc()
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("semantic analysis", e, file_content, file_path)
         return False
     stage_start = _log_stage_duration("Semantic analysis", stage_start)
 
@@ -421,7 +435,7 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
                         if m.path != os.path.abspath(file_path):
                             f.write(f" \\\n  {m.path}")
                     f.write("\n")
-            except Exception as e:
+            except OSError as e:
                 logging.error(f"Failed to write dependencies to {deps_file}: {e}")
 
     # Emit ast if requested
@@ -434,7 +448,7 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
                 f.write(str(ast))
             logging.info(f"AST written to {ast_out}")
             return ast_out
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to write AST to {ast_out}: {e}")
             return False
 
@@ -457,8 +471,8 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
     try:
         converter = ASTToFIRConverter(ast, module_name=base_name)
         fir_module = converter.convert()
-    except Exception as e:
-        _report_conversion_failure("AST->FIR conversion", e, file_content, file_path)
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("AST->FIR conversion", e, file_content, file_path)
         return False
     stage_start = _log_stage_duration("AST->FIR conversion", stage_start)
 
@@ -472,11 +486,17 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
             return fir_out
 
     try:
-        flir_module = FIRToFLIRLowering(
-            fir_module, runtime_module=_runtime_fir_module(memcheck), memcheck=memcheck
-        ).lower()
-    except Exception as e:
-        _report_conversion_failure("FIR->FLIR lowering", e, file_content, file_path)
+        runtime_module = _runtime_fir_module(memcheck)
+    except Exception as e:  # noqa: BLE001
+        # Even a rejection is a bug here: the source at fault is the runtime's.
+        logging.error(InternalCompilerError("runtime compilation", e, source_file=file_path))
+        logging.debug("Runtime compilation failed", exc_info=True)
+        return False
+
+    try:
+        flir_module = FIRToFLIRLowering(fir_module, runtime_module=runtime_module, memcheck=memcheck).lower()
+    except Exception as e:  # noqa: BLE001
+        _report_stage_failure("FIR->FLIR lowering", e, file_content, file_path)
         return False
     stage_start = _log_stage_duration("FIR->FLIR lowering", stage_start)
 
@@ -490,7 +510,7 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
 
     return _compile_asm(
         flir_module, file_path, out_path, start_time, stage_start,
-        emit=emit, no_link=no_link, link_args=link_args,
+        emit=emit, no_link=no_link, link_args=link_args, source_text=file_content,
     )
 
 
@@ -519,7 +539,10 @@ def lint_text(source_text: str, file_path: str = "<stdin>"):
 
     try:
         pipeline = CompilerPipeline(source_text, file_path, file_path)
-        ast = pipeline.parse()
+        try:
+            ast = pipeline.parse()
+        except Exception as e:  # noqa: BLE001
+            return [InternalCompilerError("parsing", e, source_file=file_path)]
         errors.extend(pipeline.parser_errors)
 
         # Bail early if the AST is too broken to continue.
@@ -529,10 +552,13 @@ def lint_text(source_text: str, file_path: str = "<stdin>"):
         if pipeline.has_imports():
             try:
                 ast = pipeline.resolve_imports()
-            except Exception as e:
+            except _IMPORT_ERRORS as e:
                 # Surface the failure (e.g. a parse error in an imported
                 # module) the way the CLI does, instead of returning nothing.
                 errors.append(ParserError(message=f"Import resolution failed: {e}", source_file=file_path))
+                return errors
+            except Exception as e:  # noqa: BLE001
+                errors.append(InternalCompilerError("import resolution", e, source_file=file_path))
                 return errors
 
             errors = list(pipeline.parser_errors)
@@ -541,15 +567,15 @@ def lint_text(source_text: str, file_path: str = "<stdin>"):
 
         try:
             ast = pipeline.preprocess()
-        except Exception as e:
-            errors.append(SemanticError(message=f"Preprocessing failed: {e}", source_file=file_path))
+        except Exception as e:  # noqa: BLE001
+            errors.append(InternalCompilerError("preprocessing", e, source_file=file_path))
             return errors
 
         try:
             analyzer = pipeline.analyze_semantics()
             errors.extend(analyzer.errors)
-        except Exception as e:
-            errors.append(SemanticError(message=f"Semantic analysis failed: {e}", source_file=file_path))
+        except Exception as e:  # noqa: BLE001
+            errors.append(InternalCompilerError("semantic analysis", e, source_file=file_path))
 
     finally:
         root.setLevel(prev_level)
@@ -689,7 +715,7 @@ def main():
                 import shutil
                 shutil.move(output_path, args.output)  # deepcode ignore PathTraversal: user-selected local output path.
                 logging.info(f"Output moved to {args.output}")
-            except Exception as e:
+            except OSError as e:
                 logging.error(f"Failed to move output to {args.output}: {e}")
                 sys.exit(1)
 

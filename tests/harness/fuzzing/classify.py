@@ -9,10 +9,10 @@ import re
 from dataclasses import dataclass
 
 # Exceptions the compiler raises on purpose to reject a program.
-_DELIBERATE_IMPORT_ERRORS = ("RuntimeError", "CyclicImportException", "ImportNotFoundException")
+_DELIBERATE_IMPORT_ERRORS = ("ImportFailure", "CyclicImportException", "ImportNotFoundException")
 _IMPORT_FILES = ("imports.py", "frontend_pipeline.py")
-# Codes that wrap whatever exception a conversion stage raised.
-_WRAPPER_CODES = ("FS-CGEN-0002",)
+# Code of the report for an unexpected exception out of a compiler stage.
+_INTERNAL_CODE = "FSC-INT-0001"
 
 
 @dataclass(frozen=True)
@@ -59,12 +59,10 @@ def _is_internal(record: dict) -> bool:
     exc = record.get("exc")
     if exc is None:
         return False
-    # A coded diagnostic reported from inside an `except` block is a normal
-    # rejection; only a conversion wrapper or a bare log message hides a crash.
-    if record.get("code") and record["code"] not in _WRAPPER_CODES:
-        return False
-    if exc["type"] == "FIRConversionError":
-        return False
+    # Any other coded diagnostic reported from inside an `except` block is a
+    # normal rejection; a bare log message may still hide a crash.
+    if record.get("code"):
+        return record["code"] == _INTERNAL_CODE
     if (exc["type"] in _DELIBERATE_IMPORT_ERRORS and exc["frames"]
             and exc["frames"][-1][0] in _IMPORT_FILES):
         return False

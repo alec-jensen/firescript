@@ -99,20 +99,20 @@ def test_diagnostic_and_binary_are_not_failures():
 
 
 def test_wrapped_internal_exception_is_an_ice():
-    wrapped = _run(_diagnostic(code="FS-CGEN-0002", exc=_exc()))
+    wrapped = _run(_diagnostic(code="FSC-INT-0001", exc=_exc()))
     t.require_eq(_signatures(wrapped), [("ICE", "KeyError", "ast_to_fir.py:_call:7")])
-    verifier = _run(_diagnostic(code="FS-CGEN-0002", exc=_exc(
+    verifier = _run(_diagnostic(code="FSC-INT-0001", exc=_exc(
         "IRVerificationError", rules=[["FIRV-T1", "operand 'a' of 2"]])))
     t.require_eq(_signatures(verifier), [("ICE", "FIRV-T1", "operand '_' of N")])
 
 
 def test_deliberate_rejections_are_not_ices():
-    conversion = _run(_diagnostic(code="FS-CGEN-0002", exc=_exc("FIRConversionError")))
+    conversion = _run(_diagnostic(code="FS-CGEN-0002", exc=_exc("FIRRejection")))
     t.require_eq(_signatures(conversion), [])
     handled = _run(_diagnostic(exc=_exc("ValueError")))
     t.require_eq(_signatures(handled), [])
     cycle = _run({"level": 40, "code": None, "message": "Import resolution failed: x",
-                  "exc": _exc("RuntimeError", frames=[["imports.py", "resolve", 3]])})
+                  "exc": _exc("ImportFailure", frames=[["imports.py", "resolve", 3]])})
     t.require_eq(_signatures(cycle), [])
 
 

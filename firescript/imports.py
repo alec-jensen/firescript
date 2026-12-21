@@ -6,12 +6,17 @@ from typing import Dict, List, Optional, Tuple, Iterable
 from lexer import Lexer
 from parser import Parser, ASTNode
 from enums import NodeTypes
-from errors import ImportNotFoundError, CyclicImportError
+from errors import ImportNotFoundError, CyclicImportError, RejectedProgram
 from compiler_types import SourceMap, MergedSymbolTable
 from utils.file_utils import safe_relpath
 
 
-class CyclicImportException(RuntimeError):
+class ImportFailure(RejectedProgram, RuntimeError):
+    """An import the compiler refuses: a module that does not parse, or a form
+    of import that is not supported."""
+
+
+class CyclicImportException(RejectedProgram, RuntimeError):
     """Raised when module loading finds an import cycle. `error` is the
     structured CyclicImportError (FS-IMP-0002)."""
 
@@ -20,7 +25,7 @@ class CyclicImportException(RuntimeError):
         self.error = error
 
 
-class ImportNotFoundException(FileNotFoundError):
+class ImportNotFoundException(RejectedProgram, FileNotFoundError):
     """Raised when an imported module's file does not exist. `error` is the
     structured ImportNotFoundError (FS-IMP-0001)."""
 
@@ -313,7 +318,7 @@ class ModuleResolver:
         if parser.errors:
             # Surface the first parser error to the caller
             err = parser.errors[0]
-            raise RuntimeError(
+            raise ImportFailure(
                 f"Parse error in {file_path}: {err.message} at {err.line}:{err.column}"
             )
         self._parsers[file_path] = parser
@@ -372,10 +377,10 @@ class ModuleResolver:
         # Resolve dependencies (DFS)
         for imp in mod.imports:
             if imp.kind == "external":
-                raise RuntimeError(f"External packages are not supported: {imp.module_path}")
+                raise ImportFailure(f"External packages are not supported: {imp.module_path}")
             base = imp.module_path
             if not base or base.startswith("."):
-                raise RuntimeError(f"Relative imports are not supported: {base}")
+                raise ImportFailure(f"Relative imports are not supported: {base}")
             self._load_module(self.dependency_dotted(dotted, base), load_stack)
         load_stack.pop()
 

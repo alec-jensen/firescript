@@ -1,9 +1,7 @@
 """Direct in-process unit tests for firescript/main.py: _normalize_cli_path,
-setup_logging re-entry, _compile_asm's exception-handling branches,
-_compile_runtime_file's parse/semantic error branches, compile_file()'s
-exception-handling branches
-(monkeypatching CompilerPipeline / ASTToFIRConverter / FIRToFLIRLowering
-methods to raise), lint_text()'s early-exit branches, and main()'s CLI
+setup_logging re-entry, _compile_runtime_file's parse/semantic error branches,
+the internal-error report of every compiler stage (monkeypatching each stage to
+raise), compile_file()'s file-error branches, lint_text()'s early-exit branches, and main()'s CLI
 error-handling branches (monkeypatching sys.argv / targets.resolve_target /
 shutil.move and catching SystemExit).
 
@@ -24,7 +22,6 @@ import logging  # noqa: E402
 import main as main_mod  # noqa: E402
 from main import (  # noqa: E402
     _normalize_cli_path,
-    _compile_asm,
     _compile_runtime_file,
     compile_file,
     lint_text,
@@ -94,101 +91,6 @@ def test_setup_logging_json_format():
         root.setLevel(saved_level)
 
 
-# --- _compile_asm exception branches -----------------------------------------
-
-def _make_trivial_flir_module():
-    """Build the smallest possible FLIR module compile_file's normal path
-    would produce, so _compile_asm can be called directly."""
-    src = os.path.join(SOURCES_DIR, "functions", "functions.fire")
-    with open(src, "r") as f:
-        content = f.read()
-    pipeline = CompilerPipeline(content, "functions.fire", src)
-    ast = pipeline.parse()
-    if pipeline.has_imports():
-        ast = pipeline.resolve_imports()
-    ast = pipeline.preprocess()
-    pipeline.analyze_semantics()
-    from ast_to_fir import ASTToFIRConverter
-    from flir import FIRToFLIRLowering
-
-    fir_module = ASTToFIRConverter(ast, module_name="functions").convert()
-    flir_module = FIRToFLIRLowering(fir_module, runtime_module=main_mod._runtime_fir_module()).lower()
-    return flir_module
-
-
-def test_compile_asm_codegen_failure_returns_false():
-    import codegen.x86_64.flir_to_asm as flir_to_asm_mod
-
-    flir_module = _make_trivial_flir_module()
-    orig_generate = flir_to_asm_mod.FLIRToAsmBackend.generate
-
-    def _raise_generate(self):
-        raise RuntimeError("injected codegen failure")
-
-    flir_to_asm_mod.FLIRToAsmBackend.generate = _raise_generate
-    try:
-        with t.tmpdir() as tmp:
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                import time as _time
-                result = _compile_asm(flir_module, "functions.fire", None, _time.perf_counter_ns(), _time.perf_counter_ns())
-            finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
-    finally:
-        flir_to_asm_mod.FLIRToAsmBackend.generate = orig_generate
-
-
-def test_compile_asm_assembler_failure_returns_false():
-    import backend.x86_64.assembler as assembler_mod
-
-    flir_module = _make_trivial_flir_module()
-    orig_assemble = assembler_mod.assemble
-
-    def _raise_assemble(asm_text):
-        raise assembler_mod.AssemblerError("injected assembler failure")
-
-    assembler_mod.assemble = _raise_assemble
-    main_mod_assemble_backup = None
-    try:
-        with t.tmpdir() as tmp:
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                import time as _time
-                result = _compile_asm(flir_module, "functions.fire", None, _time.perf_counter_ns(), _time.perf_counter_ns())
-            finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
-    finally:
-        assembler_mod.assemble = orig_assemble
-
-
-def test_compile_asm_link_failure_returns_false():
-    import backend.windows.pe as pe_mod
-
-    flir_module = _make_trivial_flir_module()
-    orig_write_pe = pe_mod.write_pe
-
-    def _raise_write_pe(*args, **kwargs):
-        raise RuntimeError("injected link failure")
-
-    pe_mod.write_pe = _raise_write_pe
-    try:
-        with t.tmpdir() as tmp:
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                import time as _time
-                result = _compile_asm(flir_module, "functions.fire", None, _time.perf_counter_ns(), _time.perf_counter_ns())
-            finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
-    finally:
-        pe_mod.write_pe = orig_write_pe
-
-
 # --- _compile_runtime_file: parse / semantic error branches ------------------
 
 def test_compile_runtime_file_parse_error_raises():
@@ -237,46 +139,6 @@ def test_compile_file_invalid_output_path_returns_false():
     t.require_eq(result, False)
 
 
-def test_compile_file_preprocess_exception_returns_false():
-    orig = CompilerPipeline.preprocess
-
-    def _raise(self):
-        raise RuntimeError("injected preprocess failure")
-
-    CompilerPipeline.preprocess = _raise
-    try:
-        with t.tmpdir() as tmp:
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                result = compile_file(_good_source_path(), "windows/x86_64", check=True)
-            finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
-    finally:
-        CompilerPipeline.preprocess = orig
-
-
-def test_compile_file_semantic_analysis_exception_returns_false():
-    orig = CompilerPipeline.analyze_semantics
-
-    def _raise(self):
-        raise RuntimeError("injected semantic analysis failure")
-
-    CompilerPipeline.analyze_semantics = _raise
-    try:
-        with t.tmpdir() as tmp:
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                result = compile_file(_good_source_path(), "windows/x86_64", check=True)
-            finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
-    finally:
-        CompilerPipeline.analyze_semantics = orig
-
-
 def test_compile_file_emit_deps_write_failure_is_logged_not_fatal():
     with t.tmpdir() as tmp:
         cwd = os.getcwd()
@@ -306,48 +168,98 @@ def test_compile_file_emit_ast_write_failure_returns_false():
     t.require_eq(result, False)
 
 
-def test_compile_file_ast_to_fir_exception_returns_false():
-    import ast_to_fir as ast_to_fir_mod
+# --- internal compiler errors -------------------------------------------------
 
-    orig = ast_to_fir_mod.ASTToFIRConverter.convert
+def _stage_targets():
+    """Stage name in the report -> (object, attribute) of the call that runs it."""
+    import ast_to_fir
+    import backend.windows.pe as pe
+    import backend.x86_64.assembler as assembler
+    import codegen.x86_64.flir_to_asm as flir_to_asm
+    import flir
 
-    def _raise(self):
-        raise RuntimeError("injected AST->FIR failure")
+    return {
+        "parsing": (CompilerPipeline, "parse"),
+        "import resolution": (CompilerPipeline, "resolve_imports"),
+        "preprocessing": (CompilerPipeline, "preprocess"),
+        "semantic analysis": (CompilerPipeline, "analyze_semantics"),
+        "AST->FIR conversion": (ast_to_fir.ASTToFIRConverter, "convert"),
+        "runtime compilation": (main_mod, "_runtime_fir_module"),
+        "FIR->FLIR lowering": (flir.FIRToFLIRLowering, "lower"),
+        "code generation": (flir_to_asm.FLIRToAsmBackend, "generate"),
+        "assembly": (assembler, "assemble"),
+        "linking (PE write)": (pe, "write_pe"),
+    }
 
-    ast_to_fir_mod.ASTToFIRConverter.convert = _raise
+
+def _compile_with_failing_stage(stage, exc):
+    """Run the CLI on a good source with `stage` raising `exc`. Returns (exit
+    code, stderr, JSON events)."""
+    import io
+    import json
+
+    def _raise(*_args, **_kwargs):
+        raise exc
+
+    owner, name = _stage_targets()[stage]
+    original = getattr(owner, name)
+    root = logging.getLogger()
+    saved = list(root.handlers), root.level, sys.stderr, os.getcwd()
+    sys.stderr = io.StringIO()
+    setattr(owner, name, _raise)
     try:
         with t.tmpdir() as tmp:
-            cwd = os.getcwd()
             os.chdir(tmp)
             try:
-                result = compile_file(_good_source_path(), "windows/x86_64")
+                code = _run_main_with_argv(["--message-format", "json", _good_source_path()])
             finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
+                os.chdir(saved[3])
+        text = sys.stderr.getvalue()
     finally:
-        ast_to_fir_mod.ASTToFIRConverter.convert = orig
+        setattr(owner, name, original)
+        root.handlers[:], sys.stderr = saved[0], saved[2]
+        root.setLevel(saved[1])
+    return code, text, [json.loads(line) for line in text.splitlines() if line.startswith("{")]
 
 
-def test_compile_file_fir_to_flir_exception_returns_false():
-    import flir as flir_mod
+@t.params([
+    "parsing", "import resolution", "preprocessing", "semantic analysis", "AST->FIR conversion",
+    "runtime compilation", "FIR->FLIR lowering", "code generation", "assembly", "linking (PE write)",
+])
+def test_unexpected_exception_is_an_internal_error(stage):
+    code, text, events = _compile_with_failing_stage(stage, KeyError("injected {failure}"))
+    t.require_eq(code, 1)
+    t.require("Traceback" not in text, text)
+    diags = [e for e in events if e["type"] == "diagnostic"]
+    t.require_eq([(d["code"], d["category"]) for d in diags], [("FSC-INT-0001", "internal")])
+    message = diags[0]["message"]
+    t.require(message.startswith(
+        f"internal compiler error during {stage}: KeyError: 'injected {{failure}}'\n"), message)
+    t.require("bug in the firescript compiler" in message, message)
 
-    orig = flir_mod.FIRToFLIRLowering.lower
 
-    def _raise(self):
-        raise RuntimeError("injected FIR->FLIR failure")
+def test_verifier_failure_is_an_internal_error_naming_the_stage():
+    from errors import IRVerificationError
 
-    flir_mod.FIRToFLIRLowering.lower = _raise
-    try:
-        with t.tmpdir() as tmp:
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                result = compile_file(_good_source_path(), "windows/x86_64")
-            finally:
-                os.chdir(cwd)
-        t.require_eq(result, False)
-    finally:
-        flir_mod.FIRToFLIRLowering.lower = orig
+    _code, _text, events = _compile_with_failing_stage("FIR->FLIR lowering", IRVerificationError("FLIR", []))
+    t.require_eq(events[-2]["code"], "FSC-INT-0001")
+    t.require(events[-2]["message"].startswith(
+        "internal compiler error during FIR->FLIR lowering: FLIR verification failed"), events[-2]["message"])
+
+
+def test_rejected_runtime_source_is_an_internal_error():
+    # A rejection is the user's error, except when the rejected source is the bundled runtime.
+    from ast_to_fir import FIRRejection
+
+    _code, _text, events = _compile_with_failing_stage("runtime compilation", FIRRejection("no"))
+    t.require("FSC-INT-0001" in [e.get("code") for e in events], str(events))
+
+
+def test_unwritable_output_is_not_an_internal_error():
+    code, text, events = _compile_with_failing_stage("linking (PE write)", PermissionError("in use"))
+    t.require_eq(code, 1)
+    t.require("Linking (PE write) failed: in use" in text, text)
+    t.require(all(e["type"] == "log" for e in events), text)
 
 
 # --- lint_text ----------------------------------------------------------------
@@ -392,6 +304,7 @@ def test_lint_text_preprocess_exception_is_reported():
         # The failure is surfaced as a diagnostic, like the CLI reports it.
         errors = lint_text("x: int32 = 1;\n")
         t.require_eq(len(errors), 1)
+        t.require_eq(errors[0].code, "FSC-INT-0001")
         t.require("injected lint preprocess failure" in errors[0].message, errors[0].message)
     finally:
         CompilerPipeline.preprocess = orig
@@ -407,6 +320,7 @@ def test_lint_text_semantic_analysis_exception_is_reported():
     try:
         errors = lint_text("x: int32 = 1;\n")
         t.require_eq(len(errors), 1)
+        t.require_eq(errors[0].code, "FSC-INT-0001")
         t.require("injected lint semantic failure" in errors[0].message, errors[0].message)
     finally:
         CompilerPipeline.analyze_semantics = orig

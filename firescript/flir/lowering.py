@@ -170,6 +170,7 @@ def _round_half_even(x: Fraction) -> int:
         return floor_x
     return floor_x + 1
 
+from errors import RejectedProgram
 from fir.ir_module import FIRFunction, FIRModule, TypeDef
 from utils.type_utils import substitute_type
 from fir.ir_node import (
@@ -360,7 +361,14 @@ def mangle_mono(base: str, type_args: list[str]) -> str:
 
 
 class LoweringError(Exception):
-    pass
+    """FIR the lowering cannot translate. The earlier stages should have
+    rejected it, so this is a compiler bug; a program that is itself at fault
+    raises LoweringRejection."""
+
+
+class LoweringRejection(LoweringError, RejectedProgram):
+    """A user error, or a documented limit, that is only visible once generic
+    code is instantiated or an array's length is needed."""
 
 
 class _FuncCtx:
@@ -1821,7 +1829,7 @@ class FIRToFLIRLowering:
                 eq = self.rt_call("fs_rt_str_eq", [lhs, rhs], BOOL, ctx)
                 self.set_val(inst, ctx.emit(Not(eq)), ctx)
                 return
-            raise LoweringError(f"unsupported string operator {op}")
+            raise LoweringRejection(f"unsupported string operator {op}")
 
         if op in ("==", "!=") and not is_null_cmp:
             # A class compares through its `equals` (Equatable), an enum by tag and payload.
@@ -1853,7 +1861,7 @@ class FIRToFLIRLowering:
                 "**": "fs_rt_f128_pow",
             }.get(op)
             if f128_rt is None:
-                raise LoweringError(f"unsupported float128 operator {op}")
+                raise LoweringRejection(f"unsupported float128 operator {op}")
             ret_type = BOOL if op in _CMP_OPS else F128
             self.set_val(inst, self.rt_call(f128_rt, [lhs, rhs], ret_type, ctx), ctx)
             return
@@ -1910,7 +1918,7 @@ class FIRToFLIRLowering:
             flir_op = "and" if op == "&&" else "or"
             self.set_val(inst, ctx.emit(BinOp(flir_op, BOOL, lhs, rhs, BOOL)), ctx)
             return
-        raise LoweringError(f"unsupported binary operator {op}")
+        raise LoweringRejection(f"unsupported binary operator {op}")
 
     # -- Equatable equality (lib.eq.1) --------------------------------------
 
@@ -2223,7 +2231,7 @@ class FIRToFLIRLowering:
         if inst.op == "+":
             self.set_val(inst, operand, ctx)
             return
-        raise LoweringError(f"unsupported unary operator {inst.op}")
+        raise LoweringRejection(f"unsupported unary operator {inst.op}")
 
     # -- casts -------------------------------------------------------------
 
@@ -2348,7 +2356,7 @@ class FIRToFLIRLowering:
                 return self.rt_call("fs_rt_f64_to_str", [value], ptr_to("i8"), ctx)
             case "float128":
                 return self.rt_call("fs_rt_f128_to_str", [value], ptr_to("i8"), ctx)
-        raise LoweringError(f"cannot convert {source_str} to string")
+        raise LoweringRejection(f"cannot convert {source_str} to string")
 
     def _array_to_string(self, array: FValue, elem_str: str, source_fir: Value, ctx: _FuncCtx) -> FValue:
         """Build "[a, b, c]" text for an array, matching the legacy format."""
@@ -3307,7 +3315,7 @@ class FIRToFLIRLowering:
         t = concrete.rstrip("?")
         kind = self._copy_kind(t)
         if kind == "generator":
-            raise LoweringError(f"cannot copy a value of type {t}: it is move-only")
+            raise LoweringRejection(f"cannot copy a value of type {t}: it is move-only")
         lowered = self.lower_type_str(t, {})
         if self._bitwise_copy(t):
             if lowered.kind == "struct":
@@ -3332,7 +3340,7 @@ class FIRToFLIRLowering:
             ctx.emit(Call(into, [self._addr_at(dst, offset, ctx), self._addr_at(src, offset, ctx)], VOID))
         else:  # array
             if length is None:
-                raise LoweringError(f"cannot copy an array of type {t}: its length is not recorded")
+                raise LoweringRejection(f"cannot copy an array of type {t}: its length is not recorded")
             value = ctx.emit(Load(lowered, src, offset))
             cap = capacity if capacity is not None else length
             copied = ctx.emit(Call(self.ensure_copy_array(t[:-2]), [value, length, cap], PTR))
@@ -3482,7 +3490,7 @@ class FIRToFLIRLowering:
                     _ft, offset = layout[fname]
                     concrete = self.subst(self.render_concrete(ftype, type_map), type_map)
                     if concrete.rstrip("?").endswith("[]"):
-                        raise LoweringError(f"cannot copy array payload '{fname}' of enum {type_def.name}: its length is not recorded")
+                        raise LoweringRejection(f"cannot copy array payload '{fname}' of enum {type_def.name}: its length is not recorded")
                     self._emit_copy_at(concrete, dst(), src(), offset, ctx)
                 ctx.emit(Jmp(next_block.id))
                 ctx.block = next_block
@@ -3526,7 +3534,7 @@ class FIRToFLIRLowering:
             length = capacity = None
             if concrete.rstrip("?").endswith("[]"):
                 if fname not in owns:
-                    raise LoweringError(f"cannot copy array field '{fname}' of class {type_def.name}: its length is not recorded")
+                    raise LoweringRejection(f"cannot copy array field '{fname}' of class {type_def.name}: its length is not recorded")
                 _, len_ftype, len_offset = struct.field(owns[fname])
                 length = ctx.emit(Load(len_ftype, src(), len_offset))
                 capacity = length
@@ -3544,9 +3552,9 @@ class FIRToFLIRLowering:
         t = concrete.rstrip("?")
         kind = self._copy_kind(t)
         if kind == "generator":
-            raise LoweringError(f"cannot copy a value of type {t}: it is move-only")
+            raise LoweringRejection(f"cannot copy a value of type {t}: it is move-only")
         if kind == "array":
-            raise LoweringError(f"cannot copy an array of type {t} here: its length is not recorded")
+            raise LoweringRejection(f"cannot copy an array of type {t} here: its length is not recorded")
         if self._bitwise_copy(t):
             return value
         lowered = self.lower_type_str(t, {})
@@ -3846,7 +3854,7 @@ class FIRToFLIRLowering:
         if name == "array_length":
             length = self._array_length_value(inst.operands[0], ctx)
             if length is None:
-                raise LoweringError("array_length on array of unknown size")
+                raise LoweringRejection("array_length on array of unknown size")
             self.set_val(inst, length, ctx)
             return
 

@@ -20,6 +20,7 @@ import os
 from typing import Optional
 
 from enums import NodeTypes
+from errors import RejectedProgram
 from parser import ASTNode
 from preprocessor import promoted_global_decls
 from utils.type_utils import substitute_type
@@ -210,7 +211,9 @@ _LITERAL_DEFAULT_TYPES = {
 
 
 class FIRConversionError(Exception):
-    """Raised when the converter meets an AST shape it cannot translate."""
+    """Raised when the converter meets an AST shape it cannot translate. The
+    front end should have rejected it, so this is a compiler bug; a program
+    that is itself at fault raises FIRRejection."""
 
     def __init__(self, message: str, node: Optional[ASTNode] = None):
         location = ""
@@ -222,6 +225,10 @@ class FIRConversionError(Exception):
         super().__init__(f"{message}{location}")
         self.node = node
         self.detail = message
+
+
+class FIRRejection(FIRConversionError, RejectedProgram):
+    """A user error that only the converter checks for."""
 
 
 class ASTToFIRConverter:
@@ -1317,7 +1324,7 @@ class ASTToFIRConverter:
             return self._normalize_literal_text(node)
         if node.node_type == NodeTypes.UNARY_EXPRESSION and node.name == "-" and node.children:
             return "-" + self._render_const_initializer(node.children[0])
-        raise FIRConversionError(
+        raise FIRRejection(
             f"Unsupported const initializer node {node.node_type}", node
         )
 
@@ -1943,7 +1950,7 @@ class ASTToFIRConverter:
             return
 
         if node_type == NodeTypes.DIRECTIVE:
-            raise FIRConversionError(
+            raise FIRRejection(
                 f"'directive {node.name};' is only allowed at the top level of a file, not inside a function or block",
                 node,
             )
@@ -2010,7 +2017,7 @@ class ASTToFIRConverter:
             return
         declared = self._fir_type(target[0], True, target[2])
         if declared.render() != value.result_type.render():
-            raise FIRConversionError(
+            raise FIRRejection(
                 f"Cannot assign an array of type {value.result_type.render()} to '{node.name}' of "
                 f"type {declared.render()}; arrays are fixed-size",
                 node,
@@ -2095,7 +2102,7 @@ class ASTToFIRConverter:
             return
         if lhs.node_type == NodeTypes.ARRAY_ACCESS:
             if self._expr_type(lhs.children[0]) == "string":
-                raise FIRConversionError(
+                raise FIRRejection(
                     "Cannot assign to an element of a string; strings are immutable", lhs
                 )
             array = self._convert_expression(lhs.children[0])
@@ -2406,7 +2413,7 @@ class ASTToFIRConverter:
         if symbol is None or symbol is not self.global_symbols.get(name):
             return
         if self._fir_type(symbol[0], symbol[1]).is_owned():
-            raise FIRConversionError(
+            raise FIRRejection(
                 f"Cannot move out of or drop the owned module-level variable '{name}': it lives for the whole "
                 f"program (borrow it instead, or assign a new value to it)",
                 node,
@@ -3040,7 +3047,7 @@ class ASTToFIRConverter:
             for arm in arms:
                 body = arm.children[0] if arm.children else None
                 if body is not None and body.node_type == NodeTypes.SCOPE:
-                    raise FIRConversionError(
+                    raise FIRRejection(
                         "match used as an expression requires every arm body to be a plain "
                         "expression (no '{ }' block)",
                         arm,
@@ -3263,7 +3270,7 @@ class ASTToFIRConverter:
         src = self._node_source(node)
         if required in self.file_directives.get(src, set()):
             return
-        raise FIRConversionError(
+        raise FIRRejection(
             f"{node.name}() is not available. Use 'directive {required};' "
             f"in this file to enable it.",
             node,
@@ -3274,7 +3281,7 @@ class ASTToFIRConverter:
         self._check_directive(node)
         arity = INTRINSIC_ARITY.get(name)
         if arity is not None and name not in self.function_defs and len(node.children) != arity:
-            raise FIRConversionError(f"{name}() expects {arity} argument(s), got {len(node.children)}", node)
+            raise FIRRejection(f"{name}() expects {arity} argument(s), got {len(node.children)}", node)
 
         if name == "__drop":
             target = node.children[0]
@@ -3292,7 +3299,7 @@ class ASTToFIRConverter:
         if name == "fs_rt_array_new":
             type_args = list(getattr(node, "type_args", []) or [])
             if len(type_args) != 1:
-                raise FIRConversionError(
+                raise FIRRejection(
                     "fs_rt_array_new<T>() requires exactly one type argument", node
                 )
             elem_type = self._fir_type(type_args[0])

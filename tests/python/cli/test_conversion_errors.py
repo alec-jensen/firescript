@@ -41,6 +41,11 @@ _CASES = {
         "a: int32[] = [1, 2, 3, 4];\na = make();\n", 6
     ),
     "array_parameter_replaced": ("fn f(a: int32[]) -> void {\n    a = [9];\n}\n", 2),
+    # Rejected by FIR->FLIR lowering, which has no source location.
+    "array_field_of_unknown_length_copied": (
+        "class C {\n    public xs: int32[];\n    public fn C(&mut this) {\n        this.xs = [1, 2];\n    }\n}\n"
+        "c: C = new C();\nd: C = c;\n", 0
+    ),
 }
 
 

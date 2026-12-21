@@ -123,8 +123,8 @@ python tests/run.py kind:fuzz --fuzz-time 600                  # time budget in 
 python tests/run.py kind:fuzz --seed 0x1c9e --fuzz-cases 500   # reproduce
 ```
 
-A failure is a traceback, an internal compiler error (a crash wrapped as
-`FS-CGEN-0002`, verifier or lowering errors), a failure with no diagnostic, a
+A failure is a traceback, an internal compiler error (anything
+reported as `FSC-INT-0001`), a failure with no diagnostic, a
 hang (`--fuzz-timeout`, default 30 s per compile), a process crash, a
 diagnostic with an impossible location, or a second run (another process and
 `PYTHONHASHSEED`) giving different diagnostics or a different binary. Each
@@ -185,10 +185,10 @@ Plain `assert` also works. Covers:
   `test_main_internals.py` covers the rest of `main.py` in-process
   (not via subprocess): `_normalize_cli_path`, `setup_logging` re-entry
   (including that the json format emits JSON),
-  `_compile_asm`/`_compile_runtime_file`'s
-  exception branches, `compile_file()`'s per-stage exception
-  handling (monkeypatching `CompilerPipeline`/`ASTToFIRConverter`/
-  `FIRToFLIRLowering` methods to raise), `lint_text()`'s early-exit
+  `_compile_runtime_file`'s exception branches, the `FSC-INT-0001`
+  internal-error report and exit status of every compiler stage
+  (monkeypatching each stage to raise) and that an unwritable output is not
+  one, `lint_text()`'s early-exit
   branches, its parser/semantic-analysis diagnostics, and its import diagnostics (unresolved/cyclic/unexported imports, parse errors in imported modules), and `main()`'s CLI-level error branches (invalid path args,
   unsupported target, output-move failure), driven by monkeypatched
   `sys.argv` and caught `SystemExit`.
@@ -447,7 +447,7 @@ Plain `assert` also works. Covers:
   - `tests/python/cli/test_memcheck.py` -- `--memcheck` leaves a clean program's output unchanged, is opt-in (normal binaries carry none of it) and builds deterministically.
   - `tests/python/cli/test_targets_resolution.py` -- `targets.py` host platform/arch mapping for every recognized string, `UnknownHostError` for unrecognized ones, `resolve_target` defaults/explicit flags/invalid values, `is_supported`, `supported_targets_str`.
   - `tests/python/cli/test_main_arg_errors.py` -- CLI black-box tests: invalid `--emit`/`--message-format`, extra positional files, no input, `--emit obj` unsupported, unsupported-target text, `--check` skipping the target check, `--dir` with an unsupported target, a non-UTF-8 source file, a missing file, the JSON read-error log event, `-d`. Also: the source file is read as UTF-8 even when the platform default encoding is not (forced via `LC_ALL=C PYTHONUTF8=0`).
-  - `tests/python/cli/test_conversion_errors.py` -- Regression: AST->FIR conversion failures (moving an owned module-level variable, `directive` inside a function, a missing intrinsic argument, replacing an array with one of another size) print a coded `FS-CGEN-0002` diagnostic with a line and no Python traceback; needs a full compile since `--check` accepts them.
+  - `tests/python/cli/test_conversion_errors.py` -- Regression: AST->FIR conversion failures (moving an owned module-level variable, `directive` inside a function, a missing intrinsic argument, replacing an array with one of another size, copying an array field whose length is not recorded) print a coded `FS-CGEN-0002` diagnostic with a line and no Python traceback; needs a full compile since `--check` accepts them.
   - `tests/python/cli/test_main_check_output_flag.py` -- Regression: `--check -o <file>` exits 0 and writes nothing (compile_file returned a bare `True` that main() tried to `shutil.move`).
   - `tests/python/errors/test_errors_subclasses.py` -- `CompileTimeError.to_log_string` caret and location rendering, subclass codes/categories/templates, unique error codes, `IRVerificationError` message assembly.
   - `tests/python/log_formatter/test_log_formatter_formats.py` -- `LogFormatter` format per log level and `JsonFormatter` diagnostic vs plain-log events.

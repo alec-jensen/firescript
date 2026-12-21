@@ -9,6 +9,7 @@ class ErrorCategory(str, Enum):
     SEMANTIC = "semantic"
     CODEGEN = "codegen"
     IMPORT = "import"
+    INTERNAL = "internal"
 
 
 class CompileTimeError:
@@ -100,6 +101,27 @@ class ConversionError(CompileTimeError):
     code = "FS-CGEN-0002"
     category = ErrorCategory.CODEGEN
     message_template = "{message}"
+
+
+class InternalCompilerError(CompileTimeError):
+    """A bug in the compiler: `stage` raised an exception that is not a
+    RejectedProgram. `FSC-` codes are not language rules (they are not in the
+    specification)."""
+    code = "FSC-INT-0001"
+    category = ErrorCategory.INTERNAL
+    message_template = "internal compiler error during {stage}: {detail}"
+
+    def __init__(self, stage: str, exc: BaseException, source_file: Optional[str] = None):
+        if isinstance(exc, IRVerificationError):
+            # Already says that it is a compiler bug.
+            detail = str(exc).removeprefix("internal compiler error: ")
+        else:
+            detail = (
+                f"{type(exc).__name__}: {exc}\n"
+                "This is a bug in the firescript compiler, not in your program. Please report it, "
+                "with the source that triggers it (-d prints a traceback)."
+            )
+        super().__init__(source_file=source_file, stage=stage, detail=detail)
 
 
 class ImportNotFoundError(CompileTimeError):
@@ -414,6 +436,12 @@ class TypeParameterMemberError(CompileTimeError):
     code = "FS-TYPE-0017"
     category = ErrorCategory.SEMANTIC
     message_template = "{detail}"
+
+
+class RejectedProgram(Exception):
+    """Base of the exceptions a stage raises on purpose because the program is
+    not acceptable. Any other exception out of a stage is a compiler bug and
+    is reported as an InternalCompilerError."""
 
 
 class IRVerificationError(Exception):
