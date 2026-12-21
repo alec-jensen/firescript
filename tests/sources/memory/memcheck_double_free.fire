@@ -1,0 +1,34 @@
+// --memcheck (every run test is built with it): freeing a heap block that was
+// already freed exits with status 99. Here two string variables hold the same
+// block, so both free it at the end of run(). The loop frees enough blocks in
+// between that the allocation registry, which keeps freed entries, has to grow.
+//@ exit-code: 99
+//@ stderr-contains: firescript memcheck error: double free
+directive enable_lowlevel_runtime;
+import @firescript/std.io.println;
+
+fn consume(s: string) -> void {
+    println("consume");
+}
+
+fn run() -> void {
+    s: string = "ab" + "c";
+    addr: uint64 = str_to_addr(s);
+    consume(move s);
+    i: int32 = 0;
+    while (i < 1000) {
+        t: string = "x" + "y";
+        i++;
+    }
+    println("churned");
+    consume(addr_to_str(addr));
+    println("unreachable");
+}
+
+run();
+
+/* EXPECT
+consume
+churned
+consume
+*/

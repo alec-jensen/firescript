@@ -88,7 +88,10 @@ class RunKind(Kind):
         os.makedirs(ctx.work_dir, exist_ok=True)
         binary = os.path.join(ctx.work_dir, stem + ".exe")
 
-        compile_flags = list(ctx.cell_flags)
+        # Run tests always build with --memcheck so a use-after-free or double
+        # free fails the test instead of passing silently. Other kinds use the
+        # normal build.
+        compile_flags = ["--memcheck"] + list(ctx.cell_flags)
         extra = directives.value("compile-flags")
         if extra:
             import shlex

@@ -1,0 +1,33 @@
+// --memcheck: a freed block is filled with 0xDD (221) and is not handed out
+// again, for a string freed by a drop and for a raw heap block.
+directive enable_lowlevel_runtime;
+import @firescript/std.io.println;
+
+fn consume(s: string) -> void {
+}
+
+heap: uint64 = win_get_process_heap();
+block: uint64 = win_heap_alloc(heap, 8u32, 32u64);
+mem_store_u8(block, 7u8);
+win_heap_free(heap, 0u32, block);
+other: uint64 = win_heap_alloc(heap, 8u32, 32u64);
+println(block != other);
+println(mem_load_u8(block) as int32);
+println(mem_load_u8(block + 31u64) as int32);
+
+s: string = "ab" + "c";
+addr: uint64 = str_to_addr(s);
+consume(move s);
+reused: string = "de" + "f";
+println(str_to_addr(reused) != addr);
+println(mem_load_u8(addr) as int32);
+println(mem_load_u8(addr + 2u64) as int32);
+
+/* EXPECT
+true
+221
+221
+true
+221
+221
+*/

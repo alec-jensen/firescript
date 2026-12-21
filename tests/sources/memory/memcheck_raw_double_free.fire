@@ -1,0 +1,17 @@
+// --memcheck: the raw heap intrinsics are checked too. A second win_heap_free
+// of a block exits with status 99.
+//@ exit-code: 99
+//@ stderr-contains: firescript memcheck error: double free
+directive enable_lowlevel_runtime;
+import @firescript/std.io.println;
+
+heap: uint64 = win_get_process_heap();
+block: uint64 = win_heap_alloc(heap, 8u32, 32u64);
+win_heap_free(heap, 0u32, block);
+println("freed once");
+win_heap_free(heap, 0u32, block);
+println("unreachable");
+
+/* EXPECT
+freed once
+*/
