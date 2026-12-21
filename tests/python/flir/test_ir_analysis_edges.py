@@ -6,6 +6,7 @@ the small FLIR pieces they exercise (FLIRStruct.finalize/field, jmp/null/
 float constant formatting, textual dump of entry/externs/globals)."""
 from __future__ import annotations
 
+import concurrent.futures
 import os
 import subprocess
 import sys
@@ -93,12 +94,19 @@ def test_cfg_rpo_is_deterministic_across_hash_seeds():
         "    cfg = build_cfg(order, order[0], lambda b: edges.get(b, []))\n"
         "    print(' '.join(cfg.rpo), '|', ' '.join(sorted(cfg.reachable)))\n"
     )
-    outputs = {}
-    for seed in ("0", "1", "2", "3", "4", "12345", "987654321"):
+    seeds = ("0", "1", "2", "3", "4", "12345", "987654321")
+
+    def _run(seed):
         env = dict(os.environ, PYTHONHASHSEED=seed)
-        proc = subprocess.run(
+        return subprocess.run(
             [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60,
         )
+
+    # The interpreters are independent, so start them concurrently.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(seeds)) as pool:
+        procs = list(pool.map(_run, seeds))
+    outputs = {}
+    for seed, proc in zip(seeds, procs):
         t.require_eq(proc.returncode, 0, proc.stderr)
         outputs[seed] = proc.stdout
     t.require_eq(len(set(outputs.values())), 1, str(outputs))

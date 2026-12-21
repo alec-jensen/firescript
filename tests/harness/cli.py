@@ -111,7 +111,12 @@ def main(argv: list[str] | None = None) -> int:
 
     use_coverage = config.coverage
     if use_coverage is None:
-        use_coverage = coverage_glue.available() and not config.selectors
+        # Tracing every compiler subprocess costs about a quarter of the run, so the default
+        # `local` profile leaves it off (`--coverage` opts in); the `ci` and `full` profiles
+        # keep collecting it on a whole-suite run, and `--coverage-fail-under` implies it.
+        use_coverage = coverage_glue.available() and not config.selectors and (
+            config.profile != "local" or config.coverage_fail_under is not None
+        )
     cov = coverage_glue.start() if use_coverage else None
 
     console = ConsoleReporter(verbose=config.verbose)

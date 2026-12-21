@@ -16,13 +16,14 @@ def test_version():
 
 
 def test_check_valid_file():
+    # A private cwd: the default output lands in <cwd>/build, so this cannot race the many other
+    # tests that compile functions.fire into the shared build/ directory.
     src = os.path.join(SOURCES_DIR, "functions", "functions.fire")
-    exe = os.path.join(BUILD_DIR, "functions.exe")
-    if os.path.exists(exe):
-        os.remove(exe)
-    proc = t.run_compiler(["--check", src])
-    t.require_eq(proc.returncode, 0, proc.stderr)
-    t.require(not os.path.exists(exe), "--check must not produce a binary")
+    with t.tmpdir() as tmp:
+        exe = os.path.join(tmp, "build", "functions.exe")
+        proc = t.run_compiler(["--check", src], cwd=tmp)
+        t.require_eq(proc.returncode, 0, proc.stderr)
+        t.require(not os.path.exists(exe), "--check must not produce a binary")
 
 
 def test_check_invalid_file():
@@ -39,12 +40,11 @@ def test_compile_with_configured_target_produces_binary():
     # default specifically; host-default resolution is covered by
     # test_targets_resolution.py.
     src = os.path.join(SOURCES_DIR, "functions", "functions.fire")
-    exe = os.path.join(BUILD_DIR, "functions.exe")
-    if os.path.exists(exe):
-        os.remove(exe)
-    proc = t.run_compiler([src])
-    t.require_eq(proc.returncode, 0, proc.stderr)
-    t.require(os.path.exists(exe), "the configured target must produce build/functions.exe")
+    with t.tmpdir() as tmp:  # private cwd, see test_check_valid_file
+        exe = os.path.join(tmp, "build", "functions.exe")
+        proc = t.run_compiler([src], cwd=tmp)
+        t.require_eq(proc.returncode, 0, proc.stderr)
+        t.require(os.path.exists(exe), "the configured target must produce build/functions.exe")
 
 
 def test_no_link_rejected():

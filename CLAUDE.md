@@ -98,18 +98,33 @@ python tests/run.py --update
 
 # List matching test ids without running them
 python tests/run.py --list
+
+# Coverage is off for the default local profile (tracing costs about a quarter of the run);
+# opt in with --coverage, or use the ci/full profiles, which collect it on a whole-suite run
+python tests/run.py --coverage
 ```
 
 Test sources are grouped into category subdirectories (`tests/sources/<category>/`, e.g. `arrays/`, `classes/`, `std/regex/`). Error tests follow the same pattern under `tests/sources/invalid/<category>/`. All expectations for a `.fire` test live **inside the file itself** as magic-comment directives (`//@ key: value`), diagnostic annotations (`//~ ERROR <CODE>`), and a trailing `/* EXPECT ... */` output block — there are no sidecar golden files, with the sole exception of FIR/FLIR IR snapshots under `tests/snapshots/<category>/`. Python-based tests live under `tests/python/<category>/test_*.py` and always run. See `tests/TEST_MANIFEST.md` for the full category list, directive reference, and harness architecture pointer (`docs/internal/development/test_harness_v2.md`).
 
 ### Adding Tests
 
-1. Pick (or create) the matching category subdirectory, e.g. `tests/sources/arrays/` (or `tests/sources/invalid/<category>/` for error tests). Prefer one focused behavior per file — see "Splitting large test files" in `tests/TEST_MANIFEST.md` — over adding more assertions to an existing file.
+1. Pick (or create) the matching category subdirectory, e.g. `tests/sources/arrays/` (or `tests/sources/invalid/<category>/` for error tests). Before creating a file, look for an existing one covering the same feature and kind (run, compile-fail, snapshot) and add your cases to it: each `.fire` file costs a full compile and a process spawn however small it is (see "Test Speed" below). Create a new file only when one of the reasons listed under "Splitting large test files" in `tests/TEST_MANIFEST.md` applies.
 2. For valid tests: write the `.fire` file with `println()` calls, then run `python tests/run.py <path> --update` to write the `/* EXPECT ... */` block *into the file*. Review it before committing.
 3. For error tests: add the file to `tests/sources/invalid/<category>/` with `//~ ERROR <CODE> [@<col>]` annotations (hand-written, or generated with `python tests/run.py <path> --update`).
 4. For Python tests: add a `test_*` function to a `tests/python/<category>/test_*.py` module (new or existing); it runs automatically, no registration needed.
 5. Commit the source file(s).
 6. Update `tests/TEST_MANIFEST.md` to document the new test.
+
+### Test Speed
+
+The suite's time is dominated by process spawns and compiles, not by what the tests check: a compile is about a second of CPU even for a three-line program, and on this machine every spawned process (the compiler, the compiled binary, `as`) pays real-time antivirus scanning on top. Keep the suite fast:
+
+- **Group related cases into one file.** One `.fire` file per feature and kind, each case in its own function or clearly commented section, not one file per assertion. A bug-fix regression is a case in the feature's file, kept recognisable with a comment: `// regression: <name>: <what it guards>`.
+- **Split a file only when you must:** the cases need different `//@` header directives; one diagnostic would mask another (a parse error stops everything after it, and some semantic errors stop later phases) — check with `--update` that every `//~ ERROR` annotation is still emitted; the file carries an IR snapshot; or a helper/import layout requires separate files. Compile-fail cases that go through different code (imported vs local, for example) are different coverage, not duplicates.
+- **Runtime traps share one compiled binary.** A trap ends the program, so cases cannot share a run, but they share a compile: use a multi-run test (`//@ run: <argv>` with `//@ run-exit-code:` and `//@ run-stderr-contains:` per run; the program picks its case from `positional_value(0, "")`). See `tests/sources/runtime_traps/trap_int8_arithmetic.fire` and the directive reference in `tests/TEST_MANIFEST.md`. A trap case that cannot live in a function without changing what it tests (a module-level initializer, for instance) stays in its own file.
+- **Python tests:** do not spawn the compiler or another tool per case when one spawn can serve many (batch the oracle, cache a compile at module level, as `test_asm_encoding.py` and `test_inline_class_alloc.py` do). A Python test that only asserts a clean compile of source a `.fire` test already runs is redundant.
+- **Do not add a test that restates one that exists.** Same behaviour through the same compiler path with different names or values is a duplicate; different types, operators, error codes, or the valid and invalid sides of a rule are not.
+- **Coverage is opt-in locally** (`--coverage`, or the `ci`/`full` profiles); it slows every compiler subprocess.
 
 ### Bug Fix Tests
 

@@ -70,15 +70,20 @@ CASES = [
 ]
 
 
-def _as_bytes(line: str) -> bytes:
-    """Assemble one line with the system `as` (MinGW COFF or Linux ELF) and
-    return its .text bytes. Raises (failing the calling test) if `as` is not
-    on PATH, rejects the line, or produces no bytes."""
+def _as_exe() -> str:
     as_exe = shutil.which("as")
     if not as_exe:
         raise AssertionError(
             "the differential encoding tests need GNU `as` (binutils) on PATH; it was not found"
         )
+    return as_exe
+
+
+def _as_bytes_single(line: str) -> bytes:
+    """Assemble one line with the system `as` (MinGW COFF or Linux ELF) and
+    return its .text bytes. Raises (failing the calling test) if `as` is not
+    on PATH, rejects the line, or produces no bytes."""
+    as_exe = _as_exe()
     src = ".intel_syntax noprefix\n.text\n" + line + "\n"
     with tempfile.TemporaryDirectory() as d:
         s = os.path.join(d, "t.s")
@@ -94,40 +99,100 @@ def _as_bytes(line: str) -> bytes:
         return text
 
 
-def _elf_text(data: bytes) -> bytes:
-    """Extract the .text section's raw bytes from an ELF64 object (what a
-    Linux `as` produces; the MinGW `as` produces COFF, handled below)."""
+# Spawning `as` costs a process per call (about half a second on a machine with
+# real-time antivirus), so the oracle bytes for every line the differential
+# tests use are produced by ONE `as` run per worker process: each line goes in
+# its own section (`.t<N>`), and the sections are read back by name. If that
+# batch fails for any reason (a rejected line would fail the whole file), the
+# cache stays empty and each line falls back to its own `as` run, so a
+# rejection is still reported against the line that caused it.
+_ORACLE_CACHE: dict = {}
+_ORACLE_BATCH_TRIED = False
+
+
+def _batch_lines() -> list:
+    lines = list(CASES)
+    lines += [f"{m} 1f\n1:\nnop" for m in sorted(_JCC_SHORT)]
+    lines += ["jmp 1f\n1:\nnop", "call fs_rt_target\nfs_rt_target:\nnop"]
+    return lines
+
+
+def _load_oracle() -> None:
+    global _ORACLE_BATCH_TRIED
+    _ORACLE_BATCH_TRIED = True
+    lines = _batch_lines()
+    as_exe = _as_exe()
+    parts = [".intel_syntax noprefix\n"]
+    for i, line in enumerate(lines):
+        parts.append(f'.section .t{i},"x"\n{line}\n')
+    with tempfile.TemporaryDirectory() as d:
+        s = os.path.join(d, "all.s")
+        obj = os.path.join(d, "all.o")
+        with open(s, "w", newline="\n") as f:
+            f.write("".join(parts))
+        r = subprocess.run([as_exe, "-o", obj, s], capture_output=True, text=True)
+        if r.returncode != 0:
+            return
+        sections = _object_sections(obj)
+    for i, line in enumerate(lines):
+        data = sections.get(f".t{i}", b"").rstrip(b"\x90")
+        if not data:
+            _ORACLE_CACHE.clear()
+            return
+        _ORACLE_CACHE[line] = data
+
+
+def _as_bytes(line: str) -> bytes:
+    if not _ORACLE_BATCH_TRIED:
+        _load_oracle()
+    cached = _ORACLE_CACHE.get(line)
+    if cached is not None:
+        return cached
+    return _as_bytes_single(line)
+
+
+def _elf_sections(data: bytes) -> dict:
+    """Every section's raw bytes from an ELF64 object (what a Linux `as`
+    produces; the MinGW `as` produces COFF, handled below), by name."""
     shoff = struct.unpack_from("<Q", data, 0x28)[0]
     shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x3A)
     str_hdr = shoff + shstrndx * shentsize
     str_off = struct.unpack_from("<Q", data, str_hdr + 0x18)[0]
+    out = {}
     for i in range(shnum):
         hdr = shoff + i * shentsize
         name_off = struct.unpack_from("<I", data, hdr)[0]
         end = data.index(b"\x00", str_off + name_off)
-        if data[str_off + name_off:end] == b".text":
-            off, size = struct.unpack_from("<QQ", data, hdr + 0x18)
-            return data[off:off + size].rstrip(b"\x90")
-    return b""
+        name = data[str_off + name_off:end].decode("ascii", "replace")
+        off, size = struct.unpack_from("<QQ", data, hdr + 0x18)
+        out[name] = data[off:off + size]
+    return out
 
 
-def _coff_text(path: str) -> bytes:
-    """Extract the .text section's raw bytes from a COFF (or ELF64) object."""
-    data = open(path, "rb").read()
-    if data[:4] == b"\x7fELF":
-        return _elf_text(data)
+def _coff_sections(data: bytes) -> dict:
     num_sec = struct.unpack_from("<H", data, 2)[0]
     opt_size = struct.unpack_from("<H", data, 16)[0]
     sec_off = 20 + opt_size
+    out = {}
     for i in range(num_sec):
         base = sec_off + i * 40
-        name = data[base:base + 8].rstrip(b"\x00")
-        if name == b".text":
-            size = struct.unpack_from("<I", data, base + 16)[0]
-            ptr = struct.unpack_from("<I", data, base + 20)[0]
-            # `as` pads .text to a 16-byte boundary with 0x90 (nop); strip it.
-            return data[ptr:ptr + size].rstrip(b"\x90")
-    return b""
+        name = data[base:base + 8].rstrip(b"\x00").decode("ascii", "replace")
+        size = struct.unpack_from("<I", data, base + 16)[0]
+        ptr = struct.unpack_from("<I", data, base + 20)[0]
+        out[name] = data[ptr:ptr + size]
+    return out
+
+
+def _object_sections(path: str) -> dict:
+    with open(path, "rb") as f:
+        data = f.read()
+    return _elf_sections(data) if data[:4] == b"\x7fELF" else _coff_sections(data)
+
+
+def _coff_text(path: str) -> bytes:
+    """The .text section's raw bytes from a COFF (or ELF64) object. `as` pads
+    .text to a 16-byte boundary with 0x90 (nop); strip it."""
+    return _object_sections(path).get(".text", b"").rstrip(b"\x90")
 
 
 @t.params(CASES)

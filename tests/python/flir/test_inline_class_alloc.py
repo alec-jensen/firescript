@@ -17,6 +17,7 @@ copying, moving into and dropping it allocates nothing
 (tests/sources/memory/module_class_variable_inline.fire)."""
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import sys
@@ -35,6 +36,9 @@ from flir.ir import Call, SlotDecl  # noqa: E402
 _ALLOCATORS = ("fs_rt_alloc_zeroed", "impl_fs_rt_alloc_zeroed")
 
 
+# Cached: the lowered module is only inspected, and every parametrised case of a source
+# would otherwise recompile it from scratch.
+@functools.lru_cache(maxsize=None)
 def _lower(rel_path: str):
     path = os.path.join(REPO_ROOT, rel_path)
     with open(path, "r", encoding="utf-8") as f:

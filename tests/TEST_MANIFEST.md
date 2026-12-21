@@ -50,7 +50,9 @@ python tests/run.py --fail-fast
 python tests/run.py --jobs 4
 python tests/run.py --seed 0x1c9e4d2ab0f37e51
 
-# Coverage report (on by default for unfiltered runs when `coverage` is installed)
+# Coverage report. Off by default for the local profile (tracing every compiler subprocess
+# costs about a quarter of the run); on for whole-suite `--profile ci` / `--profile full` runs
+# when `coverage` is installed, and implied by --coverage-fail-under
 python tests/run.py --coverage
 python tests/run.py --uncovered   # show only uncovered lines
 
