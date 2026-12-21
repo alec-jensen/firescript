@@ -1,0 +1,6 @@
+// Regression: borrowing and moving one value in a call was an internal error.
+
+fn f(&a: string, b: string) -> void {}
+
+s: string = "a" + "b";
+f(s, move s);  //~ ERROR FS-SEM-0001 @11

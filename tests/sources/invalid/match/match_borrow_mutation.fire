@@ -1,0 +1,55 @@
+// Invalid: an arm that binds a payload borrows the scrutinee, so it cannot be
+// assigned, moved, or handed to code that may change it.
+// EXPECT: semantic error
+
+enum Note {
+    Text(body: string),
+    Silent
+}
+
+class Holder {
+    public note: Note;
+
+    public fn Holder(&mut this, note: Note) {
+        this.note = note;
+    }
+
+    public fn reset(&mut this) -> void {
+        this.note = Note.Silent;
+    }
+}
+
+fn clear(&mut h: Holder) -> void {
+    h.reset();
+}
+
+fn take(n: Note) -> void {}
+
+fn main() -> void {
+    n: Note = Note.Text("lo" + "c");
+    match n {
+        Note.Text(body) -> {
+            n = Note.Silent;  //~ ERROR FS-SEM-0001
+            take(move n);  //~ ERROR FS-SEM-0001
+        },
+        Note.Silent -> {}
+    }
+
+    h: Holder = Holder(Note.Silent);
+    match h.note {
+        Note.Text(body) -> {
+            h.note = Note.Silent;  //~ ERROR FS-SEM-0001
+            h.reset();  //~ ERROR FS-SEM-0001
+            clear(h);  //~ ERROR FS-SEM-0001
+        },
+        Note.Silent -> {}
+    }
+
+    notes: Note[1] = [Note.Silent];
+    match notes[0] {
+        Note.Text(body) -> {
+            notes[0] = Note.Silent;  //~ ERROR FS-SEM-0001
+        },
+        Note.Silent -> {}
+    }
+}

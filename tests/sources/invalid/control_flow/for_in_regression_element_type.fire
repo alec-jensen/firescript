@@ -1,0 +1,4 @@
+// Regression: a mistyped for-in variable was an internal FLIR verification error.
+
+x: int32[] = [1, 2];
+for (v: float128 in x) {}  //~ ERROR FS-SEM-0010 @6

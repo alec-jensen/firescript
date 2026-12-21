@@ -1,0 +1,9 @@
+// Regression: two enums of one name were an internal FIR verification error.
+
+enum Secret {
+    Shown
+}
+
+enum Secret {  //~ ERROR FS-SEM-0010 @6
+    Shown
+}

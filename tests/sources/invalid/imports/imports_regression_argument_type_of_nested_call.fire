@@ -1,0 +1,5 @@
+// Regression: a mistyped argument built from another call into a module was an internal error.
+
+import @firescript/std.regex.last_error;
+
+b: string = last_error(last_error("abc") == "");  //~ ERROR FS-SEM-0010 @42

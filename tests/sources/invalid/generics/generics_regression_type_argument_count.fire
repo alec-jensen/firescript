@@ -1,0 +1,5 @@
+// Regression: `Result<int32>` for a two-parameter class compiled.
+
+import @firescript/std.types.{Option, Result};
+o: Result<int32> = Result<int32>.Ok(5);  //~ ERROR FS-SEM-0010 @1
+//~^ ERROR FS-SEM-0010 @34

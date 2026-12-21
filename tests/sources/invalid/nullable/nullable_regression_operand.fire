@@ -1,0 +1,5 @@
+// Regression: `x + 1` on an int32? was an internal FIR verification error.
+
+fn f(x: int32?) -> int32 {
+    return x + 1;  //~ ERROR FS-SEM-0018 @12
+}

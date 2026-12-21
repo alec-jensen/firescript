@@ -1,0 +1,29 @@
+// Regression: `for ... in` over a generator held in a variable was an internal error.
+
+import @firescript/std.io.println;
+fn count(x: int32) -> generator<int32> {
+    yield x;
+    yield x + 1;
+}
+
+fn lengths(&s: string) -> generator<int32> {
+    yield s.length();
+}
+
+fn main() -> void {
+    it: generator<int32> = count(1);
+    for (v: int32 in it) {
+        println(v);
+    }
+    s: string = "a" + "b";
+    other: generator<int32> = lengths(s);
+    for (v: int32 in other) {
+        println(v);
+    }
+}
+
+/* EXPECT
+1
+2
+2
+*/

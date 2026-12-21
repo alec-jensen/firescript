@@ -1,0 +1,35 @@
+// Regression: moving a value (or the scrutinee) in only some arms of a `match` was an
+// internal FIR verification error.
+
+import @firescript/std.io.println;
+enum E {
+    A(s: string),
+    B
+}
+
+fn take(s: string) -> void {
+    println(s);
+}
+
+fn keep(e: E) -> void {}
+
+fn run(e: E) -> void {
+    s: string = "a" + "b";
+    match e {
+        E.A(s: inner) -> println(inner),
+        E.B -> {
+            take(move s);
+            keep(move e);
+        }
+    }
+}
+
+fn main() -> void {
+    run(E.A("c" + "d"));
+    run(E.B);
+}
+
+/* EXPECT
+cd
+ab
+*/

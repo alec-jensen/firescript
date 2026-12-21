@@ -1,0 +1,4 @@
+// Regression: `Option<int32>()` was an internal FLIR verification error.
+
+import @firescript/std.types.{Option, Result};
+o: Option<int32> = Option<int32>();  //~ ERROR FS-SEM-0010 @20

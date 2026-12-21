@@ -1,0 +1,4 @@
+// Regression: a mistyped static method argument was an internal FLIR verification error.
+
+import @firescript/std.types.{Option, Result};
+e: Result<int32, int8> = Result<int32, int8>.Err(true);  //~ ERROR FS-SEM-0010 @50

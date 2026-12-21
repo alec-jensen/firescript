@@ -1,0 +1,5 @@
+// Regression: `[]` passed for a `string` parameter was an internal FIR verification error.
+
+fn f(s: string) -> void {}
+
+f([]);  //~ ERROR FS-SEM-0010 @3

@@ -1,0 +1,7 @@
+// Regression: calling a constructor on a value failed in lowering.
+
+import @firescript/std.io.println;
+import @firescript/std.collections.Set;
+
+seen: Set<int32> = Set<int32>();
+println(seen.Set());  //~ ERROR FS-SEM-0010 @14

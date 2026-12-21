@@ -1,0 +1,6 @@
+// Regression: iterating the result of println crashed in lowering.
+
+import @firescript/std.io.println;
+b: int32 = 1;
+for (x: int32 in println(b)) {}  //~ ERROR FS-SEM-0010 @18
+//~^ ERROR FS-SEM-0010 @18

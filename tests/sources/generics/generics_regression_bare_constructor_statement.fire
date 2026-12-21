@@ -1,0 +1,14 @@
+// Regression: a generic constructed without a declared type kept an unbound type parameter.
+
+import @firescript/std.io.println;
+import @firescript/std.types.Option;
+
+fn main() -> void {
+    cSome: Option<int32> = Option.Some(7);
+    Option(cSome.isSome());
+    println("ok");
+}
+
+/* EXPECT
+ok
+*/

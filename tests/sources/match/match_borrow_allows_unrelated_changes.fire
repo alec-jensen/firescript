@@ -1,0 +1,60 @@
+// Changes that cannot free a borrowed payload stay legal inside an arm: another
+// variable, calls that only read, and arms that bind nothing (or only primitives).
+import @firescript/std.io.println;
+
+enum Note {
+    Text(body: string),
+    Silent
+}
+
+enum Count {
+    Value(n: int32),
+    None
+}
+
+current: Note = Note.Text("glo" + "bal");
+
+fn show(text: string) -> void {
+    println(text);
+}
+
+fn main() -> void {
+    note: Note = Note.Text("ke" + "pt");
+    other: Note = Note.Silent;
+    match note {
+        Note.Text(body) -> {
+            other = Note.Text(body);
+            show(body);
+        },
+        Note.Silent -> {}
+    }
+
+    match current {
+        Note.Text(body) -> { show(body); },
+        Note.Silent -> {}
+    }
+
+    match current {
+        Note.Text -> {
+            current = Note.Silent;
+            println("reset");
+        },
+        Note.Silent -> {}
+    }
+
+    count: Count = Count.Value(1);
+    match count {
+        Count.Value(n) -> {
+            count = Count.Value(n + 1);
+            println(n);
+        },
+        Count.None -> {}
+    }
+}
+
+/* EXPECT
+kept
+global
+reset
+1
+*/

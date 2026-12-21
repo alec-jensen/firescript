@@ -1,0 +1,21 @@
+// Regression: `x++` and `x += 1` on a narrowed int32? were internal errors.
+
+import @firescript/std.io.println;
+fn f(x: int32?) -> int32 {
+    if (x != null && x > 0) {
+        x += 1;
+        x++;
+        return x + 1;
+    }
+    return 0;
+}
+
+fn main() -> void {
+    println(f(3));
+    println(f(null));
+}
+
+/* EXPECT
+6
+0
+*/

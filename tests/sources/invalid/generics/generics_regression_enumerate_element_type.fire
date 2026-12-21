@@ -1,0 +1,8 @@
+// Regression: a mistyped loop variable over a generic generator was an internal error.
+
+import @firescript/std.collections.ArrayList;
+import @firescript/std.collections.enumerate;
+import @firescript/std.types.Pair;
+
+v: ArrayList<int32> = ArrayList<int32>();
+for (pair: Pair<int64, int32> in enumerate(v)) {}  //~ ERROR FS-SEM-0010 @6

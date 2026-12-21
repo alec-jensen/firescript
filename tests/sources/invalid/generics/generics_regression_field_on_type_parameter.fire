@@ -1,0 +1,14 @@
+// Regression: a field access on a `T` value crashed once instantiated (with imports).
+
+import @firescript/std.io.println;
+class H<T> {
+    public x: T;
+
+    public fn H(&mut this, v: T) {
+        v.count = 0;  //~ ERROR FS-SEM-0010 @11
+        this.x = v;
+    }
+}
+
+h: H<int32> = H<int32>(1);
+println(h.x);

@@ -1,0 +1,6 @@
+// Regression: printing a generic constructed without type arguments failed in lowering.
+
+import @firescript/std.io.println;
+import @firescript/std.collections.Set;
+
+println(Set());  //~ ERROR FS-SEM-0010 @9

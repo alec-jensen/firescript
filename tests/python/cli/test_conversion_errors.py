@@ -31,6 +31,16 @@ def _diagnostics(proc):
 
 _CASES = {
     "directive_in_function": (_DIRECTIVE_IN_FN, 2),
+    # These used to be internal compiler errors (or an IndexError).
+    "intrinsic_missing_argument": (
+        "directive enable_lowlevel_runtime;\n\nw: string[] = fs_rt_array_new<string>();\n", 3
+    ),
+    "array_replaced_by_shorter_literal": ("a: int32[] = [1, 2, 3, 4];\na = [9];\n", 2),
+    "array_replaced_by_call_result": (
+        "fn make() -> int32[] {\n    r: int32[] = [7, 8];\n    return r;\n}\n"
+        "a: int32[] = [1, 2, 3, 4];\na = make();\n", 6
+    ),
+    "array_parameter_replaced": ("fn f(a: int32[]) -> void {\n    a = [9];\n}\n", 2),
 }
 
 

@@ -1,0 +1,5 @@
+// Regression: assigning a whole array to a `&mut` array parameter was an internal error.
+
+fn f(&mut a: string[]) -> void {
+    a = ["n"];  //~ ERROR FS-SEM-0001 @5
+}

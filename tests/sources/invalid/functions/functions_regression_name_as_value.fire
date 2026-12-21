@@ -1,0 +1,6 @@
+// Regression: a function name passed as a value was an internal FIR verification error.
+
+import @firescript/std.io.println;
+fn f(m: string) -> void {
+    println(f);  //~ ERROR FS-SEM-0010 @13
+}

@@ -1,0 +1,16 @@
+// Regression: reassigning the owner of an iterated array freed it under the loop.
+
+class H {
+    public a: string[];
+
+    public fn H(&mut this) {
+        this.a = ["x" + "y"];
+    }
+}
+
+fn f() -> void {
+    h: H = H();
+    for (s: string in h.a) {
+        h = H();  //~ ERROR FS-SEM-0001 @9
+    }
+}

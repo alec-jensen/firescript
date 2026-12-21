@@ -1,0 +1,13 @@
+// Regression: importing only `FileResult` from `std.fs` was an internal FIR verification error.
+
+import @firescript/std.io.println;
+import @firescript/std.fs.FileResult;
+
+fn main() -> void {
+    r: FileResult = FileResult(0, "ok");
+    println(r.result_data());
+}
+
+/* EXPECT
+ok
+*/

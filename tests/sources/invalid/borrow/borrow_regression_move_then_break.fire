@@ -1,0 +1,13 @@
+// Regression: a move followed by `break` inside an `if` was dropped twice.
+
+fn take(s: string) -> void {}
+
+fn f(c: bool) -> void {
+    s: string = "a" + "b";
+    while (c) {
+        if (c) {
+            take(move s);  //~ ERROR FS-VAL-0003 @23
+            break;
+        }
+    }
+}

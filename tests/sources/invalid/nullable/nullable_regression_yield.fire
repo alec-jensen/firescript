@@ -1,0 +1,5 @@
+// Regression: yielding an int32? from a generator<int32> was an internal error.
+
+fn g(x: int32?) -> generator<int32> {
+    yield x;  //~ ERROR FS-SEM-0018 @11
+}

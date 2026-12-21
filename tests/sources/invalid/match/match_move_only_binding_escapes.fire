@@ -1,0 +1,32 @@
+// Invalid: a move-only payload is only borrowed by its binding, so it cannot be
+// returned or be an arm's value.
+// EXPECT: semantic error
+
+unique class Key {
+    public id: int32;
+
+    public fn Key(&mut this, id: int32) {
+        this.id = id;
+    }
+}
+
+enum Lock {
+    Has(key: Key),
+    Open
+}
+
+fn steal() -> Key {
+    lock: Lock = Lock.Has(Key(1));
+    match lock {
+        Lock.Has(key) -> { return key; },  //~ ERROR FS-VAL-0001
+        Lock.Open -> { return Key(2); }
+    }
+}
+
+fn main() -> void {
+    lock: Lock = Lock.Has(Key(1));
+    k: Key = match lock {
+        Lock.Has(key) -> key,  //~ ERROR FS-VAL-0001
+        Lock.Open -> Key(2)
+    };
+}

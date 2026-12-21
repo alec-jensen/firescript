@@ -1,0 +1,4 @@
+// Regression: a static call on an unknown class crashed in lowering.
+
+import @firescript/std.types.{Option, Result};
+n: Option<int32> = cSome<int32>.None();  //~ ERROR FS-SEM-0010 @33

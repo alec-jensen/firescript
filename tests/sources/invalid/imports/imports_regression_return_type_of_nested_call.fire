@@ -1,0 +1,10 @@
+// Regression: returning a string built from a call into a module from a `uint8` function was an internal error.
+
+import @firescript/std.io.println;
+import @firescript/std.regex.last_error;
+
+fn f() -> uint8 {
+    return "e: " + last_error("abc");  //~ ERROR FS-SEM-0010 @18
+}
+
+println(f() as string);

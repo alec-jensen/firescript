@@ -1,0 +1,9 @@
+// Regression: a function name used as a type was accepted and failed inside the compiler.
+
+import @firescript/std.io.println;
+
+class Widget {
+    public fn Widget(&mut this) {}
+}
+
+w: println = Widget();  //~ ERROR FS-SEM-0002 @1

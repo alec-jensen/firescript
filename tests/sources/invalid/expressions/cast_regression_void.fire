@@ -1,0 +1,5 @@
+// Regression: a cast to `void` was an internal FIR verification error.
+
+import @firescript/std.io.println;
+x: int32 = 1;
+println(x as void);  //~ ERROR FS-SEM-0010 @14

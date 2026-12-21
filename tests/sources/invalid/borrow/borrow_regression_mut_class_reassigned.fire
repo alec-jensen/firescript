@@ -1,0 +1,13 @@
+// Regression: assigning a new object to a `&mut` class parameter was an internal error.
+
+class C {
+    public s: string;
+
+    public fn C(&mut this, s: string) {
+        this.s = s;
+    }
+}
+
+fn f(&mut c: C) -> void {
+    c = C("new");  //~ ERROR FS-SEM-0001 @5
+}

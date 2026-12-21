@@ -1,0 +1,9 @@
+// Regression: returning a generator from a generator was an internal error.
+
+fn g(x: int32) -> generator<int32> {
+    yield x;
+}
+
+fn h(x: int32) -> generator<int32> {
+    return g(x);  //~ ERROR FS-SEM-0010 @5
+}

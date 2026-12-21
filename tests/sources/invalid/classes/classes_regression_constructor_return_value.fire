@@ -1,0 +1,7 @@
+// Regression: returning a value from a constructor was an internal error.
+
+class A {
+    public fn A(&mut this) {
+        return 1;  //~ ERROR FS-SEM-0010 @9
+    }
+}

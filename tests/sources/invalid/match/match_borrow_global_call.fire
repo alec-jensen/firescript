@@ -1,0 +1,36 @@
+// Invalid: while an arm borrows a module-level variable, the program may not call
+// anything that may access it, directly or through another function.
+// EXPECT: semantic error
+
+enum Note {
+    Text(body: string),
+    Silent
+}
+
+current: Note = Note.Text("glo" + "bal");
+
+fn reset() -> void {
+    current = Note.Silent;
+}
+
+fn indirect() -> void {
+    reset();
+}
+
+fn words() -> generator<int32> {
+    match current {
+        Note.Text(body) -> {
+            yield 1;  //~ ERROR FS-SEM-0001
+        },
+        Note.Silent -> {}
+    }
+}
+
+fn main() -> void {
+    match current {
+        Note.Text(body) -> {
+            indirect();  //~ ERROR FS-SEM-0001
+        },
+        Note.Silent -> {}
+    }
+}

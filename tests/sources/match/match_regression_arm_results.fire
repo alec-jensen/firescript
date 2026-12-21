@@ -1,0 +1,87 @@
+// Regression: a payload binding used as an arm's value or returned from an arm is
+// copied, and a temporary (or `move`d) scrutinee is dropped once, also when an
+// arm returns.
+import @firescript/std.io.println;
+
+enum Note {
+    Text(body: string),
+    Silent
+}
+
+fn make() -> Note {
+    return Note.Text("ca" + "ll");
+}
+
+fn returnBinding() -> string {
+    n: Note = Note.Text("lo" + "cal");
+    match n {
+        Note.Text(body) -> { return body; },
+        Note.Silent -> { return ""; }
+    }
+}
+
+fn returnFromTemporary() -> string {
+    match make() {
+        Note.Text(body) -> {
+            match make() {
+                Note.Text(body: other) -> { return body + other; },
+                Note.Silent -> { return body; }
+            }
+        },
+        Note.Silent -> { return ""; }
+    }
+}
+
+fn earlyReturn() -> void {
+    match make() {
+        Note.Text(body) -> {
+            println(body);
+            return;
+        },
+        Note.Silent -> {}
+    }
+}
+
+fn value() -> string {
+    n: Note = Note.Text("va" + "lue");
+    return match n {
+        Note.Text(body) -> body,
+        Note.Silent -> ""
+    };
+}
+
+fn main() -> void {
+    println(returnBinding());
+    println(returnFromTemporary());
+    earlyReturn();
+    println(value());
+
+    s: string = match make() {
+        Note.Text(body) -> body,
+        Note.Silent -> ""
+    };
+    println(s);
+    t: string = match make() {
+        Note.Text(body) -> s,
+        Note.Silent -> ""
+    };
+    println(s);
+    println(t);
+
+    m: Note = Note.Text("mo" + "ved");
+    match move m {
+        Note.Text(body) -> println(body),
+        Note.Silent -> println("silent"),
+    }
+}
+
+/* EXPECT
+local
+callcall
+call
+value
+call
+call
+call
+moved
+*/

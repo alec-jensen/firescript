@@ -1,0 +1,4 @@
+// Regression: a variable used in its own initializer was an internal FIR verification error.
+
+b: uint32 = 1u32;
+c: uint32 = c / b;  //~ ERROR FS-PARSE-0003 @13

@@ -1,0 +1,12 @@
+// Regression: a stored generator kept borrowing a string that was then replaced.
+
+fn g(&s: string) -> generator<int32> {
+    yield s.length();
+}
+
+fn f() -> void {
+    s: string = "a" + "b";
+    it: generator<int32> = g(s);
+    s = "c" + "d";  //~ ERROR FS-SEM-0001 @5
+    for (v: int32 in it) {}
+}

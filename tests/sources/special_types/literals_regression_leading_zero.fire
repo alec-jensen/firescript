@@ -1,0 +1,24 @@
+// Regression: an integer literal with a leading zero crashed code generation, and a class
+// without a constructor failed to construct with a nullable field.
+
+import @firescript/std.io.println;
+class P {
+    public x: int32?;
+}
+
+fn main() -> void {
+    a: int8 = -(0128i8);
+    b: int32 = 007;
+    println(a);
+    println(b);
+    p: P = P(5);
+    if (p.x != null) {
+        println(p.x as string);
+    }
+}
+
+/* EXPECT
+-128
+7
+5
+*/

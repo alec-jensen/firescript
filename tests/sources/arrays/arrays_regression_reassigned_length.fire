@@ -1,0 +1,34 @@
+// Regression: an unsized array variable or parameter assigned an array of another
+// length kept the old length, so indexing could read past the new array.
+
+import @firescript/std.io.println;
+
+fn make() -> int32[] {
+    r: int32[] = [7, 8];
+    return r;
+}
+
+fn takeShorter(a: int32[], b: int32[]) -> void {
+    a = b;
+    println(a.length());
+}
+
+fn copyThenReplace(p: int32[]) -> void {
+    c: int32[] = p;
+    c = make();
+    println(c.length());
+    println(p.length());
+}
+
+fn main() -> void {
+    x: int32[] = [1, 2, 3, 4];
+    y: int32[] = [9];
+    takeShorter(x, y);
+    copyThenReplace(x);
+}
+
+/* EXPECT
+1
+2
+4
+*/

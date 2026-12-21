@@ -1,0 +1,7 @@
+// Regression: printing a class value crashed in lowering without a location.
+
+import @firescript/std.io.println;
+import @firescript/std.types.Pair;
+
+p: Pair<int32, int32> = Pair<int32, int32>(1, 2);
+println((p));  //~ ERROR FS-SEM-0010 @10

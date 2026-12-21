@@ -1,0 +1,11 @@
+// Regression: moving an array inside its own for-in was an internal error.
+
+fn take(a: int32[]) -> void {}
+
+fn f() -> void {
+    a: int32[] = [1, 2];
+    for (v: int32 in a) {
+        take(move a);  //~ ERROR FS-SEM-0001 @19
+//~^ ERROR FS-VAL-0003 @19
+    }
+}

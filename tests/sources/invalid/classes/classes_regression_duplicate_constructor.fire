@@ -1,0 +1,6 @@
+// Regression: two constructors were an internal FIR verification error.
+
+class Foo {
+    public fn Foo(&mut this) {}
+    public fn Foo(&mut this) {}  //~ ERROR FS-SEM-0010 @15
+}

@@ -1,0 +1,7 @@
+// Regression: a mistyped enum payload argument was an internal FIR verification error.
+
+enum Shape {
+    Rectangle(width: int64, height: float64)
+}
+
+b: Shape = Shape.Rectangle(0, 5);  //~ ERROR FS-SEM-0010 @31

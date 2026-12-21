@@ -1,0 +1,6 @@
+// Regression: one array passed to two `&mut` parameters was an internal error.
+
+fn f(&mut a: int32[], &mut b: int32[]) -> void {}
+
+n: int32[] = [1];
+f(n, n);  //~ ERROR FS-SEM-0001 @6

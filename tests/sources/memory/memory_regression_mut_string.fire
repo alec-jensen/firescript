@@ -1,0 +1,32 @@
+// Regression: assigning a `&mut string` parameter was an internal error; the new value
+// reaches the caller.
+
+import @firescript/std.io.println;
+fn set(&mut a: string) -> void {
+    a = "n" + "x";
+}
+
+fn append(&mut a: string) -> void {
+    a += "!";
+}
+
+fn forward(&mut a: string) -> void {
+    set(a);
+}
+
+fn main() -> void {
+    s: string = "a" + "b";
+    set(s);
+    println(s);
+    append(s);
+    println(s);
+    t: string = "old";
+    forward(t);
+    println(t);
+}
+
+/* EXPECT
+nx
+nx!
+nx
+*/

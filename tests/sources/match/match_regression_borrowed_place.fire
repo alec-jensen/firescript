@@ -1,0 +1,129 @@
+// Regression: `match` on a field or element borrows it. The match used to drop
+// the payload too, so its owner freed it a second time.
+import @firescript/std.io.println;
+
+class Box {
+    public label: string;
+
+    public fn Box(&mut this, label: string) {
+        this.label = label;
+    }
+}
+
+enum Note {
+    Text(body: string),
+    Silent
+}
+
+enum Slot {
+    Holds(inner: Box),
+    Vacant
+}
+
+unique class Key {
+    public id: string;
+
+    public fn Key(&mut this, id: string) {
+        this.id = id;
+    }
+}
+
+enum Lock {
+    Has(key: Key),
+    Open
+}
+
+class Holder {
+    public note: Note;
+
+    public fn Holder(&mut this, note: Note) {
+        this.note = note;
+    }
+
+    public fn show(&this) -> void {
+        match this.note {
+            Note.Text(body) -> println("this: " + body),
+            Note.Silent -> println("this: silent"),
+        }
+    }
+}
+
+class Shelf {
+    public slot: Slot;
+
+    public fn Shelf(&mut this, slot: Slot) {
+        this.slot = slot;
+    }
+}
+
+class Safe {
+    public lock: Lock;
+
+    public fn Safe(&mut this, lock: Lock) {
+        this.lock = move lock;
+    }
+}
+
+fn words() -> generator<string> {
+    h: Holder = Holder(Note.Text("yie" + "ld"));
+    match h.note {
+        Note.Text(body) -> {
+            yield body;
+            yield body;
+        },
+        Note.Silent -> {}
+    }
+}
+
+fn main() -> void {
+    h: Holder = Holder(Note.Text("in" + "side"));
+    match h.note {
+        Note.Text(body) -> println("field: " + body),
+        Note.Silent -> println("field: silent"),
+    }
+    h.show();
+    h.show();
+
+    notes: Note[2] = [Note.Text("ele" + "ment"), Note.Silent];
+    for (i: int32 = 0; i < 2; i++) {
+        match notes[0] {
+            Note.Text(body) -> println(body),
+            Note.Silent -> println("silent"),
+        }
+    }
+
+    shelf: Shelf = Shelf(Slot.Holds(Box("box" + "ed")));
+    for (i: int32 = 0; i < 2; i++) {
+        match shelf.slot {
+            Slot.Holds(inner) -> println(inner.label),
+            Slot.Vacant -> println("vacant"),
+        }
+    }
+
+    lock: Lock = Lock.Has(Key("ke" + "y"));
+    safe: Safe = Safe(move lock);
+    for (i: int32 = 0; i < 2; i++) {
+        match safe.lock {
+            Lock.Has(key) -> println(key.id),
+            Lock.Open -> println("open"),
+        }
+    }
+
+    for (w: string in words()) {
+        println(w);
+    }
+}
+
+/* EXPECT
+field: inside
+this: inside
+this: inside
+element
+element
+boxed
+boxed
+key
+key
+yield
+yield
+*/
