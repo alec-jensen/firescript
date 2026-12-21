@@ -37,4 +37,5 @@ Useful flags:
 - `-o <path>` — choose the output file
 - `-d` — debug output
 - `--check` — run checks only, without generating code
+- `--memcheck` — `[IMPLEMENTED]` build with memory checking: freed memory is filled with `0xDD` and never reused, and a double free exits with status 99 (leaks are not reported)
 - `--emit {ast,asm,obj,bin}` — choose the kind of output to generate

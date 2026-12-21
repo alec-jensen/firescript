@@ -20,6 +20,12 @@ Line coverage is a diagnostic here, not a goal; see the test philosophy in `CLAU
 
 ### 1.1 Harness integration
 
+> Status: **[IMPLEMENTED]** for the first target (lexer/parser/front end plus full compile,
+> corpus mutation): `python tests/run.py kind:fuzz`, described in `tests/TEST_MANIFEST.md`, and
+> `.github/workflows/fuzz_nightly.yml`. There is no smoke run in the CI profile yet, because
+> known crashes are found within the first few hundred cases; add one once they are fixed.
+> Grammar-generated programs and the other targets in 1.2 are **[PLANNED]**.
+
 - A new `fuzz` test kind in `tests/harness/kinds/`, **excluded from the default profile** so
   `python tests/run.py` stays fast; included under `--profile full` and a scheduled (nightly) CI
   job. A short fixed-seed smoke run is allowed in the default CI profile.
@@ -44,6 +50,11 @@ Line coverage is a diagnostic here, not a goal; see the test philosophy in `CLAU
 | Ownership and borrowing (after 0.8.0) | Random programs of moves, copies, borrows, scopes, early exits | The compiler either rejects with an ownership diagnostic, or the program runs with no use-after-move, leak, or double free |
 
 ### 1.3 Prerequisites
+
+> Status: `--memcheck` is **[IMPLEMENTED]** (poisoned, never-reused freed blocks; double free exits
+> 99; run tests are built with it). It catches double frees, and use-after-free only when the
+> poison changes observable behavior. Leak detection and the allocation counter are still
+> **[PLANNED]**.
 
 - A runtime **allocation counter** (debug-only, behind a directive) so leaks and double frees are
   detectable at run time and not only by the static heap verifier.
