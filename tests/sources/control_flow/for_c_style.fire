@@ -43,6 +43,37 @@ for (i: int32 = 0; i < 5; i++) {
     println(i);
 }
 
+// ---- (from for_header_variants.fire; variables prefixed h)
+// C-style for headers with omitted or expression (non-declaration) parts.
+
+hi: int32 = 0;
+
+// No init clause
+for (; hi < 3; hi++) {
+    println(hi);
+}
+
+// Expression (increment) init instead of a declaration
+for (hi++; hi < 6; hi++) {
+    println(hi);
+}
+
+// All three clauses empty; exit via break
+hk: int32 = 0;
+for (;;) {
+    hk++;
+    if (hk >= 2) {
+        break;
+    }
+}
+println(hk);
+
+// No increment clause
+for (hm: int32 = 0; hm < 2;) {
+    println("m=" + (hm as string));
+    hm++;
+}
+
 return 0;
 
 /* EXPECT
@@ -73,4 +104,12 @@ return 0;
 1
 3
 4
+0
+1
+2
+4
+5
+2
+m=0
+m=1
 */

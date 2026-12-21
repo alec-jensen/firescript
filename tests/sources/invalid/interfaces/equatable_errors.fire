@@ -1,6 +1,7 @@
 // `==` and `!=` need `Equatable`: a class that does not implement it is not comparable
 // (FS-SEM-0014; there is no identity fallback), an unbounded type parameter has no `==`
-// (FS-TYPE-0017), and `T: Equatable` is not met by such a class or by an array (FS-TYPE-0012).
+// (FS-TYPE-0017), and `T: Equatable` is not met by such a class or by an array (FS-TYPE-0012). An enum is Equatable only when its payload types are, and a class that says
+// `implements Equatable` must provide `equals` (FS-DECL-0030); these two were equatable_value_errors.
 import @firescript/std.io.println;
 
 class Plain
@@ -73,3 +74,18 @@ bp: Bounded<Plain> = Bounded<Plain>(a);  //~ ERROR FS-TYPE-0012 @1
 xs: int32[2] = [1, 2];
 ys: int32[2] = [1, 2];
 println(same(xs, ys));  //~ ERROR FS-TYPE-0012 @9
+
+class Lazy implements Equatable {  //~ ERROR FS-DECL-0030 @7
+    public fn Lazy(&mut this) { }
+}
+
+enum Wrapped
+{
+    Has(p: Plain),
+    Empty
+}
+
+h1: Wrapped = Wrapped.Empty;
+h2: Wrapped = Wrapped.Empty;
+println(h1 == h2);  //~ ERROR FS-SEM-0014 @12
+println(same(h1, h2));  //~ ERROR FS-TYPE-0012 @9

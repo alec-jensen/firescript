@@ -20,6 +20,18 @@ println(raw_newline);
 raw_tab: string = "col1	col2";
 println(raw_tab);
 
+// ---- (from strings_all_escapes.fire)
+// Every valid escape: \n \t \r \0 \\ \' \" (valid twin of the
+// invalid/*/unknown_escape_*.fire tests).
+println("a\tb");
+println("quote:\" apostrophe:\' backslash:\\");
+c1: char = '\'';
+c2: char = '\"';
+c3: char = '\\';
+println(c1 as string);
+println(c2 as string);
+println(c3 as string);
+
 /* EXPECT
 Line1
 Line2
@@ -29,4 +41,9 @@ Path\to\file
 line1
 line2
 col1	col2
+a	b
+quote:" apostrophe:' backslash:\
+'
+"
+\
 */

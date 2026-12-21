@@ -1,9 +1,0 @@
-// An interface may not name itself in its `from` clause, and `Self` is not a
-// usable interface name.
-interface Loop from Loop  //~ ERROR FS-PARSE-0012 @21
-{
-}
-
-interface Self  //~ ERROR FS-PARSE-0012 @11
-{
-}

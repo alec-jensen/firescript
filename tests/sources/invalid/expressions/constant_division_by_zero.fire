@@ -3,3 +3,7 @@ x: int32 = 10;
 a: int32 = 10 / 0;  //~ ERROR FS-SEM-0021 @15
 b: int32 = x % 0;  //~ ERROR FS-SEM-0021 @14
 c: int32 = 7 / (3 - 3);  //~ ERROR FS-SEM-0021 @14
+
+// Compound assignment divides by a constant zero too.
+x /= 0;  //~ ERROR FS-SEM-0021 @3
+x %= 0;  //~ ERROR FS-SEM-0021 @3

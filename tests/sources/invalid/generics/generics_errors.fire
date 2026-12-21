@@ -47,3 +47,21 @@ fn generic_class_field_type_error() -> void {
 fn generic_class_type_argument_count() -> void {
     pair: Box<int32, string> = Box<int32, string>(1);  //~ ERROR FS-SEM-0010 @11
 }
+
+// Constraint violation with an inline Union constraint (no alias)
+fn pick<T: Union<int32, int64>>(x: T, y: T) -> T {
+    return x;
+}
+
+fn violate_inline_constraint() -> void {
+    r: string = pick<string>("a", "b");  //~ ERROR FS-SEM-0010
+}
+
+// The substituted return type is still checked against the declared type
+fn build<T>(v: T) -> Box<T> {
+    return Box<T>(v);
+}
+
+fn wrong_return_type_argument() -> void {
+    wrong: Box<string> = build<int32>(7);  //~ ERROR FS-SEM-0002
+}

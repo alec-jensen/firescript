@@ -1,4 +1,5 @@
-// `move` works on values of a class imported from another module.
+// `move` works on values of a class imported from another module, and end-of-scope drops (reverse
+// declaration order at the end of a block and on an early return) apply to it too.
 import @firescript/std.io.println;
 import move_keyword_imported_provider.{Token, spend, relay};
 
@@ -11,11 +12,53 @@ c: Token = relay(Token(2));
 d: Token = relay(move c);
 println("relayed " + (d.id as string));
 
+// regression: drop_end_of_scope_imported: end-of-scope drops for an imported class.
+fn early(flag: bool) -> int32
+{
+    ea: Token = Token(21);
+    eb: Token = Token(22);
+    if (flag) {
+        ec: Token = Token(23);
+        println("early exit");
+        return ec.id;
+    }
+    println("late exit");
+    return eb.id;
+}
+
+fn block() -> void
+{
+    x: Token = Token(30);
+    y: Token = Token(31);
+    println("spent " + (spend(move y) as string));
+    z: Token = Token(32);
+    println("block end");
+}
+
+println(early(true));
+println(early(false));
+block();
+
 /* EXPECT
 moved
 spend 1
 drop token 1
 1
 relayed 2
+early exit
+drop token 23
+drop token 22
+drop token 21
+23
+late exit
+drop token 22
+drop token 21
+22
+spend 31
+drop token 31
+spent 31
+block end
+drop token 32
+drop token 30
 drop token 2
 */

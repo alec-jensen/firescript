@@ -30,6 +30,15 @@ println(last_error("[ab"));
 println(last_error("(ab"));
 println(last_error("a\\"));
 
+// --- from std_regex_anchors.fire ---
+// Test anchors
+println(is_match("^abc", "abc"));         // true: starts with abc
+println(is_match("^abc", "xabc"));        // false: doesn't start with abc
+println(is_match("abc$", "abc"));         // true: ends with abc
+println(is_match("abc$", "abcx"));        // false: doesn't end with abc
+println(is_match("^abc$", "abc"));        // true: exactly abc
+println(is_match("^abc$", "xabcx"));      // false: not exactly abc
+
 /* EXPECT
 true
 false
@@ -58,4 +67,10 @@ false
 unmatched '[' in pattern
 unmatched '(' in pattern
 dangling escape at end of pattern
+true
+false
+true
+false
+true
+false
 */

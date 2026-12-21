@@ -1,9 +1,10 @@
-// Set<int32>: add() reports whether the value was new, duplicates are never
-// stored, and remove()/has() track membership. 100 values added twice force
-// several capacity doublings; removing and re-adding reuses tombstoned slots.
 import @firescript/std.collections.Set;
 import @firescript/std.collections.ArrayList;
 import @firescript/std.io.println;
+
+// Set<int32>: add() reports whether the value was new, duplicates are never
+// stored, and remove()/has() track membership. 100 values added twice force
+// several capacity doublings; removing and re-adding reuses tombstoned slots.
 
 s: Set<int32> = Set<int32>();
 println(s.size());
@@ -46,6 +47,35 @@ for (i: int32 = 0; i < all.size(); i++) {
 println(all.size());
 println(total);
 
+// --- from set_strings_and_chars.fire ---
+// Set<string> and Set<char>: equal strings built separately count as one
+// element, has()/remove() borrow their argument, and items() returns
+// independent copies that survive changes to the set.
+
+words: Set<string> = Set<string>();
+probe: string = "apple";
+println(words.has(probe));
+words.add("apple");
+println(words.add("app" + "le"));
+println(words.add("pear"));
+println(words.has(probe));
+println(probe);
+println(words.size());
+
+copies: ArrayList<string> = words.items();
+println(words.remove(probe));
+println(words.size());
+println(copies.size());
+println(copies.get(0).length() + copies.get(1).length());
+
+letters: Set<char> = Set<char>();
+for (ch: char in "mississippi") {
+    letters.add(ch);
+}
+println(letters.size());
+println(letters.has('s'));
+println(letters.has('z'));
+
 /* EXPECT
 0
 true
@@ -65,4 +95,17 @@ false
 true
 51
 2500
+false
+false
+true
+true
+apple
+2
+true
+1
+2
+9
+4
+true
+false
 */

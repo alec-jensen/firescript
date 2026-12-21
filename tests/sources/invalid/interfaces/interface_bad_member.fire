@@ -1,5 +1,0 @@
-// Only `fn` prototypes may appear in an interface body.
-interface Odd
-{
-    int32 y;  //~ ERROR FS-PARSE-0010 @5
-}

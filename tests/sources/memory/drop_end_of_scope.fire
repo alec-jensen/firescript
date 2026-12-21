@@ -72,6 +72,26 @@ fn loop_exits() -> void
     println("after loop");
 }
 
+// regression: memory_break_continue_owned: an owned string local is dropped on `continue` and
+// `break` without leaking or double-freeing.
+fn string_loop_exits() -> void
+{
+    i: int32 = 0;
+    while (i < 5) {
+        msg: string = "iter";
+        if (i == 2) {
+            i = i + 1;
+            continue;
+        }
+        if (i == 4) {
+            break;
+        }
+        println(i);
+        i = i + 1;
+    }
+    println(i);
+}
+
 // A value moved out on one branch only is dropped exactly once on the other: today at the end of
 // that branch (the ownership verifier needs every path consumed before the join; there are no
 // drop flags yet), not at the end of its own scope.
@@ -120,6 +140,8 @@ println("--");
 moved_on_one_branch(true);
 moved_on_one_branch(false);
 println("--");
+string_loop_exits();
+println("--");
 param_after_locals(Guard("param"));
 println("--");
 reassign();
@@ -163,6 +185,11 @@ after branch
 kept
 drop branchfalse
 after branch
+--
+0
+1
+3
+4
 --
 body of param_after_locals
 drop local

@@ -1,5 +1,0 @@
-// A class-level `where` clause states the condition of an `implements` list; on its own it
-// would be ignored, so it is an error.
-class Loose<T> where T: Equatable { //~ ERROR FS-PARSE-0012 @16
-    public fn Loose(&mut this) {}
-}

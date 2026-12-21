@@ -23,6 +23,16 @@ fn spans(ms: ArrayList<Match>) -> string {
     return out;
 }
 
+fn pairs(ms: ArrayList<Match>) -> string {
+    out: string = "";
+    while (ms.size() > 0) {
+        m: Match = ms.removeLast();
+        out = m.group(1) + "=" + m.group(2) + ";" + out;
+    }
+    return out;
+}
+
+// --- from std_regex_find_all_basic ---
 println(show(find_all("\\d+", "a1b22c333")));
 println(show(find_all("[a-c]", "abcabc")));
 println(show(find_all("x", "abc")));
@@ -35,6 +45,34 @@ println(show(find_all("ab|bc", "abcabc")));
 // Leftmost-first alternation, longest not required
 println(show(find_all("a|ab", "abab")));
 
+
+// --- from std_regex_find_all_anchors ---
+// ^ matches only once, at the start of the text
+println(show(find_all("^a", "aaa")));
+println(find_all("^a", "baa").size());
+// $ matches only a match that ends at the end of the text
+println(spans(find_all("a$", "aaa")));
+println(find_all("a$", "aab").size());
+println(spans(find_all("^a*$", "aaa")));
+
+
+// --- from std_regex_find_all_empty_matches ---
+// Empty text
+println(find_all("a*", "").size());
+println(find_all("a", "").size());
+// An empty match advances by one char, so the scan terminates
+println(find_all("x*", "abc").size());
+println(spans(find_all("x*", "abc")));
+// Empty matches interleave with non-empty ones
+println(spans(find_all("a*", "baac")));
+println(show(find_all("a*", "baac")));
+
+
+// --- from std_regex_find_all_groups ---
+println(pairs(find_all("(\\w+)=(\\d+)", "a=1, bb=22, c=x, d=4")));
+println(pairs(find_all("(a)(b)?", "ab a ab")));
+
+
 /* EXPECT
 [1][22][333]
 [a][b][c][a][b][c]
@@ -45,4 +83,17 @@ println(show(find_all("a|ab", "abab")));
 [aa][aa]
 [ab][ab]
 [a][a]
+[a]
+0
+2:3
+0
+0:3
+1
+0
+4
+0:0 1:1 2:2 3:3
+0:0 1:3 3:3 4:4
+[][aa][][]
+a=1;bb=22;d=4;
+a=b;a=;a=b;
 */

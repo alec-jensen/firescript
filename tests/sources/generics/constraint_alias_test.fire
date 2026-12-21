@@ -1,4 +1,4 @@
-// Test custom type constraint aliases
+// Test custom type constraint aliases (including aliases nested in other aliases)
 
 import @firescript/std.io.println;
 
@@ -9,6 +9,14 @@ constraint SignedInteger = Union<int8, int16, int32, int64>;
 // Use the constraint alias in a generic function
 fn add<T: NumericPrimitive>(a: T, b: T) -> T {
     return a + b;
+}
+
+constraint SmallInt = Union<int8, int16>;
+constraint MediumInt = Union<int32, int64>;
+constraint AllInt = Union<SmallInt, MediumInt>;  // Nested alias
+
+fn triple<T: AllInt>(value: T) -> T {
+    return value + value + value;
 }
 
 fn abs<T: SignedInteger>(x: T, zero: T) -> T {
@@ -36,6 +44,22 @@ abs2: int64 = abs(-999i64, 0i64);
 println(abs1);  // 42
 println(abs2);  // 999
 
+// Test nested constraint alias (regression: nested_constraint_test)
+a: int8 = 10i8;
+b: int16 = 100i16;
+c: int32 = 1000i32;
+d: int64 = 10000i64;
+
+r1: int8 = triple(a);
+r2: int16 = triple(b);
+r3: int32 = triple(c);
+r4: int64 = triple(d);
+
+println(r1);  // 30
+println(r2);  // 300
+println(r3);  // 3000
+println(r4);  // 30000
+
 return 0;
 
 /* EXPECT
@@ -45,4 +69,8 @@ return 0;
 5.850000
 42
 999
+30
+300
+3000
+30000
 */

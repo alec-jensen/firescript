@@ -17,10 +17,30 @@ println(NEGATIVE);
 println(MAX_USERS + 1);
 println(SCALE as string);
 
+// float32 const via println directly, a float128 const, and string literal escape
+// edge cases (escaped single quote, trailing backslash) that exercise the asm
+// backend's .asciz escaping (flir_to_asm.py _escape_asciz / _emit_globals).
+// A 16-byte float128 constant is read back in full (both qwords).
+const PI32: float32 = 3.5f32;
+const PI128: float128 = 1.5f128;
+
+println(PI32);
+println(PI128);
+
+quoted: string = "it\'s here";
+println(quoted);
+
+trailing: string = "end\\";
+println(trailing);
+
 /* EXPECT
 100
 2.500000
 -7
 101
 1.500000
+3.500000
+1.500000
+it's here
+end\
 */

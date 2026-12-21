@@ -1,8 +1,0 @@
-// An interface has no type of its own yet: a variable, parameter or return
-// type naming one is rejected with a clear diagnostic.
-interface Shape {
-    fn area(&this) -> float64;
-}
-
-fn takes(s: Shape) -> void {  //~ ERROR FS-SEM-0010 @13
-}

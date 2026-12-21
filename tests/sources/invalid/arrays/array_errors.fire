@@ -55,3 +55,28 @@ fn index_non_array() -> void {
     x: int32 = 5;
     val: int32 = x[0];  // x is not an array  //~ ERROR FS-SEM-0010 @18
 }
+
+// ---- Top-level (module scope) forms of the checks above
+// Arrays of different declared sizes are different types.
+ga: int32[3] = [1, 2, 3];
+gb: int32[4] = [1, 2, 3, 4];
+ga = gb;  //~ ERROR FS-SEM-0002 @1
+
+// docs/reference/arrays.md: the declared size must match the initializer.
+too_few: int32[3] = [1, 2];  //~ ERROR FS-SEM-0010 @21
+too_many: int32[2] = [1, 2, 3];  //~ ERROR FS-SEM-0010 @22
+
+// All elements of an (unsized) array literal share one type.
+a: int32[] = [1, "two", 3];  //~ ERROR FS-SEM-0010 @18
+
+// Storing a value of the wrong type into an element of an unsized array.
+n: int32[] = [1, 2, 3];
+n[0] = "string";  //~ ERROR FS-SEM-0002 @6
+
+// Missing expression after an array-element assignment (inside a function).
+fn element_assignment_missing_expr() -> int32 {
+    arr: int32[] = [1, 2];
+    arr[0] = ;  //~ ERROR FS-PARSE-0012 @14
+//~^ ERROR FS-PARSE-0010 @15
+    return 0;
+}

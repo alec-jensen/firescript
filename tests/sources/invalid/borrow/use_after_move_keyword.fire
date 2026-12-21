@@ -38,3 +38,14 @@ if (true)
     consume(move g);
 }
 println(g);  //~ ERROR FS-VAL-0003
+
+// regression: branch_move_errors: a move inside an if branch with a non-constant condition.
+fn branchValue(cond: int32) -> void
+{
+    value: string = "branch";
+    if (cond == 1)
+    {
+        consume(move value);
+    }
+    println(value);  //~ ERROR FS-VAL-0003
+}

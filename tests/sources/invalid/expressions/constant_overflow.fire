@@ -1,0 +1,20 @@
+// An all-literal integer expression whose exact result does not fit its type.
+a: int8 = 127i8 + 1i8;  //~ ERROR FS-SEM-0019 @17
+
+// Multiplication.
+b: int8 = 3i8 * 100i8;  //~ ERROR FS-SEM-0019 @15
+
+// Unsuffixed literals are int32.
+c: int32 = 2147483647 + 1;  //~ ERROR FS-SEM-0019 @23
+
+// Only the first overflowing sub-expression is reported.
+d: int8 = (100i8 + 100i8) - 5i8;  //~ ERROR FS-SEM-0019 @18
+
+// -(-128) does not fit in int8.
+e: int8 = -(-128i8);  //~ ERROR FS-SEM-0019 @11
+
+// `**` is evaluated exactly: 2 ** 40 does not fit in int32.
+f: int32 = 2 ** 40;  //~ ERROR FS-SEM-0019 @14
+
+// Unsigned subtraction below zero.
+g: uint8 = 0u8 - 1u8;  //~ ERROR FS-SEM-0019 @16

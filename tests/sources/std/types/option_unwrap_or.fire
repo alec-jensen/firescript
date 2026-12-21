@@ -1,8 +1,9 @@
+import @firescript/std.io.println;
+import @firescript/std.types.Option;
+
 // Option<T>.unwrapOr(default): a copy of the value, or default if None. The
 // Option is left unchanged (isSome() still reads true afterward), for an
 // owned T (string) as for a primitive T.
-import @firescript/std.io.println;
-import @firescript/std.types.Option;
 
 someStr: Option<string> = Option.Some("hi");
 println(someStr.unwrapOr("fallback"));
@@ -30,6 +31,33 @@ println(cNone.unwrapOr(99));
 cNoneBool: Option<bool> = Option<bool>.None();
 println(cNoneBool.isNone());
 
+// --- from option_null_vs_zero.fire ---
+// Regression test: Option<T>/Option<T> for a *primitive* T must
+// distinguish `null` from a legitimately-stored zero/false value. Before
+// the nullable-scalar-field/parameter compiler support this test exercises
+// (see ast_to_fir.py's "Nullable scalars" section), Option<int32>(0) was
+// indistinguishable from Option<int32>(null): both stored the raw value 0
+// with nothing else to check, so isSome()/isNone() silently returned the
+// wrong answer for a zero (or false) payload specifically.
+
+emptyOpt: Option<int32> = Option<int32>(null);
+println(emptyOpt.isSome());
+
+zeroOpt: Option<int32> = Option<int32>(0);
+println(zeroOpt.isSome());
+
+fullOpt: Option<int32> = Option<int32>(42);
+println(fullOpt.isSome());
+
+emptyCopt: Option<bool> = Option<bool>(null);
+println(emptyCopt.isNone());
+
+disabledCopt: Option<bool> = Option<bool>(false);
+println(disabledCopt.isNone());
+
+enabledCopt: Option<bool> = Option<bool>(true);
+println(enabledCopt.isNone());
+
 /* EXPECT
 hi
 true
@@ -41,4 +69,10 @@ true
 true
 99
 true
+false
+true
+true
+true
+false
+false
 */

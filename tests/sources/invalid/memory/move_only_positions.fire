@@ -83,3 +83,11 @@ fn variants(e: E) -> void {
         E.None -> { },
     }
 }
+
+// regression: module_variable_move_only_array_element: a module-level class variable used as an
+// array literal element is copied, so a move-only one cannot be an element.
+shared: H = H(7);
+
+fn moduleVariableElement() -> void {
+    handles: H[1] = [shared]; //~ ERROR FS-VAL-0001
+}

@@ -1,0 +1,127 @@
+// A `T?` value cannot flow into a non-nullable `T` (FS-SEM-0018): through an argument, an
+// assignment, an initializer, a call result, a method argument, a field store or a return, and
+// narrowing from null checks is limited to the branch and condition that prove it.
+
+// nullable_argument_non_nullable_parameter: a `T?` value cannot be passed where the parameter
+// is a non-nullable `T`.
+fn double(n: int32) -> int32 {
+    return n * 2;
+}
+
+maybe: int32? = 5;
+r: int32 = double(maybe);  //~ ERROR FS-SEM-0018 @19
+
+// nullable_assign_non_nullable_variable: a `T?` value cannot be assigned to a non-nullable `T`
+// variable.
+maybeStr: string? = "a";
+plainStr: string = "b";
+plainStr = maybeStr;  //~ ERROR FS-SEM-0018 @12
+
+// nullable_init_non_nullable_variable: a `T?` value cannot initialize a non-nullable `T`
+// variable.
+plain: int32 = maybe;  //~ ERROR FS-SEM-0018 @16
+
+// nullable_call_result_non_nullable: the result of a function returning `T?` cannot
+// initialize a `T`.
+fn tryDivide(a: int32, b: int32) -> int32? {
+    if (b == 0) {
+        return null;
+    }
+    return a / b;
+}
+
+q: int32 = tryDivide(10, 2);  //~ ERROR FS-SEM-0018 @12
+
+// nullable_return_non_nullable: returning a `T?` value from a function that returns `T`.
+fn pass(n: int32?) -> int32 {
+    return n;  //~ ERROR FS-SEM-0018 @12
+}
+
+// nullable_field_into_non_nullable_field: a nullable parameter cannot be stored into a
+// non-nullable field.
+class Holder {
+    name: string;
+
+    fn Holder(&mut this, name: string?) {
+        this.name = name;  //~ ERROR FS-SEM-0018 @21
+    }
+}
+
+// nullable_method_argument: a nullable field cannot be passed to a non-nullable method
+// parameter.
+class Greeter {
+    title: string?;
+
+    fn Greeter(&mut this, title: string?) {
+        this.title = title;
+    }
+
+    fn show(&this, text: string) -> string {
+        return text;
+    }
+
+    fn run(&this) -> string {
+        return this.show(this.title);  //~ ERROR FS-SEM-0018 @31
+    }
+}
+
+// nullable_narrowing_ends_after_if: narrowing from `if (x != null)` covers only that branch.
+fn endsAfterIf(x: int32?) -> int32 {
+    if (x != null) {
+        a: int32 = x;
+    }
+    b: int32 = x;  //~ ERROR FS-SEM-0018 @16
+    return b;
+}
+
+// nullable_narrowing_wrong_branch: inside the true branch of `x == null` the value is known to
+// be null, not non-null, so it is not narrowed there.
+fn wrongBranch(x: int32?) -> int32 {
+    if (x == null) {
+        y: int32 = x;  //~ ERROR FS-SEM-0018 @20
+        return y;
+    }
+    return 0;
+}
+
+// nullable_narrowing_or_condition: `x != null || y != null` proves neither variable non-null.
+fn orCondition(x: int32?, y: int32?) -> int32 {
+    if (x != null || y != null) {
+        a: int32 = x;  //~ ERROR FS-SEM-0018 @20
+        return a;
+    }
+    return 0;
+}
+
+// nullable_narrowing_reassigned: a reassignment ends the narrowing of a variable.
+fn reassigned(x: int32?, other: int32?) -> int32 {
+    if (x != null) {
+        x = other;
+        y: int32 = x;  //~ ERROR FS-SEM-0018 @20
+        return y;
+    }
+    return 0;
+}
+
+// nullable_narrowing_field_after_method_call: a method call on the owning object ends the
+// narrowing of its fields (the method may reassign them).
+class Box {
+    value: int32?;
+
+    fn Box(&mut this, value: int32?) {
+        this.value = value;
+    }
+
+    fn clear(&mut this) -> void {
+        this.value = null;
+    }
+
+    fn read(&mut this) -> int32 {
+        if (this.value != null) {
+            this.clear();
+            v: int32 = this.value;  //~ ERROR FS-SEM-0018 @29
+            return v;
+        }
+        return 0;
+    }
+}

@@ -83,6 +83,29 @@ class Cell<T> implements Equatable where T: Hashable
     }
 }
 
+// regression: interface_where_clauses: `T: A + B` joins bounds in one class-level `where` clause.
+class Joined<T, U> implements Hashable where T: Hashable, U: Equatable + Hashable
+{
+    first: T;
+    second: U;
+
+    fn Joined(&mut this, first: T, second: U)
+    {
+        this.first = first;
+        this.second = second;
+    }
+
+    public override fn equals(&this, &other: Joined<T, U>) -> bool
+    {
+        return true;
+    }
+
+    public override fn hash(&this) -> int64
+    {
+        return 7i64;
+    }
+}
+
 fn firstOf<A: Hashable>(&a: A) -> int64
 {
     pair: Two<A, A> = Two<A, A>(a, a);

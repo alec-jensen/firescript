@@ -1,6 +1,8 @@
 // A generic class or function that reads a field, element or payload of its type parameter by
 // value copies it, so it cannot be instantiated with a move-only type (FS-VAL-0002), reported at
-// the instantiation. Covers a user class, a user function and the std ArrayList.
+// the instantiation. Covers a user class, a user function and the std ArrayList. Also covers a
+// generic class constructor and a function that copy a value of the type parameter (formerly
+// copy_move_only_instantiation.fire).
 import @firescript/std.collections.ArrayList;
 
 unique class Handle
@@ -33,9 +35,30 @@ class Counter<T>
     public n: int32;
 }
 
+class Box<T>
+{
+    public value: T;
+
+    public fn Box(&mut this, value: T)
+    {
+        this.value = value;
+    }
+}
+
+fn dup<T>(x: T) -> T
+{
+    y: T = x;
+    return y;
+}
+
 bad: ArrayList<Handle> = ArrayList<Handle>();  //~ ERROR FS-VAL-0002
 fine: Counter<Handle> = Counter<Handle>(1);
 slot: Slot<Handle> = Slot<Handle>(Handle(2));  //~ ERROR FS-VAL-0002
 
 arr: Handle[] = [Handle(5)];
 one: Handle = pick(arr);  //~ ERROR FS-VAL-0002
+
+b: Box<Handle> = Box<Handle>(Handle(1));  //~ ERROR FS-VAL-0002
+c: Box<Handle> = Box(Handle(2));  //~ ERROR FS-VAL-0002
+h: Handle = Handle(3);
+d: Handle = dup(move h);  //~ ERROR FS-VAL-0002

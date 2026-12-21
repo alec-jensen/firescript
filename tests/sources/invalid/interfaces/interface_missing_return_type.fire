@@ -1,5 +1,0 @@
-// A prototype needs a `->` return type.
-interface Missing
-{
-    fn noReturn(&this);  //~ ERROR FS-PARSE-0010 @23
-}

@@ -17,6 +17,8 @@ println(min(4, 4));
 println(min(-1.5, 2.5));
 println(min(200u8, 100u8));
 
+// regression: generic_nested_call: a generic call passed directly as an argument to
+// another generic call must resolve the inner call's concrete return type.
 println(max(3, 9));
 println(max(9, 3));
 println(max(-4i64, -8i64));

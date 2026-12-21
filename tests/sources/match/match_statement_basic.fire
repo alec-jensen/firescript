@@ -18,8 +18,32 @@ describe(Color.Red);
 describe(Color.Green);
 describe(Color.Blue);
 
+// match_wildcard: a wildcard arm covers every remaining variant.
+enum Shape {
+    Circle(radius: float64),
+    Rectangle(width: float64, height: float64),
+    Triangle(base: float64, height: float64),
+    Point
+}
+
+fn describeShape(s: Shape) -> void {
+    match s {
+        Shape.Circle(radius) -> { println("circle r=" + (radius as string)); }
+        _ -> { println("something else"); }
+    }
+}
+
+describeShape(Shape.Circle(1.0));
+describeShape(Shape.Rectangle(2.0, 3.0));
+describeShape(Shape.Triangle(4.0, 5.0));
+describeShape(Shape.Point);
+
 /* EXPECT
 red
 green
 blue
+circle r=1.000000
+something else
+something else
+something else
 */

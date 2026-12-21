@@ -1,7 +1,9 @@
 // Private module symbol should not be importable: a dedicated "not exported"
-// diagnostic at the import, with no cascading error at the use site.
+// diagnostic at the import, with no cascading error at the use site. Applies to a private
+// value and a private enum alike.
 
 import @firescript/std.io.println;
 import visibility_provider.hiddenValue;  //~ ERROR FS-IMP-0004 @28
+import imported_types_provider.Secret;  //~ ERROR FS-IMP-0004 @32
 
 println(hiddenValue);

@@ -42,3 +42,28 @@ s1: int32 = Foo.bar(1, 2);  //~ ERROR FS-SEM-0010 @17
 
 // Wrong argument type for a static method call
 s2: int32 = Foo.bar("nope");  //~ ERROR FS-SEM-0010 @21
+
+// Unknown type in a `new` declaration
+d: Nope = new Nope(1i32);  //~ ERROR FS-PARSE-0012 @15
+//~^ ERROR FS-SEM-0010 @15
+
+// Invalid static/instance method call patterns (from class_static_method_errors)
+class Tool {
+    static fn id(x: int32) -> int32 {
+        return x;
+    }
+
+    fn twice(&this, x: int32) -> int32 {
+        return x * 2i32;
+    }
+}
+
+tool: Tool = Tool();
+println(tool.id(1i32));      // Error: static method called on instance  //~ ERROR FS-SEM-0010 @14
+println(Tool.twice(2i32)); // Error: instance method called on type  //~ ERROR FS-SEM-0010 @14
+
+// Wrong argument count for a static method call
+println(Tool.id(1i32, 2i32));  //~ ERROR FS-SEM-0010 @14
+
+// Wrong argument type for a static method call
+println(Tool.id("x"));  //~ ERROR FS-SEM-0010 @17

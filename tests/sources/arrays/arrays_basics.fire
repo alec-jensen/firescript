@@ -21,6 +21,79 @@ bounds_test: int32[] = [99, 88, 77];
 println(bounds_test[0]);
 println(bounds_test[bounds_test.length() - 1]);
 
+// Element types other than int32
+i8_arr: int8[] = [1i8, 2i8, 3i8];
+println(i8_arr[0]);
+println(i8_arr.length());
+
+i64_arr: int64[] = [100i64, 200i64, 300i64];
+println(i64_arr[1]);
+
+f32_arr: float32[] = [1.1f, 2.2f, 3.3f];
+println(f32_arr[0]);
+println(f32_arr[2]);
+
+f64_arr: float64[] = [1.111, 2.222, 3.333];
+println(f64_arr[1]);
+
+str_arr: string[] = ["hello", "world", "firescript"];
+println(str_arr[0]);
+println(str_arr[2]);
+println(str_arr.length());
+
+bool_arr: bool[] = [true, false, true, true];
+println(bool_arr[0]);
+println(bool_arr[1]);
+println(bool_arr.length());
+
+// Fixed-size Array Test Suite
+
+// Test 1: Array declaration and initialization
+println("Test 1: Array declaration and initialization");
+numbers: int32[] = [10, 20, 30, 40, 50];
+println(numbers);
+
+// Test 2: Array indexing (access)
+println("\nTest 2: Array indexing");
+println(numbers[0]);  // First element
+println(numbers[2]);  // Middle element
+println(numbers[4]);  // Last element
+
+// Test 3: Array length property
+println("\nTest 3: Array length property");
+println(numbers.length()); // 5
+
+// Test 4: Iterate over array
+println("\nTest 4: Iterate over array");
+i: int32 = 0;
+while (i < numbers.length()) {
+	println(numbers[i]);
+	i = i + 1;
+}
+
+// Test 5: Array of strings
+println("\nTest 5: Array of strings");
+names: string[] = ["Alice", "Bob", "Charlie"];
+println(names);
+println(names.length()); // 3
+println(names[1]);       // Bob
+
+// End of tests
+println("\nAll array tests completed!");
+
+// Array passed as a function parameter and iterated with for-in
+fn sumArray(arr: int32[]) -> int32 {
+    sum: int32 = 0;
+    for (val: int32 in arr) {
+        sum = sum + val;
+    }
+    return sum;
+}
+
+to_sum: int32[] = [1, 2, 3, 4, 5];
+total: int32 = sumArray(to_sum);
+println(total);  // 15
+
 /* EXPECT
 1
 5
@@ -31,4 +104,41 @@ println(bounds_test[bounds_test.length() - 1]);
 20
 99
 77
+1
+3
+200
+1.100000
+3.300000
+2.222000
+hello
+firescript
+3
+true
+false
+4
+Test 1: Array declaration and initialization
+[10, 20, 30, 40, 50]
+
+Test 2: Array indexing
+10
+30
+50
+
+Test 3: Array length property
+5
+
+Test 4: Iterate over array
+10
+20
+30
+40
+50
+
+Test 5: Array of strings
+[Alice, Bob, Charlie]
+3
+Bob
+
+All array tests completed!
+15
 */

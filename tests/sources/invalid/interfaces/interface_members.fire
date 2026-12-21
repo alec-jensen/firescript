@@ -1,9 +1,0 @@
-// decl.iface.6: an interface must not declare fields, static members or
-// constructors (FS-DECL-0035).
-interface Printable
-{
-    name: string;  //~ ERROR FS-DECL-0035 @5
-    static fn make() -> int32;  //~ ERROR FS-DECL-0035 @5
-    fn Printable(&mut this) -> void;  //~ ERROR FS-DECL-0035 @8
-    fn describe(&this) -> string;
-}

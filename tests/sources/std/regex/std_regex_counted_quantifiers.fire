@@ -1,7 +1,9 @@
-// Counted quantifiers {n}, {n,} and {n,m} through is_match: true/false tables per form,
-// including {0}, {3,3} == {3}, and the backtracking case where the repeat gives characters back.
 import @firescript/std.io.println;
 import @firescript/std.regex.is_match;
+import @firescript/std.regex.find_at;
+
+// Counted quantifiers {n}, {n,} and {n,m} through is_match: true/false tables per form,
+// including {0}, {3,3} == {3}, and the backtracking case where the repeat gives characters back.
 
 // {n}
 println(is_match("a{3}", "aaa"));
@@ -45,6 +47,34 @@ println(is_match("x\\d{1,3}y", "x1234y"));
 println(is_match("a{1,3}a", "aaa"));
 println(is_match("a{1,3}a", "a"));
 
+// --- from std_regex_counted_group.fire ---
+println(is_match("(ab){2}", "abab"));
+println(is_match("(ab){2}", "ab"));
+println(is_match("(ab){2}", "ababab"));
+println(is_match("(ab){2,}", "ababab"));
+println(is_match("(ab){2,}", "ab"));
+println(is_match("(ab){1,2}c", "ababc"));
+println(is_match("(ab){1,2}c", "abababc"));
+println(is_match("(a|b){3}", "bab"));
+println(is_match("(a|b){3}", "bac"));
+println(is_match("(?:ab|c){2}d", "cabd"));
+println(is_match("((a)(b)){2}", "abab"));
+// Nested counted quantifiers
+println(is_match("(a{2}b){2}", "aabaab"));
+println(is_match("(a{2}b){2}", "aabab"));
+// A group that can match empty, repeated
+println(is_match("(a*){3}", ""));
+println(is_match("(a*){3}", "aaaa"));
+
+// --- from std_regex_counted_with_anchors.fire ---
+println(find_at("^a{2,3}", "aaaa", 0));
+println(find_at("^a{2,3}", "aaaa", 1));
+println(find_at("a{2}$", "baa", 1));
+println(find_at("a{2}$", "baaa", 1));
+println(find_at("a{2}$", "baaa", 2));
+println(is_match("^\\d{3}$", "123"));
+println(is_match("^\\d{3}$", "1234"));
+
 /* EXPECT
 true
 false
@@ -78,6 +108,28 @@ false
 true
 true
 false
+true
+false
+true
+false
+false
+true
+false
+true
+false
+true
+false
+true
+true
+true
+false
+true
+true
+3
+-1
+2
+-1
+2
 true
 false
 */

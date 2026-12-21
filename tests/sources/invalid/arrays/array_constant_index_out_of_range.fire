@@ -4,3 +4,6 @@ import @firescript/std.io.println;
 arr: int32[5] = [1, 2, 3, 4, 5];
 println(arr[10]);  //~ ERROR FS-SEM-0020 @13
 println(arr[5]);  //~ ERROR FS-SEM-0020 @13
+
+// Negative indices count from the end: valid range is -len..-1.
+println(arr[-6]);  //~ ERROR FS-SEM-0020 @13

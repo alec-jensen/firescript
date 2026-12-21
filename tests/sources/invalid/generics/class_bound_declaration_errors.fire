@@ -1,10 +1,13 @@
 // A bound on a class type parameter must be an interface (FS-TYPE-0013): a class, an
 // unknown name or an interface that is not exported is not one. A wrong number of type
-// arguments is an invalid type. Type constraints are in class_bound_syntax_errors.fire.
+// arguments is an invalid type. Type constraints are in class_bound_syntax_errors.fire. The
+// same bound checks apply to a function type parameter.
 interface Named
 {
     fn name(&this) -> string;
 }
+
+constraint Num = Union<int32, int64>;
 
 interface Shape<V>
 {
@@ -45,6 +48,29 @@ class MissingArgs<T: Shape> {  //~ ERROR FS-SEM-0010
     item: T;
     public fn MissingArgs(&mut this, item: T) { this.item = item; }
 }
+
+fn unknownBound<T: Nonsense>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @20
+    return a;
+}
+
+fn classBound<T: Later>(a: T) -> T {  //~ ERROR FS-TYPE-0013 @18
+    return a;
+}
+
+fn tooManyArgs<T: Shape<int32, int32>>(a: T) -> T {  //~ ERROR FS-SEM-0010 @19
+    return a;
+}
+
+fn missingArgs<T: Shape>(a: T) -> T {  //~ ERROR FS-SEM-0010 @19
+    return a;
+}
+
+// Still valid: type constraints keep working on functions.
+fn kept<T: Num>(a: T) -> T {
+    return a;
+}
+
+x: int32 = kept(1);
 
 class Later
 {

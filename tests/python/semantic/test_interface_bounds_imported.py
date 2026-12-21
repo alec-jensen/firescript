@@ -99,11 +99,3 @@ def test_imported_function_union_mixed_with_interface():
     )
     t.require_eq(proc.returncode, 1)
     t.require("FS-TYPE-0013" in _codes(found) or "FS-TYPE-0013" in (proc.stdout + proc.stderr), found)
-
-
-def test_imported_function_valid_bound_compiles():
-    proc, found = _diagnostics(
-        "export fn run<T: Named>(&a: T) -> string { return a.name(); }\n"
-    )
-    t.require_eq(proc.returncode, 0, proc.stdout + proc.stderr)
-    t.require_eq(_codes(found), [])

@@ -15,6 +15,94 @@ println(m.group_end(1));
 println(m.group_start(2));
 println(m.group_end(2));
 
+// --- from std_regex_captures_nested.fire ---
+m_1: Match = find_first("((a)(b(c)))d", "xabcd", 0);
+println(m_1.group_count());
+println(m_1.group(0));
+println(m_1.group(1));
+println(m_1.group(2));
+println(m_1.group(3));
+println(m_1.group(4));
+// Out-of-range groups are empty
+println(m_1.group(5));
+println(m_1.group(-1));
+println(m_1.group_start(5));
+
+// --- from std_regex_captures_noncapturing.fire ---
+m_2: Match = find_first("(?:ab)+(c)", "ababc", 0);
+println(m_2.group_count());
+println(m_2.group(0));
+println(m_2.group(1));
+
+n: Match = find_first("(?:a|b)(?:c|d)", "xbd", 0);
+println(n.group_count());
+println(n.group(0));
+
+// --- from std_regex_captures_alternation.fire ---
+m_3: Match = find_first("(cat|dog)s?", "hotdogs", 0);
+println(m_3.group(0));
+println(m_3.group(1));
+println(m_3.start());
+
+// Alternation inside a group, with the unused branch's group not participating
+n_3: Match = find_first("(a)|(b)", "b", 0);
+println(n_3.group_count());
+println(n_3.group(0));
+println(n_3.group(1) == "");
+println(n_3.group(2));
+println(n_3.group_start(1));
+println(n_3.group_start(2));
+
+// A branch that fails after setting a capture must not leak that capture
+p: Match = find_first("(?:(a)x|(a)y)", "ay", 0);
+println(p.group(1) == "");
+println(p.group(2));
+
+// --- from std_regex_captures_greedy_backtrack.fire ---
+// Greedy quantifiers take as much as they can, then give back to let the rest match
+m_4: Match = find_first("(.*)(\\d+)", "abc123", 0);
+println(m_4.group(1));
+println(m_4.group(2));
+
+n_4: Match = find_first("(a+)(a+)", "aaaa", 0);
+println(n_4.group(1));
+println(n_4.group(2));
+
+p_4: Match = find_first("(a*)(ab)*b", "aab", 0);
+println(p_4.group(0));
+println(p_4.group(1));
+println(p_4.group(2));
+
+q: Match = find_first("<(.+)>", "<a><b>", 0);
+println(q.group(1));
+
+// Earlier alternative wins when both lead to a match
+r: Match = find_first("(a|ab)(c|bcd)", "abcd", 0);
+println(r.group(1));
+println(r.group(2));
+
+// --- from std_regex_captures_quantified_group.fire ---
+// A quantified group reports its last iteration
+m_5: Match = find_first("(ab)+", "xababab!", 0);
+println(m_5.group(0));
+println(m_5.group(1));
+println(m_5.group_start(1));
+println(m_5.group_end(1));
+
+n_5: Match = find_first("(\\w)*", "xyz", 0);
+println(n_5.group(0));
+println(n_5.group(1));
+
+// A group quantified to zero repetitions does not participate
+p_5: Match = find_first("a(b)?c", "ac", 0);
+println(p_5.found());
+println(p_5.group(1) == "");
+println(p_5.group_start(1));
+
+q_5: Match = find_first("(a|b){2,3}", "abba", 0);
+println(q_5.group(0));
+println(q_5.group(1));
+
 /* EXPECT
 true
 4
@@ -27,4 +115,50 @@ true
 7
 8
 12
+4
+abcd
+abc
+a
+bc
+c
+
+
+-1
+1
+ababc
+c
+0
+bd
+dogs
+dog
+3
+2
+b
+true
+b
+-1
+0
+true
+a
+abc12
+3
+aaa
+a
+aab
+aa
+
+a><b
+a
+bcd
+ababab
+ab
+5
+7
+xyz
+z
+true
+true
+-1
+abb
+b
 */

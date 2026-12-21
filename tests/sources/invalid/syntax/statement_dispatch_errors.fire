@@ -22,3 +22,11 @@ while () {  //~ ERROR FS-PARSE-0012 @8
 for (i: int32 = 0; i < 5 i++) {  //~ ERROR FS-PARSE-0010 @26
     c: int32 = 1;
 }
+
+// Malformed if-condition expression where parse_expression fails but
+// leaves the ')' as the very next token, so the if-statement parser's
+// error-recovery path consumes it directly instead of falling through to
+// a second "expected ')'" diagnostic.
+if (,) {  //~ ERROR FS-PARSE-0012 @5
+    x: int32 = 1;
+}

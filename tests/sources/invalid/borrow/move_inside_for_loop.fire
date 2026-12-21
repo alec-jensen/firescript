@@ -1,8 +1,0 @@
-// Same for a C-style for loop.
-fn consume(s: string) -> void {
-}
-
-a: string = "x";
-for (i: int32 = 0; i < 3; i++) {
-    consume(move a);  //~ ERROR FS-VAL-0003 @18
-}

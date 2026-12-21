@@ -9,3 +9,19 @@ b: string = null; // error  //~ ERROR FS-SEM-0010 @1
 // Non-nullable variable reassigned to null
 c: int32 = 5;
 c = null; // error  //~ ERROR FS-SEM-0010 @1
+
+// null_argument_non_nullable_parameter: passing the null literal to a parameter that is not
+// nullable.
+fn takesInt(p: int32) -> int32 {
+    return p;
+}
+
+x: int32 = takesInt(null);  //~ ERROR FS-SEM-0010 @21
+
+// return_null_from_non_nullable_function: `return null;` in a function whose return type is
+// not nullable.
+fn noNull() -> int32 {
+    return null;  //~ ERROR FS-SEM-0010 @5
+}
+
+y: int32 = noNull();

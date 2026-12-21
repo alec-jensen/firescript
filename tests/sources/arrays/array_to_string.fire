@@ -1,24 +1,70 @@
 import @firescript/std.io.println;
 
-nums: int32[3] = [1, 2, 3];
-s1: string = nums as string;
+fixed_nums: int32[3] = [1, 2, 3];
+s1: string = fixed_nums as string;
 println(s1);
 
 fs: float64[2] = [1.5, 2.5];
 s2: string = fs as string;
 println(s2);
 
-words: string[2] = ["hi", "there"];
-s3: string = words as string;
+fixed_words: string[2] = ["hi", "there"];
+s3: string = fixed_words as string;
 println(s3);
 
-empty: int32[0];
-s4: string = empty as string;
+fixed_empty: int32[0];
+s4: string = fixed_empty as string;
 println(s4);
+
+import @firescript/std.io.print;
+
+// regression: arrays_regression_println_array: `println(array)` / `print(array)` printed the placeholder
+// `[...]` for statically sized arrays (the generic print function had no
+// access to the array's length), while `array as string` printed the
+// elements. Both now print the same `[a, b, c]` text.
+
+fn show(&values: int32[]) -> void {
+    println(values);
+}
+
+fn echo<T>(&value: T) -> void {
+    println(value);
+}
+
+nums: int32[] = [1, 2, 3];
+println(nums);
+println(nums as string);
+show(nums);
+echo(nums);
+
+words: string[] = ["a", "b"];
+println(words);
+
+flags: bool[3] = [true, false, true];
+println(flags);
+
+scores: float64[] = [1.5, 2.25];
+println(scores);
+
+single: int32[] = [9];
+print(single);
+print("\n");
+
+empty: int32[] = [];
+println(empty);
 
 /* EXPECT
 [1, 2, 3]
 [1.500000, 2.500000]
 [hi, there]
+[]
+[1, 2, 3]
+[1, 2, 3]
+[1, 2, 3]
+[1, 2, 3]
+[a, b]
+[true, false, true]
+[1.500000, 2.250000]
+[9]
 []
 */

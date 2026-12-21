@@ -1,4 +1,0 @@
-// A `where` entry is `Name: Bound`.
-class Box<T> implements Marker where T Marker {  //~ ERROR FS-PARSE-0010 @40
-//~^ ERROR FS-PARSE-0010 @40
-}

@@ -1,7 +1,10 @@
-// HashMap<int32,int32> basic set/get/has/remove.
-
 import @firescript/std.collections.HashMap;
 import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+
+// HashMap<int32,int32> basic set/get/has/remove, and growth: 50 inserts (starting capacity 8)
+// force several capacity-doubling rehash cycles; every key must stay reachable afterward.
+
 
 m: HashMap<int32, int32> = HashMap<int32, int32>();
 println(m.size());
@@ -21,6 +24,76 @@ println(removed);
 println(m.size());
 println(m.has(2));
 
+
+// growth / rehash
+g: HashMap<int32, int32> = HashMap<int32, int32>();
+i: int32 = 0;
+while (i < 50) {
+    g.set(i, i * 10);
+    i = i + 1;
+}
+println(g.size());
+println(g.get(0));
+println(g.get(25));
+println(g.get(49));
+println(g.has(50));
+
+// --- from hashmap_string_keys.fire ---
+// HashMap<string,int32>: string keys (fs_rt_hash_string), including
+// overwrite-by-equal-key and removal.
+
+
+sm: HashMap<string, int32> = HashMap<string, int32>();
+sm.set("alpha", 1);
+sm.set("beta", 2);
+sm.set("gamma", 3);
+println(sm.size());
+println(sm.has("beta"));
+println(sm.get("gamma"));
+
+sm.set("beta", 22);
+println(sm.get("beta"));
+
+removed_1: int32 = sm.remove("alpha");
+println(removed_1);
+println(sm.size());
+println(sm.has("alpha"));
+
+// --- from hashmap_keys_values.fire ---
+// HashMap<K,V>.keys() / .values(): copies of every live key and value in
+// matching slot order. 20 inserts force growth past the initial capacity of
+// 8, and two removals leave tombstones that must not appear in either list.
+
+m_2: HashMap<int32, int32> = HashMap<int32, int32>();
+for (ki: int32 = 0; ki < 20; ki++) {
+    m_2.set(ki, ki * 10);
+}
+m_2.remove(3);
+m_2.remove(7);
+
+ks: ArrayList<int32> = m_2.keys();
+vs: ArrayList<int32> = m_2.values();
+println(ks.size());
+println(vs.size());
+
+key_sum: int32 = 0;
+value_sum: int32 = 0;
+aligned: int32 = 0;
+for (ki: int32 = 0; ki < ks.size(); ki++) {
+    key_sum += ks.get(ki);
+    value_sum += vs.get(ki);
+    if (vs.get(ki) == ks.get(ki) * 10) {
+        aligned += 1;
+    }
+}
+println(key_sum);
+println(value_sum);
+println(aligned);
+
+empty: HashMap<int32, int32> = HashMap<int32, int32>();
+println(empty.keys().size());
+println(empty.values().size());
+
 /* EXPECT
 0
 3
@@ -31,4 +104,23 @@ false
 999
 2
 false
+50
+0
+250
+490
+false
+3
+true
+3
+22
+1
+2
+false
+18
+18
+180
+1800
+18
+0
+0
 */

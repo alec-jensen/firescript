@@ -30,6 +30,48 @@ println(r.group_count());
 println(r.group(0) == "");
 println(r.group_start(0));
 
+// --- from std_regex_find_first_anchors ---
+m_a: Match = find_first("^ab", "abab", 0);
+println(m_a.found());
+println(m_a.end());
+// ^ only matches at position 0, never at a later start_pos
+println(find_first("^ab", "abab", 2).found());
+println(find_first("^b", "ab", 0).found());
+
+// $ requires the match to end at the end of the text
+n_a: Match = find_first("ab$", "abab", 0);
+println(n_a.start());
+println(find_first("ab$", "abx", 0).found());
+
+p_a: Match = find_first("^(a+)(b+)$", "aabbb", 0);
+println(p_a.group(1));
+println(p_a.group(2));
+println(find_first("^(a+)(b+)$", "aabbbc", 0).found());
+
+// --- from std_regex_find_first_empty ---
+// Empty text
+m_e: Match = find_first("a*", "", 0);
+println(m_e.found());
+println(m_e.start());
+println(m_e.end());
+println(m_e.group(0) == "");
+
+n_e: Match = find_first("a", "", 0);
+println(n_e.found());
+
+// Empty match at the search position, before any non-empty one
+p_e: Match = find_first("a*", "baa", 0);
+println(p_e.start());
+println(p_e.end());
+q_e: Match = find_first("a+", "baa", 0);
+println(q_e.start());
+println(q_e.end());
+
+// Empty match at the very end of the text (the trailing $ forces it there)
+r_e: Match = find_first("x*$", "ab", 0);
+println(r_e.start());
+println(r_e.end());
+
 /* EXPECT
 true
 2
@@ -47,4 +89,24 @@ false
 0
 true
 -1
+true
+2
+false
+false
+2
+false
+aa
+bbb
+false
+true
+0
+0
+true
+false
+0
+0
+1
+3
+2
+2
 */

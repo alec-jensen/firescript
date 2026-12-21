@@ -1,4 +1,0 @@
-// `implements` needs at least one interface name.
-class Box implements
-{  //~ ERROR FS-PARSE-0010 @1
-}

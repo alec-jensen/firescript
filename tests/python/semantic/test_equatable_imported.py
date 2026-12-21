@@ -93,16 +93,3 @@ def test_imported_function_equals_on_class_that_is_not_equatable():
     t.require_eq(proc.returncode, 1)
     t.require("FS-SEM-0014" in _codes(found), _codes(found))
     t.require(_in_provider(found), found)
-
-
-def test_imported_bounded_function_and_class_compile():
-    proc, found = _diagnostics(
-        "export fn same<T: Equatable>(&a: T, &b: T) -> bool { return a == b; }\n"
-        "export class Box<T: Equatable> {\n"
-        "    v: T;\n"
-        "    public fn Box(&mut this, v: T) { this.v = v; }\n"
-        "    public fn has(&this, &o: T) -> bool { return this.v == o; }\n"
-        "}\n"
-    )
-    t.require_eq(proc.returncode, 0, proc.stdout + proc.stderr)
-    t.require_eq(_codes(found), [])

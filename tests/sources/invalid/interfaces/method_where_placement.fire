@@ -1,8 +1,0 @@
-// Constructors and hooks are called implicitly, so they cannot be conditional.
-class Box<T>
-{
-    public fn Box(&mut this) where T: Equatable {} //~ ERROR FS-PARSE-0012
-    fn drop(&mut this) where T: Equatable {} //~ ERROR FS-PARSE-0012
-}
-
-fn main() -> void {}

@@ -1,4 +1,0 @@
-import imported_types_provider.Animal;
-class Dog from Animal {
-    public fn Dog(&mut this) { this.super(1); }  //~ ERROR FS-SEM-0010 @37
-}

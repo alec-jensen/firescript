@@ -1,4 +1,4 @@
-// Regression test: a for-in-over-string loop variable that is moved into
+// regression: strings_for_in_regression_conditional_move: a for-in-over-string loop variable that is moved into
 // an outer variable on only one arm of an if/else inside the loop body
 // (the classic run-length-encoding accumulator pattern) used to crash the
 // compiler with an internal FIR verifier error (FIRV-O2, "possibly moved
@@ -23,6 +23,65 @@ for (chr: string in inp) {
 
 println(result + last_chr);
 
+// regression: strings_for_in_regression_conditional_move_mid_body: a harder variant of
+// the first case above -- here the if/else that
+// conditionally moves the for-in-string loop variable is *not* the last
+// statement in the loop body (more code follows it before the iteration
+// ends), and the move itself isn't the last statement of its own branch
+// either. A purely static, tail-position-based fix handles the simpler
+// sibling test but not this one: the compiler now converts each branch
+// with its own copy of the statements that follow the if (see
+// _convert_for_in_string_body/_convert_for_in_string_if in ast_to_fir.py),
+// since the two branches can leave the loop variable in different
+// ownership states and a single trailing drop can't be spliced onto both.
+inp2: string = "aaabccc";
+result2: string = "";
+last_chr2: string = "";
+first2: bool = true;
+
+for (chr2: string in inp2) {
+    if (chr2 == last_chr2) {
+        // untouched arm
+    } else {
+        if (first2 != true) {
+            result2 = result2 + last_chr2;
+        }
+        last_chr2 = chr2;
+        first2 = false;
+    }
+    // more code after the if/else, still inside the loop body
+    first2 = first2;
+}
+
+println(result2 + last_chr2);
+
+// regression: strings_for_in_regression_conditional_move_break: `break` reached right after a for-in-string loop
+// variable was moved into an outer variable, inside an if/else that also
+// has an untouched arm. break/continue jump directly out of the loop body
+// via a separate code path (_drop_loop_cleanup) from the normal fall-through
+// cleanup, so the moved-tracking has to be visible there too -- otherwise
+// this either double-drops the moved value (FIRV-O2) or, if disabled
+// entirely to avoid that, leaks the untouched arm's element (FIRV-O3).
+inp3: string = "xaybzc";
+saved3: string = "";
+
+for (chr3: string in inp3) {
+    if (chr3 == "z") {
+        saved3 = chr3;
+        break;
+    } else {
+        println(chr3);
+    }
+}
+
+println("saved: " + saved3);
+
 /* EXPECT
 abc
+abc
+x
+a
+y
+b
+saved: z
 */

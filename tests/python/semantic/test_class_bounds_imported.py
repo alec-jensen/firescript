@@ -149,12 +149,3 @@ def test_imported_class_enclosing_parameter_without_bound():
     t.require_eq(proc.returncode, 1)
     t.require("FS-TYPE-0012" in _codes(found), _codes(found))
     t.require(_in_provider(found), found)
-
-
-def test_imported_class_valid_bound_compiles():
-    proc, found = _diagnostics(
-        _BOX_HEAD
-        + "    public fn label(&this) -> string { return this.item.name(); }\n}\n"
-    )
-    t.require_eq(proc.returncode, 0, proc.stdout + proc.stderr)
-    t.require_eq(_codes(found), [])

@@ -26,6 +26,14 @@ class Box<T> {
 b: Box<int32> = Box<int32>.make(5);
 println(b.value);
 
+// regression: generic_class_static_method_inferred: `Box.make(5)` with
+// inferred type arguments used to crash AST->FIR conversion (FIRV-L1, the
+// bare template name lowering as a variable load instead of a static-call
+// target); the type arguments are inferred from the call's argument types.
+c: Box<int32> = Box.make(5);
+println(c.value);
+
 /* EXPECT
+5
 5
 */

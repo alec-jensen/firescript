@@ -16,6 +16,30 @@ println(replace("o", "foo", "000"));
 println(replace("^a", "aaa", "b"));
 println(replace("a$", "aaa", "b"));
 
+// --- from std_regex_replace_groups.fire ---
+// $0..$9 insert a capture group; $0 is the whole match
+println(replace("(\\w+)@(\\w+)", "me@host", "$2:$1"));
+println(replace("\\d+", "a12b", "<$0>"));
+println(replace("(a)(b)?", "ab a", "[$1$2]"));
+println(replace("(a)", "a", "$1$1$1"));
+// A group number past the last group (or a group that did not take part) is empty
+println(replace("(a)", "a", "[$2]"));
+println(replace("a(x)?", "a", "[$1]"));
+// $$ is a literal dollar; any other $ is literal too
+println(replace("a", "a", "$$"));
+println(replace("a", "a", "$$1"));
+println(replace("a", "a", "cost $"));
+println(replace("a", "a", "$x"));
+println(replace("(a)(b)(c)", "abc", "$3$2$1"));
+
+// --- from std_regex_replace_empty_matches.fire ---
+// An empty match is replaced too, then the scan advances by one character
+println(replace("x*", "abc", "-"));
+println(replace("a*", "baac", "-"));
+println(replace("x*", "", "-"));
+println(replace("a*", "aaa", "-"));
+println(replace("x*$", "ab", "!"));
+
 /* EXPECT
 bonono
 bANANa
@@ -28,4 +52,20 @@ bba
 f000000
 baa
 aab
+host:me
+a<12>b
+[ab] [a]
+aaa
+[]
+[]
+$
+$1
+cost $
+$x
+cba
+-a-b-c-
+-b--c-
+-
+--
+ab!
 */

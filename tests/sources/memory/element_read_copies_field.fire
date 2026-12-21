@@ -1,5 +1,5 @@
-// Reading an owned field by value copies it: the object keeps its own value, the copy is
-// independent, and every Tracked is dropped exactly once (`live` returns to 0).
+// Reading an owned field or array element by value copies it: the container keeps its own value,
+// the copy is independent, and every Tracked is dropped exactly once (`live` returns to 0).
 import @firescript/std.io.println;
 
 created: int32 = 0;
@@ -101,6 +101,31 @@ fn throughGetter() -> void
     println(l);
 }
 
+// regression: element_read_copies_array: an array drops the elements it owns with it, and every
+// copy made by an element read is dropped too.
+fn first(&items: Tracked[]) -> Tracked
+{
+    return items[0];
+}
+
+fn elementRead() -> void
+{
+    items: Tracked[2] = [Tracked(1), Tracked(2)];
+    t: Tracked = items[1];
+    t.id = 20;
+    println(items[1].id);
+    println(t.id);
+    f: Tracked = first(items);
+    println(f.id);
+}
+
+fn stringRead() -> void
+{
+    words: string[2] = ["a" + "b", "c" + "d"];
+    w: string = words[0];
+    println(w + words[1]);
+}
+
 intoLocal();
 report("intoLocal");
 intoArgument();
@@ -109,6 +134,10 @@ intoAssignment();
 report("intoAssignment");
 throughGetter();
 report("throughGetter");
+elementRead();
+report("elementRead");
+stringRead();
+report("stringRead");
 
 /* EXPECT
 1
@@ -126,4 +155,10 @@ intoAssignment live=0
 55
 five
 throughGetter live=0
+2
+20
+1
+elementRead live=0
+abcd
+stringRead live=0
 */

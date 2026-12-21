@@ -1,14 +1,25 @@
 // `HashMap<K, V>` and `Set<T>` require `Hashable` keys and elements (bounds are never
 // inferred, so a generic class using them declares the bound itself; `Equatable` alone is
-// not enough).
+// not enough). A type that is not `Hashable` also cannot have `hash()` called on it: a class (also an
+// `Equatable` one), a float, an array and an enum with a float payload. A move-only (`unique`)
+// `Hashable` class cannot be one either (FS-VAL-0002; was hashable_move_only).
 import @firescript/std.io.println;
 import @firescript/std.collections.HashMap;
 import @firescript/std.collections.Set;
 
 class Plain
 {
-    public fn Plain(&mut this) { }
+    public v: int32;
+    public fn Plain(&mut this) { this.v = 1; }
 }
+
+class Eq implements Equatable
+{
+    public fn Eq(&mut this) { }
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+}
+
+enum Temp { Unknown, Known(degrees: float64) }
 
 class Index<K>
 {
@@ -43,3 +54,24 @@ class EqIndex<K: Equatable>
 s: Set<Plain> = Set<Plain>();  //~ ERROR FS-TYPE-0012 @1
 m: HashMap<Plain, int32> = HashMap<Plain, int32>();  //~ ERROR FS-TYPE-0012 @1
 ok: Set<int32> = Set<int32>();
+
+eqset: Set<Eq> = Set<Eq>();  //~ ERROR FS-TYPE-0012 @1
+fset: Set<float64> = Set<float64>();  //~ ERROR FS-TYPE-0012 @1
+tset: Set<Temp> = Set<Temp>();  //~ ERROR FS-TYPE-0012 @1
+fmap: HashMap<float32, int32> = HashMap<float32, int32>();  //~ ERROR FS-TYPE-0012 @1
+
+x: float64 = 1.0;
+h: int64 = x.hash();  //~ ERROR FS-TYPE-0012 @14
+xs: int32[2] = [1, 2];
+i: int64 = xs.hash();  //~ ERROR FS-TYPE-0012 @15
+t: Temp = Temp.Unknown;
+j: int64 = t.hash();  //~ ERROR FS-TYPE-0012 @14
+
+unique class Token implements Hashable
+{
+    public fn Token(&mut this) { }
+    public override fn equals(&this, &other: Self) -> bool { return true; }
+    public override fn hash(&this) -> int64 { return 1i64; }
+}
+
+tokens: Set<Token> = Set<Token>();  //~ ERROR FS-VAL-0002 @1

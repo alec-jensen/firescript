@@ -1,0 +1,36 @@
+// Syntax errors in interface declarations and `implements`/`where` lists. Each section below is
+// the former test of that name.
+//
+// interface_bad_member: only `fn` prototypes may appear in an interface body.
+interface Odd
+{
+    int32 y;  //~ ERROR FS-PARSE-0010 @5
+}
+
+// interface_missing_return_type: a prototype needs a `->` return type.
+interface Missing
+{
+    fn noReturn(&this);  //~ ERROR FS-PARSE-0010 @23
+}
+
+// interface_missing_semicolon: a prototype must end in `;`.
+interface Open
+{
+    fn noSemicolon(&this) -> int32
+    fn next(&this) -> int32;  //~ ERROR FS-PARSE-0010 @5
+}
+
+// interface_declaration_syntax_errors: an interface declaration with no name.
+interface
+{  //~ ERROR FS-PARSE-0010 @1
+}
+
+// implements_missing_name: `implements` needs at least one interface name.
+class Box implements
+{  //~ ERROR FS-PARSE-0010 @1
+}
+
+// where_clause_missing_colon: a `where` entry is `Name: Bound`.
+class Pair<T> implements Marker where T Marker {  //~ ERROR FS-PARSE-0010 @41
+//~^ ERROR FS-PARSE-0010 @41
+}

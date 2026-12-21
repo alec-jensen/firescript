@@ -25,6 +25,21 @@ println(is_match("\\w+@\\w+", "user@host"));
 println(is_match("\\.", "."));
 println(is_match("\\.", "x"));
 
+// --- from std_regex_shorthand_in_class.fire ---
+println(is_match("[\\d_]+", "12_3"));
+println(is_match("[\\d_]+", "12a3"));
+println(is_match("[a-f\\d]+", "c0ffee42"));
+println(is_match("[a-f\\d]+", "c0ffeeg"));
+println(is_match("[^\\s]+", "word"));
+println(is_match("[^\\s]+", "two words"));
+println(is_match("[\\w-]+", "kebab-case_1"));
+println(is_match("[\\W]+", "!?."));
+println(is_match("[\\W]+", "a!"));
+println(is_match("[\\D\\s]+", "a b"));
+println(is_match("[\\D\\s]+", "a1"));
+println(is_match("[\\S]", " "));
+println(is_match("[\\S]", "x"));
+
 /* EXPECT
 true
 false
@@ -44,4 +59,17 @@ true
 true
 true
 false
+true
+false
+true
+false
+true
+false
+true
+true
+false
+true
+false
+false
+true
 */

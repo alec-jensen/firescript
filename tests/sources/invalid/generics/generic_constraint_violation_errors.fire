@@ -1,9 +1,0 @@
-// Explicit generic type arguments that violate a union-of-types constraint.
-
-import @firescript/std.io.println;
-
-fn pick<T: Union<int32, int64>>(x: T, y: T) -> T {
-    return x;
-}
-
-result: string = pick<string>("a", "b");  //~ ERROR FS-SEM-0010 @18

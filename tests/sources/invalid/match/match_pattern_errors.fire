@@ -1,0 +1,46 @@
+// Invalid: pattern problems in match: the same payload field bound twice, the same variant
+// matched twice, a payload field that doesn't exist, a variant that doesn't exist, and a
+// match that does not cover every variant.
+// EXPECT: semantic error
+
+enum Shape {
+    Rectangle(width: float64, height: float64),
+    Circle(radius: float64),
+    Point
+}
+
+s: Shape = Shape.Point;
+
+// match_duplicate_field_binding
+match s {
+    Shape.Rectangle(width, width: w2) -> { }  //~ ERROR FS-SEM-0001 @5
+    Shape.Circle(radius) -> { }
+    Shape.Point -> { }
+}
+
+// match_duplicate_variant
+match s {
+    Shape.Rectangle(width, height) -> { }
+    Shape.Circle(radius) -> { }
+    Shape.Circle(radius: r2) -> { }  //~ ERROR FS-SEM-0001 @5
+    Shape.Point -> { }
+}
+
+// match_unknown_payload_field
+match s {
+    Shape.Rectangle(width, height) -> { }
+    Shape.Circle(bogus) -> { }  //~ ERROR FS-SEM-0001 @5
+    Shape.Point -> { }
+}
+
+// match_unknown_variant
+match s {  //~ ERROR FS-SEM-0001 @1
+    Shape.Rectangle(width, height) -> { }
+    Shape.Circle(radius) -> { }
+    Shape.Triangle -> { }  //~ ERROR FS-SEM-0001 @5
+}
+
+// match_non_exhaustive
+match s {  //~ ERROR FS-SEM-0001 @1
+    Shape.Circle(radius) -> { }
+}

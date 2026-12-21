@@ -17,3 +17,8 @@ fn ifStringCondition() -> void {
 fn whileIntCondition() -> void {
     while (1) { println(1); }  //~ ERROR FS-SEM-0010 @12
 }
+
+// `break;` / `continue;` at module level (outside any function or loop): one
+// diagnostic each, no extra "expected semicolon" error.
+break;  //~ ERROR FS-SEM-0010 @1
+continue;  //~ ERROR FS-SEM-0010 @1

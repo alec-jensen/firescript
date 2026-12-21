@@ -1,0 +1,61 @@
+// Parse-level rules for interface declarations and class member modifiers. Each section below is
+// the former test of that name.
+//
+// interface_header_errors: an interface may not name itself in its `from` clause, and `Self` is
+// not a usable interface name.
+interface Loop from Loop  //~ ERROR FS-PARSE-0012 @21
+{
+}
+
+interface Self  //~ ERROR FS-PARSE-0012 @11
+{
+}
+
+// interface_member_rules: a receiver is required, methods are implicitly public (no `public`),
+// `override` has no meaning, and a name may be declared only once.
+interface Rules
+{
+    fn noReceiver(x: int32) -> int32;  //~ ERROR FS-PARSE-0012 @8
+    public fn isPublic(&this) -> int32;  //~ ERROR FS-PARSE-0012 @5
+    override fn isOverride(&this) -> int32;  //~ ERROR FS-PARSE-0012 @5
+    fn dup(&this) -> int32;
+    fn dup(&this) -> int32;  //~ ERROR FS-PARSE-0012 @8
+}
+
+// class_modifier_errors: each class member modifier may appear once, and `override` only applies
+// to a method.
+class Modifiers {
+    public public a: int32;  //~ ERROR FS-PARSE-0012 @12
+    override b: int32;  //~ ERROR FS-PARSE-0012 @5
+
+    fn Modifiers(&mut this) {
+        this.a = 1;
+        this.b = 2;
+    }
+
+    public public fn one(&this) -> int32 {  //~ ERROR FS-PARSE-0012 @12
+        return 1;
+    }
+
+    static static fn two() -> int32 {  //~ ERROR FS-PARSE-0012 @12
+        return 2;
+    }
+
+    override override fn three(&this) -> int32 {  //~ ERROR FS-PARSE-0012 @14
+        return 3;
+    }
+}
+
+// conditional_where_without_implements: a class-level `where` clause states the condition of an
+// `implements` list; on its own it would be ignored, so it is an error.
+class Loose<T> where T: Equatable {  //~ ERROR FS-PARSE-0012 @16
+    public fn Loose(&mut this) {}
+}
+
+// method_where_placement: constructors and hooks are called implicitly, so they cannot be
+// conditional.
+class Conditional<T>
+{
+    public fn Conditional(&mut this) where T: Equatable {}  //~ ERROR FS-PARSE-0012 @15
+    fn drop(&mut this) where T: Equatable {}  //~ ERROR FS-PARSE-0012 @8
+}

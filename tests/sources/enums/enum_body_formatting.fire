@@ -1,4 +1,5 @@
-// Enum bodies tolerate comments and trailing commas.
+// Enum bodies tolerate comments, trailing commas, comments after the last variant and a stray
+// leading comma.
 import @firescript/std.io.println;
 
 enum Status {
@@ -17,6 +18,72 @@ match s {
     Status.Fail -> println("fail"),
 }
 
+// enum_trailing_comment: comments after the last variant (no trailing comma) are not mistaken
+// for a missing separator, for tag-only, payload and block-comment forms.
+enum Color2 {
+    Red,
+    Green  // last variant, no trailing comma
+}
+
+enum Shape2 {
+    Dot,
+    Circle(radius: float64)  /* last variant with payload */
+}
+
+c2: Color2 = Color2.Green;
+s2: Shape2 = Shape2.Circle(1.5);
+println("ok");
+
+// enum_leading_comma: a stray leading comma before the first enum variant is tolerated.
+enum Color3 {
+    , Red,
+    Green
+}
+
+c3: Color3 = Color3.Red;
+
+match c3 {
+    Color3.Red -> println("red"),
+    Color3.Green -> println("green"),
+}
+
+// enum_tag_only: a top-level 'export' applied to an enum definition, tag-only enums and
+// reassignment.
+export enum Exported {
+    Only
+}
+
+enum Hue {
+    Red,
+    Green,
+    Blue
+}
+
+enum Direction {
+    North,
+    South,
+    East,
+    West
+}
+
+ha: Hue = Hue.Red;
+hb: Hue = Hue.Green;
+hc: Hue = Hue.Blue;
+
+// Reassignment: the previously-held owned enum value must be dropped
+// without corrupting subsequent allocations.
+ha = Hue.Blue;
+
+d: Direction = Direction.North;
+d = Direction.West;
+
+println("constructed all variants");
+println("reassignment ok");
+
 /* EXPECT
 code 42
+ok
+red
+constructed all variants
+reassignment ok
 */

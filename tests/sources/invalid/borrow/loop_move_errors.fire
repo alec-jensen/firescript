@@ -19,3 +19,9 @@ for (j: int32 = 0i32; j < 1i32; j++) {
     consume(move b);  // b may move in loop body  //~ ERROR FS-VAL-0003 @18
 }
 println(b);  // Error: b may have moved on loop path  //~ ERROR FS-VAL-0003 @9
+
+// regression: move_inside_while_loop: a variable declared outside an unconditional loop is moved again on the next iteration.
+c: string = "forever";
+while (true) {
+    consume(move c);  //~ ERROR FS-VAL-0003 @18
+}

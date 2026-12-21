@@ -1,0 +1,18 @@
+// Yielding a value whose type differs from the generator's element type, and `yield` inside a
+// function that does not return `generator<T>`.
+import @firescript/std.io.println;
+
+fn numbers() -> generator<int32> {
+    yield "s";  //~ ERROR FS-SEM-0010 @5
+}
+
+fn notAGenerator() -> int32 {
+    yield 1;  //~ ERROR FS-SEM-0010 @5
+    return 0;
+}
+
+for (n: int32 in numbers()) {
+    println(n);
+}
+
+println(notAGenerator());

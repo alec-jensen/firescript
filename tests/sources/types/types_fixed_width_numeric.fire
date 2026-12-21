@@ -1,0 +1,127 @@
+// Boundary values, literals and basic arithmetic for each fixed-width numeric type
+// (merged from the former per-type files types_int8 ... types_float64; int64 stays
+// in types_int64 because it carries IR snapshots).
+import @firescript/std.io.println;
+import @firescript/std.math.wrapping.wrapping_add;
+import @firescript/std.math.wrapping.wrapping_sub;
+
+// int8
+i8_min: int8 = -128i8;
+i8_max: int8 = 127i8;
+i8_zero: int8 = 0i8;
+println(i8_min);
+println(i8_max);
+println(i8_zero);
+println(wrapping_add(i8_max, 1i8));  // explicit wrapping overflow (plain + would trap)
+println(wrapping_sub(i8_min, 1i8));  // explicit wrapping underflow
+
+// int16
+i16_min: int16 = -32768i16;
+i16_max: int16 = 32767i16;
+i16_test: int16 = 1000i16;
+println(i16_min);
+println(i16_max);
+println(i16_test);
+println(i16_test * 2i16);
+
+// int32
+i32_min: int32 = -2147483648i32;
+i32_max: int32 = 2147483647i32;
+i32_test: int32 = 1000000;  // Default int literal is int32
+println(i32_min);
+println(i32_max);
+println(i32_test);
+println(i32_test + 500000);
+
+// uint8
+u8_min: uint8 = 0u8;
+u8_max: uint8 = 255u8;
+u8_test: uint8 = 128u8;
+println(u8_min);
+println(u8_max);
+println(u8_test);
+println(wrapping_add(u8_max, 1u8));  // explicit wrapping overflow (plain + would trap)
+
+// uint16
+u16_max: uint16 = 65535u16;
+u16_test: uint16 = 30000u16;
+println(u16_max);
+println(u16_test);
+println(u16_test + 1000u16);
+
+// uint32
+u32_max: uint32 = 4294967295u32;
+u32_test: uint32 = 1000000u32;
+println(u32_max);
+println(u32_test);
+println(u32_test * 2u32);
+
+// uint64
+u64_max: uint64 = 18446744073709551615u64;
+u64_test: uint64 = 1000000000u64;
+println(u64_max);
+println(u64_test);
+println(u64_test * 10u64);
+
+// float32
+f32_pi: float32 = 3.14159f;
+f32_e: float32 = 2.71828f;
+f32_zero: float32 = 0.0f;
+f32_negative: float32 = -42.5f;
+println(f32_pi);
+println(f32_e);
+println(f32_zero);
+println(f32_negative);
+println(f32_pi * 2.0f);
+println(f32_e + f32_pi);
+
+// float64
+f64_pi: float64 = 3.141592653589793;
+f64_e: float64 = 2.718281828459045;
+f64_large: float64 = 1e100;
+f64_small: float64 = 1e-100;
+println(f64_pi);
+println(f64_e);
+println(f64_large);
+println(f64_small);
+println(f64_pi * f64_e);
+
+/* EXPECT
+-128
+127
+0
+-128
+127
+-32768
+32767
+1000
+2000
+-2147483648
+2147483647
+1000000
+1500000
+0
+255
+128
+0
+65535
+30000
+31000
+4294967295
+1000000
+2000000
+18446744073709551615
+1000000000
+10000000000
+3.141590
+2.718280
+0.000000
+-42.500000
+6.283180
+5.859870
+3.141593
+2.718282
+10000000000000000159028911097599180468360808563945281389781327557747838772170381060813469985856815104.000000
+0.000000
+8.539734
+*/

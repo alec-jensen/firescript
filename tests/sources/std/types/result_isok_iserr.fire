@@ -1,11 +1,12 @@
+import @firescript/std.io.println;
+import @firescript/std.types.Result;
+
 // Basic usage of Result<T,E>: Ok/Err construction via the direct
 // constructor (Result<T,E>(value, error) with the unused side left null --
 // there are no static Ok()/Err() factories, since static methods on
 // generic classes don't work yet, see
 // tests/sources/known_issues/generic_class_static_method_crash.fire) and
 // isOk()/isErr() correctness for Owned T/E.
-import @firescript/std.io.println;
-import @firescript/std.types.Result;
 
 ok_result: Result<string, string> = Result<string, string>("42", null);
 println(ok_result.isOk());
@@ -17,6 +18,63 @@ println(err_result.isOk());
 println(err_result.isErr());
 println(err_result.error);
 
+// --- from result_copy_independent.fire ---
+// Result<T,E> usage: construction, isOk()/isErr(), and that a copy
+// of a Result is independent (a value-semantics copy, not a
+// shared/moved reference). Ported from the test of the removed Result variant.
+
+original: Result<int32, bool> = Result<int32, bool>(10, null);
+copy: Result<int32, bool> = original;
+println(original.isOk());
+println(copy.isOk());
+println(copy.value);
+
+err_result_1: Result<int32, bool> = Result<int32, bool>(null, true);
+println(err_result_1.isErr());
+println(err_result_1.error);
+
+// --- from result_null_vs_zero.fire ---
+// Regression: Result<T,E> for scalar T/E (e.g. int32, bool) must
+// distinguish `null` from a legitimately-stored zero/false, same as
+// Option<T> (see option_null_vs_zero.fire) -- Result<T,E> reuses the same
+// nullable-scalar field mechanism on two independent fields (value: T?,
+// error: E?) instead of one.
+
+zero_ok: Result<int32, string> = Result<int32, string>(0, null);
+println(zero_ok.isOk());
+println(zero_ok.isErr());
+
+false_ok: Result<bool, string> = Result<bool, string>(false, null);
+println(false_ok.isOk());
+
+zero_err: Result<string, int32> = Result<string, int32>(null, 0);
+println(zero_err.isErr());
+println(zero_err.isOk());
+
+// --- from result_unwrap_or.fire ---
+// Result<T,E>.unwrapOr(default): a copy of the Ok value, or default if
+// Err; the Result is left unchanged -- see option_unwrap_or.fire.
+
+okStr: Result<string, string> = Result<string, string>.Ok("value");
+println(okStr.unwrapOr("default"));
+println(okStr.isOk());
+
+errStr: Result<string, string> = Result<string, string>.Err("oops");
+println(errStr.unwrapOr("default"));
+
+cOk: Result<int32, bool> = Result<int32, bool>.Ok(5);
+println(cOk.unwrapOr(-1));
+println(cOk.isOk());
+
+cErr: Result<int32, bool> = Result<int32, bool>.Err(true);
+println(cErr.unwrapOr(-1));
+
+// Static factories with a scalar T and an owned E.
+ok1: Result<int32, string> = Result<int32, string>.Ok(10);
+println(ok1.isOk());
+err1: Result<int32, string> = Result<int32, string>.Err("bad");
+println(err1.isErr());
+
 /* EXPECT
 true
 false
@@ -24,4 +82,22 @@ false
 false
 true
 boom
+true
+true
+10
+true
+true
+true
+false
+true
+true
+false
+value
+true
+default
+5
+true
+-1
+true
+true
 */

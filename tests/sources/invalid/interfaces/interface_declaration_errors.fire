@@ -1,0 +1,79 @@
+// Interface and class declaration rules checked after parsing. Each section below is the former
+// test of that name.
+//
+// interface_members: an interface must not declare fields, static members or constructors
+// (FS-DECL-0035).
+interface Printable
+{
+    name: string;  //~ ERROR FS-DECL-0035 @5
+    static fn make() -> int32;  //~ ERROR FS-DECL-0035 @5
+    fn Printable(&mut this) -> void;  //~ ERROR FS-DECL-0035 @8
+    fn describe(&this) -> string;
+}
+
+// interface_method_body: a method of an interface must not have a body (FS-DECL-0034). The body
+// is skipped, so nothing inside it cascades.
+interface Bodied
+{
+    fn describe(&this) -> string { return "x"; }  //~ ERROR FS-DECL-0034 @34
+    fn other(&mut this) -> int32 { return undefinedName; }  //~ ERROR FS-DECL-0034 @34
+    fn fine(&this) -> bool;
+}
+
+// interface_name_conflicts: an interface may not share a name with another interface or a class.
+class Thing {
+}
+
+interface Thing {  //~ ERROR FS-SEM-0010 @11
+}
+
+interface Twice {
+}
+
+interface Twice {  //~ ERROR FS-SEM-0010 @11
+}
+
+class Twice {  //~ ERROR FS-SEM-0010 @7
+}
+
+// implements_where_errors: a `where` bound must name a type parameter of the class that declares
+// it (class-level and method-level alike).
+class Plain implements Marker where T: Marker {  //~ ERROR FS-SEM-0010 @37
+}
+
+class Box<T> implements Marker where U: Marker {  //~ ERROR FS-SEM-0010 @38
+    item: T;
+
+    fn Box(&mut this, item: T) {
+        this.item = item;
+    }
+
+    public fn has(&this, &value: T) -> bool where V: Marker {  //~ ERROR FS-SEM-0010 @51
+        return true;
+    }
+}
+
+// interface_as_type: an interface has no type of its own yet: a parameter or return type naming
+// one is rejected with a clear diagnostic.
+interface Shape {
+    fn area(&this) -> float64;
+}
+
+fn takes(s: Shape) -> void {  //~ ERROR FS-SEM-0010 @13
+}
+
+// interface_self_as_type: an interface that uses `Self` in a parameter or return type cannot be
+// used as a type; an interface that does not stays "not supported yet".
+interface Comparable {
+    fn compare(&this, &other: Self) -> int32;
+}
+
+interface Maker {
+    fn make(&this) -> Self;
+}
+
+fn first(a: Comparable) -> void {  //~ ERROR FS-DECL-0037 @13
+}
+
+fn second(a: Maker) -> void {  //~ ERROR FS-DECL-0037 @14
+}

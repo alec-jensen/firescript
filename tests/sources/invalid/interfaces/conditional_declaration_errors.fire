@@ -1,4 +1,5 @@
-// Errors in conditional conformance declarations.
+// Errors in conditional conformance declarations, and in method-level `where` declarations (the
+// second half was method_where_declaration_errors).
 interface Left
 {
     fn pick(&this) -> int32;
@@ -24,12 +25,32 @@ class Both<T, U> implements Left where T: Named
     implements Right where U: Named
 {
     public fn Both(&mut this) {}
-    public override fn pick(&this) -> int32 { return 1; } //~ ERROR FS-SEM-0010 @24
+    public override fn pick(&this) -> int32 { return 1; }  //~ ERROR FS-SEM-0010 @24
 }
 
-class Unknown<T> implements Named where T: Missing { //~ ERROR FS-TYPE-0013
+class Unknown<T> implements Named where T: Missing {  //~ ERROR FS-TYPE-0013 @44
     public fn Unknown(&mut this) {}
     public override fn name(&this) -> string { return "u"; }
+}
+
+// Where a method-level `where` cannot be written, and what it may name.
+class MethodUnknown<T>
+{
+    public fn MethodUnknown(&mut this) {}
+    public fn a(&this) -> int32 where T: Missing { return 1; }  //~ ERROR FS-TYPE-0013 @42
+}
+
+// An interface method must exist wherever the class implements the interface.
+class Stronger<T> implements Named
+{
+    public fn Stronger(&mut this) {}
+    public override fn name(&this) -> string where T: Equatable { return "s"; }  //~ ERROR FS-SEM-0010 @24
+}
+
+class Unrelated<T> implements Named where T: Equatable
+{
+    public fn Unrelated(&mut this) {}
+    public override fn name(&this) -> string where T: Named { return "u"; }  //~ ERROR FS-SEM-0010 @24
 }
 
 fn main() -> void {}
