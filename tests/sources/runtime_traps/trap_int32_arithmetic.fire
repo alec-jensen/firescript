@@ -1,0 +1,245 @@
+// int32: every operation that must trap. One compile, one run per case: the case name is the
+// program's first argument, and each run traps once (a trap ends the program).
+//@ run: add_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: addition on int32
+//@ run: add_underflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: addition on int32
+//@ run: sub_underflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: subtraction on int32
+//@ run: mul_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: multiplication on int32
+//@ run: neg_min
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: negation on int32
+//@ run: div_by_zero
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: DivisionByZero: division on int32
+//@ run: div_min_by_minus_one
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: division on int32
+//@ run: mod_by_zero
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: DivisionByZero: remainder on int32
+//@ run: mod_min_by_minus_one
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: remainder on int32
+//@ run: compound_div_by_zero
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: DivisionByZero: division on int32
+//@ run: compound_mul_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: multiplication on int32
+//@ run: increment_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: addition on int32
+//@ run: pow_negative_exponent
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidArgument: negative exponent
+//@ run: pow_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: exponentiation on int32
+import @firescript/std.io.println;
+import @firescript/std.cli.args.positional_value;
+
+// MAX + 1 traps.
+fn addOverflow() -> void {
+    println("before");
+    a: int32 = 2147483647i32;
+    b: int32 = 1i32;
+    c: int32 = a + b;
+    println(c);
+    println("not reached");
+}
+
+// MIN + -1 traps.
+fn addUnderflow() -> void {
+    println("before");
+    a: int32 = -2147483648i32;
+    b: int32 = -1i32;
+    c: int32 = a + b;
+    println(c);
+    println("not reached");
+}
+
+// MIN - 1 traps.
+fn subUnderflow() -> void {
+    println("before");
+    a: int32 = -2147483648i32;
+    b: int32 = 1i32;
+    c: int32 = a - b;
+    println(c);
+    println("not reached");
+}
+
+// MAX * 2 traps.
+fn mulOverflow() -> void {
+    println("before");
+    a: int32 = 2147483647i32;
+    b: int32 = 2i32;
+    c: int32 = a * b;
+    println(c);
+    println("not reached");
+}
+
+// -MIN traps.
+fn negMin() -> void {
+    println("before");
+    a: int32 = -2147483648i32;
+    c: int32 = -a;
+    println(c);
+    println("not reached");
+}
+
+// x / 0 traps.
+fn divByZero() -> void {
+    println("before");
+    a: int32 = 7i32;
+    b: int32 = 0i32;
+    c: int32 = a / b;
+    println(c);
+    println("not reached");
+}
+
+// MIN / -1 traps.
+fn divMinByMinusOne() -> void {
+    println("before");
+    a: int32 = -2147483648i32;
+    b: int32 = -1i32;
+    c: int32 = a / b;
+    println(c);
+    println("not reached");
+}
+
+// x % 0 traps.
+fn modByZero() -> void {
+    println("before");
+    a: int32 = 7i32;
+    b: int32 = 0i32;
+    c: int32 = a % b;
+    println(c);
+    println("not reached");
+}
+
+// MIN % -1 traps.
+fn modMinByMinusOne() -> void {
+    println("before");
+    a: int32 = -2147483648i32;
+    b: int32 = -1i32;
+    c: int32 = a % b;
+    println(c);
+    println("not reached");
+}
+
+// x /= 0 traps.
+fn compoundDivByZero() -> void {
+    println("before");
+    a: int32 = 5;
+    z: int32 = 0;
+    a /= z;
+    println(a);
+    println("not reached");
+}
+
+// x *= n past MAX traps.
+fn compoundMulOverflow() -> void {
+    println("before");
+    a: int32 = 100000;
+    a *= 100000;
+    println(a);
+    println("not reached");
+}
+
+// x++ at MAX traps.
+fn incrementOverflow() -> void {
+    println("before");
+    a: int32 = 2147483647;
+    a++;
+    println(a);
+    println("not reached");
+}
+
+// 2 ** -1 traps (negative exponent).
+fn powNegativeExponent() -> void {
+    println("before");
+    base: int32 = 2;
+    exp: int32 = -1;
+    c: int32 = base ** exp;
+    println(c);
+    println("not reached");
+}
+
+// 2 ** 31 traps.
+fn powOverflow() -> void {
+    println("before");
+    base: int32 = 2;
+    exp: int32 = 31;
+    c: int32 = base ** exp;
+    println(c);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "add_overflow") {
+    addOverflow();
+} else if (which == "add_underflow") {
+    addUnderflow();
+} else if (which == "sub_underflow") {
+    subUnderflow();
+} else if (which == "mul_overflow") {
+    mulOverflow();
+} else if (which == "neg_min") {
+    negMin();
+} else if (which == "div_by_zero") {
+    divByZero();
+} else if (which == "div_min_by_minus_one") {
+    divMinByMinusOne();
+} else if (which == "mod_by_zero") {
+    modByZero();
+} else if (which == "mod_min_by_minus_one") {
+    modMinByMinusOne();
+} else if (which == "compound_div_by_zero") {
+    compoundDivByZero();
+} else if (which == "compound_mul_overflow") {
+    compoundMulOverflow();
+} else if (which == "increment_overflow") {
+    incrementOverflow();
+} else if (which == "pow_negative_exponent") {
+    powNegativeExponent();
+} else if (which == "pow_overflow") {
+    powOverflow();
+}
+
+/* EXPECT
+== run 1: add_overflow ==
+before
+== run 2: add_underflow ==
+before
+== run 3: sub_underflow ==
+before
+== run 4: mul_overflow ==
+before
+== run 5: neg_min ==
+before
+== run 6: div_by_zero ==
+before
+== run 7: div_min_by_minus_one ==
+before
+== run 8: mod_by_zero ==
+before
+== run 9: mod_min_by_minus_one ==
+before
+== run 10: compound_div_by_zero ==
+before
+== run 11: compound_mul_overflow ==
+before
+== run 12: increment_overflow ==
+before
+== run 13: pow_negative_exponent ==
+before
+== run 14: pow_overflow ==
+before
+*/

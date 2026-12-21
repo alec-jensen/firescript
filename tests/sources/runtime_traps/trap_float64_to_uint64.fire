@@ -1,0 +1,93 @@
+// float64 -> uint64: every cast that must trap. One compile, one run per case: the case name is the
+// program's first argument, and each run traps once (a trap ends the program).
+//@ run: uint64_infinity
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint64:
+//@ run: uint64_nan
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint64:
+//@ run: uint64_negative_infinity
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint64:
+//@ run: uint64_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint64:
+//@ run: uint64_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint64:
+import @firescript/std.io.println;
+import @firescript/std.cli.args.positional_value;
+
+// float64 +infinity -> uint64 traps.
+fn uint64Infinity() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = 1.0 / z;
+    y: uint64 = x as uint64;
+    println(y);
+    println("not reached");
+}
+
+// float64 NaN -> uint64 traps.
+fn uint64Nan() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = z / z;
+    y: uint64 = x as uint64;
+    println(y);
+    println("not reached");
+}
+
+// float64 -infinity -> uint64 traps.
+fn uint64NegativeInfinity() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = -1.0 / z;
+    y: uint64 = x as uint64;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint64: MAX + 1 traps.
+fn uint64TooLarge() -> void {
+    println("before");
+    x: float64 = 1.8446744073709552e+19;
+    y: uint64 = x as uint64;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint64: below MIN traps.
+fn uint64TooSmall() -> void {
+    println("before");
+    x: float64 = -1.0;
+    y: uint64 = x as uint64;
+    println(y);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "uint64_infinity") {
+    uint64Infinity();
+} else if (which == "uint64_nan") {
+    uint64Nan();
+} else if (which == "uint64_negative_infinity") {
+    uint64NegativeInfinity();
+} else if (which == "uint64_too_large") {
+    uint64TooLarge();
+} else if (which == "uint64_too_small") {
+    uint64TooSmall();
+}
+
+/* EXPECT
+== run 1: uint64_infinity ==
+before
+== run 2: uint64_nan ==
+before
+== run 3: uint64_negative_infinity ==
+before
+== run 4: uint64_too_large ==
+before
+== run 5: uint64_too_small ==
+before
+*/

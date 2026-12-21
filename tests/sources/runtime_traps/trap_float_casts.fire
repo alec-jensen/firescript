@@ -1,0 +1,122 @@
+// float32 / float128 -> integer casts that must trap. One compile, one run per case (first argument).
+//@ run: float128_to_int32_out_of_range
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float128 to int32:
+//@ run: float128_to_int64_out_of_range
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float128 to int64:
+//@ run: float128_to_uint64_negative
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float128 to uint64:
+//@ run: float32_to_int32_nan
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float32 to int32:
+//@ run: float32_to_int32_out_of_range
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float32 to int32:
+//@ run: float32_to_int8_out_of_range
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float32 to int8:
+//@ run: float32_to_uint16_out_of_range
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float32 to uint16:
+import @firescript/std.io.println;
+import @firescript/std.cli.args.positional_value;
+
+// float128 out-of-range -> int32 traps.
+fn float128ToInt32OutOfRange() -> void {
+    println("before");
+    x: float128 = 3.0e10f128;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float128 >= 2^63 -> int64 traps.
+fn float128ToInt64OutOfRange() -> void {
+    println("before");
+    x: float128 = 1.0e30f128;
+    y: int64 = x as int64;
+    println(y);
+    println("not reached");
+}
+
+// float128 negative -> uint64 traps.
+fn float128ToUint64Negative() -> void {
+    println("before");
+    x: float128 = -5.0f128;
+    y: uint64 = x as uint64;
+    println(y);
+    println("not reached");
+}
+
+// float32 NaN -> int32 traps.
+fn float32ToInt32Nan() -> void {
+    println("before");
+    z: float32 = 0.0f32;
+    x: float32 = z / z;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float32 out-of-range -> int32 traps.
+fn float32ToInt32OutOfRange() -> void {
+    println("before");
+    x: float32 = 3.0e10f32;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float32 out-of-range -> int8 traps.
+fn float32ToInt8OutOfRange() -> void {
+    println("before");
+    x: float32 = 3.0e10f32;
+    y: int8 = x as int8;
+    println(y);
+    println("not reached");
+}
+
+// float32 out-of-range -> uint16 traps.
+fn float32ToUint16OutOfRange() -> void {
+    println("before");
+    x: float32 = 3.0e10f32;
+    y: uint16 = x as uint16;
+    println(y);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "float128_to_int32_out_of_range") {
+    float128ToInt32OutOfRange();
+} else if (which == "float128_to_int64_out_of_range") {
+    float128ToInt64OutOfRange();
+} else if (which == "float128_to_uint64_negative") {
+    float128ToUint64Negative();
+} else if (which == "float32_to_int32_nan") {
+    float32ToInt32Nan();
+} else if (which == "float32_to_int32_out_of_range") {
+    float32ToInt32OutOfRange();
+} else if (which == "float32_to_int8_out_of_range") {
+    float32ToInt8OutOfRange();
+} else if (which == "float32_to_uint16_out_of_range") {
+    float32ToUint16OutOfRange();
+}
+
+/* EXPECT
+== run 1: float128_to_int32_out_of_range ==
+before
+== run 2: float128_to_int64_out_of_range ==
+before
+== run 3: float128_to_uint64_negative ==
+before
+== run 4: float32_to_int32_nan ==
+before
+== run 5: float32_to_int32_out_of_range ==
+before
+== run 6: float32_to_int8_out_of_range ==
+before
+== run 7: float32_to_uint16_out_of_range ==
+before
+*/

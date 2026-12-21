@@ -1,0 +1,189 @@
+// float64 -> signed integer casts: every cast that must trap. One compile, one run per case: the case
+// name is the program's first argument, and each run traps once (a trap ends the program).
+//@ run: int8_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int8:
+//@ run: int8_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int8:
+//@ run: int16_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int16:
+//@ run: int16_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int16:
+//@ run: int32_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int32:
+//@ run: int32_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int32:
+//@ run: int32_infinity
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int32:
+//@ run: int32_negative_infinity
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int32:
+//@ run: int32_nan
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int32:
+//@ run: int64_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int64:
+//@ run: int64_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to int64:
+import @firescript/std.io.println;
+import @firescript/std.cli.args.positional_value;
+
+// float64 -> int8: MAX + 1 traps.
+fn int8TooLarge() -> void {
+    println("before");
+    x: float64 = 128.0;
+    y: int8 = x as int8;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int8: below MIN traps.
+fn int8TooSmall() -> void {
+    println("before");
+    x: float64 = -129.0;
+    y: int8 = x as int8;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int16: MAX + 1 traps.
+fn int16TooLarge() -> void {
+    println("before");
+    x: float64 = 32768.0;
+    y: int16 = x as int16;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int16: below MIN traps.
+fn int16TooSmall() -> void {
+    println("before");
+    x: float64 = -32769.0;
+    y: int16 = x as int16;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int32: MAX + 1 traps.
+fn int32TooLarge() -> void {
+    println("before");
+    x: float64 = 2147483648.0;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int32: below MIN traps.
+fn int32TooSmall() -> void {
+    println("before");
+    x: float64 = -2147483649.0;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float64 +infinity -> int32 traps.
+fn int32Infinity() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = 1.0 / z;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float64 -infinity -> int32 traps.
+fn int32NegativeInfinity() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = -1.0 / z;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float64 NaN -> int32 traps.
+fn int32Nan() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = z / z;
+    y: int32 = x as int32;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int64: MAX + 1 traps.
+fn int64TooLarge() -> void {
+    println("before");
+    x: float64 = 9.223372036854776e+18;
+    y: int64 = x as int64;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> int64: below MIN traps.
+fn int64TooSmall() -> void {
+    println("before");
+    x: float64 = -1.8446744073709552e+19;
+    y: int64 = x as int64;
+    println(y);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "int8_too_large") {
+    int8TooLarge();
+} else if (which == "int8_too_small") {
+    int8TooSmall();
+} else if (which == "int16_too_large") {
+    int16TooLarge();
+} else if (which == "int16_too_small") {
+    int16TooSmall();
+} else if (which == "int32_too_large") {
+    int32TooLarge();
+} else if (which == "int32_too_small") {
+    int32TooSmall();
+} else if (which == "int32_infinity") {
+    int32Infinity();
+} else if (which == "int32_negative_infinity") {
+    int32NegativeInfinity();
+} else if (which == "int32_nan") {
+    int32Nan();
+} else if (which == "int64_too_large") {
+    int64TooLarge();
+} else if (which == "int64_too_small") {
+    int64TooSmall();
+}
+
+/* EXPECT
+== run 1: int8_too_large ==
+before
+== run 2: int8_too_small ==
+before
+== run 3: int16_too_large ==
+before
+== run 4: int16_too_small ==
+before
+== run 5: int32_too_large ==
+before
+== run 6: int32_too_small ==
+before
+== run 7: int32_infinity ==
+before
+== run 8: int32_negative_infinity ==
+before
+== run 9: int32_nan ==
+before
+== run 10: int64_too_large ==
+before
+== run 11: int64_too_small ==
+before
+*/

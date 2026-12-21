@@ -1,0 +1,179 @@
+// int64: every operation that must trap. One compile, one run per case: the case name is the
+// program's first argument, and each run traps once (a trap ends the program).
+//@ run: add_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: addition on int64
+//@ run: add_underflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: addition on int64
+//@ run: sub_underflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: subtraction on int64
+//@ run: mul_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: multiplication on int64
+//@ run: pow_overflow
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: multiplication on int64
+//@ run: neg_min
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: negation on int64
+//@ run: div_by_zero
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: DivisionByZero: division on int64
+//@ run: div_min_by_minus_one
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: division on int64
+//@ run: mod_by_zero
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: DivisionByZero: remainder on int64
+//@ run: mod_min_by_minus_one
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IntegerOverflow: remainder on int64
+import @firescript/std.io.println;
+import @firescript/std.cli.args.positional_value;
+
+// MAX + 1 traps.
+fn addOverflow() -> void {
+    println("before");
+    a: int64 = 9223372036854775807i64;
+    b: int64 = 1i64;
+    c: int64 = a + b;
+    println(c);
+    println("not reached");
+}
+
+// MIN + -1 traps.
+fn addUnderflow() -> void {
+    println("before");
+    a: int64 = -9223372036854775808i64;
+    b: int64 = -1i64;
+    c: int64 = a + b;
+    println(c);
+    println("not reached");
+}
+
+// MIN - 1 traps.
+fn subUnderflow() -> void {
+    println("before");
+    a: int64 = -9223372036854775808i64;
+    b: int64 = 1i64;
+    c: int64 = a - b;
+    println(c);
+    println("not reached");
+}
+
+// MAX * 2 traps.
+fn mulOverflow() -> void {
+    println("before");
+    a: int64 = 9223372036854775807i64;
+    b: int64 = 2i64;
+    c: int64 = a * b;
+    println(c);
+    println("not reached");
+}
+
+// 3 ** 50 traps.
+fn powOverflow() -> void {
+    println("before");
+    base: int64 = 3i64;
+    exp: int64 = 50i64;
+    c: int64 = base ** exp;
+    println(c);
+    println("not reached");
+}
+
+// -MIN traps.
+fn negMin() -> void {
+    println("before");
+    a: int64 = -9223372036854775808i64;
+    c: int64 = -a;
+    println(c);
+    println("not reached");
+}
+
+// x / 0 traps.
+fn divByZero() -> void {
+    println("before");
+    a: int64 = 7i64;
+    b: int64 = 0i64;
+    c: int64 = a / b;
+    println(c);
+    println("not reached");
+}
+
+// MIN / -1 traps.
+fn divMinByMinusOne() -> void {
+    println("before");
+    a: int64 = -9223372036854775808i64;
+    b: int64 = -1i64;
+    c: int64 = a / b;
+    println(c);
+    println("not reached");
+}
+
+// x % 0 traps.
+fn modByZero() -> void {
+    println("before");
+    a: int64 = 7i64;
+    b: int64 = 0i64;
+    c: int64 = a % b;
+    println(c);
+    println("not reached");
+}
+
+// MIN % -1 traps.
+fn modMinByMinusOne() -> void {
+    println("before");
+    a: int64 = -9223372036854775808i64;
+    b: int64 = -1i64;
+    c: int64 = a % b;
+    println(c);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "add_overflow") {
+    addOverflow();
+} else if (which == "add_underflow") {
+    addUnderflow();
+} else if (which == "sub_underflow") {
+    subUnderflow();
+} else if (which == "mul_overflow") {
+    mulOverflow();
+} else if (which == "pow_overflow") {
+    powOverflow();
+} else if (which == "neg_min") {
+    negMin();
+} else if (which == "div_by_zero") {
+    divByZero();
+} else if (which == "div_min_by_minus_one") {
+    divMinByMinusOne();
+} else if (which == "mod_by_zero") {
+    modByZero();
+} else if (which == "mod_min_by_minus_one") {
+    modMinByMinusOne();
+}
+
+/* EXPECT
+== run 1: add_overflow ==
+before
+== run 2: add_underflow ==
+before
+== run 3: sub_underflow ==
+before
+== run 4: mul_overflow ==
+before
+== run 5: pow_overflow ==
+before
+== run 6: neg_min ==
+before
+== run 7: div_by_zero ==
+before
+== run 8: div_min_by_minus_one ==
+before
+== run 9: mod_by_zero ==
+before
+== run 10: mod_min_by_minus_one ==
+before
+*/

@@ -9,7 +9,7 @@ import sys
 
 from harness.compilecmd import build_compile_cmd, run_prefix
 from harness.config import REPO_ROOT, SOURCES_DIR
-from harness.directives import DirectiveError, build_argv, build_stdin, parse_fire_directives
+from harness.directives import DirectiveError, build_runs, build_stdin, parse_fire_directives
 from harness.expectations import normalize_output, parse_expect, update_expect
 from harness.kinds.base import ExecContext, Kind
 from harness.model import Status, TestCase, TestId, TestResult
@@ -124,44 +124,57 @@ class RunKind(Kind):
         if bad:
             return TestResult(case.id, Status.FAIL, message=f"binary imports more than kernel32: {', '.join(dlls)}")
 
-        argv = build_argv(directives)
+        try:
+            runs = build_runs(directives)
+        except DirectiveError as e:
+            return TestResult(case.id, Status.ERROR, message=str(e))
+        multi = directives.has("run")
         stdin_text = build_stdin(directives, os.path.dirname(src))
         run_timeout = float(directives.value("timeout", ctx.config.timeout))
-        expected_exit = int(directives.value("exit-code", "0"))
 
         # A handful of std.fs/std.syscalls tests write to a relative
         # "build/temp/..." path, resolved against cwd=REPO_ROOT below.
         # build/ is gitignored, so a fresh checkout won't have it yet.
         os.makedirs(os.path.join(REPO_ROOT, "build", "temp"), exist_ok=True)
 
-        run_cmd = run_prefix() + [resolved_binary] + argv
-        try:
-            proc = subprocess.run(
-                run_cmd, cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace",
-                input=stdin_text, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=run_timeout,
-            )
-        except subprocess.TimeoutExpired:
-            return TestResult(case.id, Status.ERROR, message=f"runtime timeout after {run_timeout:g}s")
+        # One compiled binary, one execution per `//@ run:` (a plain test has exactly one). A
+        # multi-run test's actual output is every run's stdout under a `== run N: <argv> ==` header,
+        # so the EXPECT block says which run printed what.
+        outputs: list[str] = []
+        for n, spec in enumerate(runs, 1):
+            where = f" (run {n}: {spec.label})" if multi else ""
+            run_cmd = run_prefix() + [resolved_binary] + spec.argv
+            try:
+                proc = subprocess.run(
+                    run_cmd, cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace",
+                    input=stdin_text, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=run_timeout,
+                )
+            except subprocess.TimeoutExpired:
+                return TestResult(case.id, Status.ERROR, message=f"runtime timeout after {run_timeout:g}s{where}")
 
-        if proc.returncode != expected_exit:
-            return TestResult(
-                case.id, Status.ERROR,
-                message=f"exit code {proc.returncode}, expected {expected_exit}",
-                details=(proc.stdout or "") + (proc.stderr or ""),
-            )
-
-        # `//@ stderr-contains: <text>`: every listed substring must appear in
-        # the binary's stderr (checked in both normal and --update mode).
-        stderr_text = (proc.stderr or "").replace("\r\n", "\n")
-        for needle in directives.values("stderr-contains"):
-            if needle not in stderr_text:
+            if proc.returncode != spec.exit_code:
                 return TestResult(
-                    case.id, Status.FAIL,
-                    message=f"stderr does not contain {needle!r}",
-                    details=stderr_text,
+                    case.id, Status.ERROR,
+                    message=f"exit code {proc.returncode}, expected {spec.exit_code}{where}",
+                    details=(proc.stdout or "") + (proc.stderr or ""),
                 )
 
-        actual_norm = normalize_output(proc.stdout)
+            # `//@ stderr-contains: <text>` (`run-stderr-contains:` in a multi-run test): every
+            # listed substring must appear in the binary's stderr (checked in both normal and
+            # --update mode).
+            stderr_text = (proc.stderr or "").replace("\r\n", "\n")
+            for needle in spec.stderr_contains:
+                if needle not in stderr_text:
+                    return TestResult(
+                        case.id, Status.FAIL,
+                        message=f"stderr does not contain {needle!r}{where}",
+                        details=stderr_text,
+                    )
+
+            out = normalize_output(proc.stdout)
+            outputs.append(f"== run {n}: {spec.label} ==\n" + out if multi else out)
+
+        actual_norm = "".join(outputs)
 
         if update:
             new_text = update_expect(case.payload["text"], actual_norm)

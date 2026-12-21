@@ -33,6 +33,9 @@ FIRE_KEYS = {
     "stdin-file": (False, True),
     "exit-code": (False, True),
     "stderr-contains": (True, True),
+    "run": (True, True),
+    "run-exit-code": (True, True),
+    "run-stderr-contains": (True, True),
     "timeout": (False, True),
     "compile-timeout": (False, True),
     "compile-flags": (False, True),
@@ -175,6 +178,60 @@ def build_argv(directives: Directives) -> list[str]:
         else:
             argv.append(value)
     return argv
+
+
+@dataclass
+class RunSpec:
+    """One execution of a compiled test binary: its argv and what it must do."""
+
+    argv: list
+    exit_code: int = 0
+    stderr_contains: list = field(default_factory=list)
+    label: str = ""
+
+
+def build_runs(directives: Directives) -> list[RunSpec]:
+    """The executions a `run` test performs on its one compiled binary.
+
+    A plain test has a single run built from `args:`/`arg:`/`exit-code:`/`stderr-contains:`.
+    A multi-run test (`//@ run: <argv>`, repeatable) compiles once and runs the binary once per
+    `run:` line; the `run-exit-code:` and `run-stderr-contains:` lines that follow a `run:` line
+    (until the next one) belong to that run. Multi-run exists because a compile is the expensive
+    part of a test, and cases like runtime traps (which end the program) cannot share a program
+    run but can share a binary that picks its case from argv."""
+    run_lines = directives.entries.get("run")
+    if not run_lines:
+        stray = [k for k in ("run-exit-code", "run-stderr-contains") if directives.has(k)]
+        if stray:
+            first = directives.entries[stray[0]][0][1]
+            raise DirectiveError(f"'{stray[0]}' without a preceding 'run:'", first)
+        return [RunSpec(
+            argv=build_argv(directives),
+            exit_code=int(directives.value("exit-code", "0")),
+            stderr_contains=directives.values("stderr-contains"),
+        )]
+    for key in ("args", "arg", "exit-code", "stderr-contains"):
+        if directives.has(key):
+            raise DirectiveError(
+                f"'{key}:' cannot be combined with 'run:' (use run-exit-code:/run-stderr-contains: per run)",
+                directives.entries[key][0][1],
+            )
+    runs: list[RunSpec] = []
+    starts = [line for _, line in run_lines]
+    for key, value, line in directives.ordered("run-exit-code", "run-stderr-contains"):
+        if line < starts[0]:
+            raise DirectiveError(f"'{key}' without a preceding 'run:'", line)
+    for i, (value, line) in enumerate(run_lines):
+        end = starts[i + 1] if i + 1 < len(starts) else float("inf")
+        spec = RunSpec(argv=shlex.split(value), label=value)
+        codes = [(v, ln) for k, v, ln in directives.ordered("run-exit-code") if line < ln < end]
+        if len(codes) > 1:
+            raise DirectiveError("'run-exit-code' repeated within one run", codes[1][1])
+        if codes:
+            spec.exit_code = int(codes[0][0])
+        spec.stderr_contains = [v for k, v, ln in directives.ordered("run-stderr-contains") if line < ln < end]
+        runs.append(spec)
+    return runs
 
 
 def build_stdin(directives: Directives, test_dir: str) -> str | None:

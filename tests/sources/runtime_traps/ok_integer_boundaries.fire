@@ -1,0 +1,327 @@
+// Integer boundaries: for each fixed-width type, operations that land exactly on
+// MIN/MAX (or return to it) must NOT trap. Each type's body lives in its own function.
+import @firescript/std.io.println;
+
+fn int8_case() -> void {
+    max: int8 = 127i8;
+    min: int8 = -128i8;
+    one: int8 = 1i8;
+    two: int8 = 2i8;
+    zero: int8 = 0i8;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+    minus_one: int8 = -1i8;
+    min_plus_one: int8 = -127i8;
+    println(min_plus_one / minus_one);
+    println(max / minus_one);
+    println(-max);
+    println(minus_one * max);
+    println(max + min);
+    println(min_plus_one % minus_one);
+}
+
+fn int16_case() -> void {
+    max: int16 = 32767i16;
+    min: int16 = -32768i16;
+    one: int16 = 1i16;
+    two: int16 = 2i16;
+    zero: int16 = 0i16;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+    minus_one: int16 = -1i16;
+    min_plus_one: int16 = -32767i16;
+    println(min_plus_one / minus_one);
+    println(max / minus_one);
+    println(-max);
+    println(minus_one * max);
+    println(max + min);
+    println(min_plus_one % minus_one);
+}
+
+fn int32_case() -> void {
+    max: int32 = 2147483647i32;
+    min: int32 = -2147483648i32;
+    one: int32 = 1i32;
+    two: int32 = 2i32;
+    zero: int32 = 0i32;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+    minus_one: int32 = -1i32;
+    min_plus_one: int32 = -2147483647i32;
+    println(min_plus_one / minus_one);
+    println(max / minus_one);
+    println(-max);
+    println(minus_one * max);
+    println(max + min);
+    println(min_plus_one % minus_one);
+}
+
+fn int64_case() -> void {
+    max: int64 = 9223372036854775807i64;
+    min: int64 = -9223372036854775808i64;
+    one: int64 = 1i64;
+    two: int64 = 2i64;
+    zero: int64 = 0i64;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+    minus_one: int64 = -1i64;
+    min_plus_one: int64 = -9223372036854775807i64;
+    println(min_plus_one / minus_one);
+    println(max / minus_one);
+    println(-max);
+    println(minus_one * max);
+    println(max + min);
+    println(min_plus_one % minus_one);
+}
+
+fn uint8_case() -> void {
+    max: uint8 = 255u8;
+    min: uint8 = 0u8;
+    one: uint8 = 1u8;
+    two: uint8 = 2u8;
+    zero: uint8 = 0u8;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+}
+
+fn uint16_case() -> void {
+    max: uint16 = 65535u16;
+    min: uint16 = 0u16;
+    one: uint16 = 1u16;
+    two: uint16 = 2u16;
+    zero: uint16 = 0u16;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+}
+
+fn uint32_case() -> void {
+    max: uint32 = 4294967295u32;
+    min: uint32 = 0u32;
+    one: uint32 = 1u32;
+    two: uint32 = 2u32;
+    zero: uint32 = 0u32;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+}
+
+fn uint64_case() -> void {
+    max: uint64 = 18446744073709551615u64;
+    min: uint64 = 0u64;
+    one: uint64 = 1u64;
+    two: uint64 = 2u64;
+    zero: uint64 = 0u64;
+    println(max);
+    println(min);
+    println(max - one + one);
+    println(min + one - one);
+    println(max * one);
+    println(max / one);
+    println(min / one);
+    println(min % two);
+    println(max % max);
+    println((max - one) / two * two);
+    println(zero - zero);
+}
+
+println("--- int8 ---");
+int8_case();
+println("--- int16 ---");
+int16_case();
+println("--- int32 ---");
+int32_case();
+println("--- int64 ---");
+int64_case();
+println("--- uint8 ---");
+uint8_case();
+println("--- uint16 ---");
+uint16_case();
+println("--- uint32 ---");
+uint32_case();
+println("--- uint64 ---");
+uint64_case();
+
+/* EXPECT
+--- int8 ---
+127
+-128
+127
+-128
+127
+127
+-128
+0
+0
+126
+0
+127
+-127
+-127
+-127
+-1
+0
+--- int16 ---
+32767
+-32768
+32767
+-32768
+32767
+32767
+-32768
+0
+0
+32766
+0
+32767
+-32767
+-32767
+-32767
+-1
+0
+--- int32 ---
+2147483647
+-2147483648
+2147483647
+-2147483648
+2147483647
+2147483647
+-2147483648
+0
+0
+2147483646
+0
+2147483647
+-2147483647
+-2147483647
+-2147483647
+-1
+0
+--- int64 ---
+9223372036854775807
+-9223372036854775808
+9223372036854775807
+-9223372036854775808
+9223372036854775807
+9223372036854775807
+-9223372036854775808
+0
+0
+9223372036854775806
+0
+9223372036854775807
+-9223372036854775807
+-9223372036854775807
+-9223372036854775807
+-1
+0
+--- uint8 ---
+255
+0
+255
+0
+255
+255
+0
+0
+0
+254
+0
+--- uint16 ---
+65535
+0
+65535
+0
+65535
+65535
+0
+0
+0
+65534
+0
+--- uint32 ---
+4294967295
+0
+4294967295
+0
+4294967295
+4294967295
+0
+0
+0
+4294967294
+0
+--- uint64 ---
+18446744073709551615
+0
+18446744073709551615
+0
+18446744073709551615
+18446744073709551615
+0
+0
+0
+18446744073709551614
+0
+*/

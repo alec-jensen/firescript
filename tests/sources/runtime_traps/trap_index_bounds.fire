@@ -1,0 +1,224 @@
+// Index bounds: arrays, ArrayList and strings. One compile, one run per case (first argument).
+//@ run: array_int64_index
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 100, length 5
+//@ run: array_param_hidden_length
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 8, length 5
+//@ run: array_read_negative_past_start
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index -6, length 5
+//@ run: array_read_past_end
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 5, length 5
+//@ run: array_string_elements
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 2, length 2
+//@ run: array_uint8_index
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 200, length 5
+//@ run: array_write_negative_past_start
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index -9, length 5
+//@ run: array_write_past_end
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 7, length 5
+//@ run: arraylist_get_past_size
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 2, length 2
+//@ run: arraylist_remove_last_empty
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index -1, length 0
+//@ run: arraylist_set_past_size
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 1, length 1
+//@ run: string_index_negative_out_of_bounds
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index -4, length 3
+//@ run: string_index_out_of_bounds
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: IndexOutOfBounds: index 3, length 3
+import @firescript/std.io.println;
+import @firescript/std.collections.ArrayList;
+import @firescript/std.cli.args.positional_value;
+
+// An int64 index is checked too.
+fn arrayInt64Index() -> void {
+    println("before");
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    i: int64 = 100i64;
+    println(arr[i]);
+    println("not reached");
+}
+
+fn getAt(&a: int32[], i: int32) -> int32 {
+    return a[i];
+}
+
+// An array parameter's hidden length drives the check.
+fn arrayParamHiddenLength() -> void {
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    
+    println("before");
+    println(getAt(arr, 8));
+    println("not reached");
+}
+
+// arr[-6] on a length-5 array traps.
+fn arrayReadNegativePastStart() -> void {
+    println("before");
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    i: int32 = -6;
+    println(arr[i]);
+    println("not reached");
+}
+
+// arr[5] on a length-5 array traps.
+fn arrayReadPastEnd() -> void {
+    println("before");
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    i: int32 = 5;
+    println(arr[i]);
+    println("not reached");
+}
+
+// Bounds checks apply to arrays of owned elements.
+fn arrayStringElements() -> void {
+    println("before");
+    words: string[2] = ["a", "b"];
+    i: int32 = 2;
+    println(words[i]);
+    println("not reached");
+}
+
+// A uint8 index is checked too.
+fn arrayUint8Index() -> void {
+    println("before");
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    i: uint8 = 200u8;
+    println(arr[i]);
+    println("not reached");
+}
+
+// arr[-9] = x on a length-5 array traps.
+fn arrayWriteNegativePastStart() -> void {
+    println("before");
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    i: int32 = -9;
+    arr[i] = 9;
+    println(arr[0]);
+    println("not reached");
+}
+
+// arr[7] = x on a length-5 array traps.
+fn arrayWritePastEnd() -> void {
+    println("before");
+    arr: int32[5] = [1, 2, 3, 4, 5];
+    i: int32 = 7;
+    arr[i] = 9;
+    println(arr[0]);
+    println("not reached");
+}
+
+// ArrayList.get(i) with i >= size traps (even with spare capacity).
+fn arrayListGetPastSize() -> void {
+    println("before");
+    l: ArrayList<int32> = ArrayList<int32>();
+    l.add(10);
+    l.add(20);
+    println(l.get(2));
+    println("not reached");
+}
+
+// ArrayList.removeLast() on an empty list traps.
+fn arrayListRemoveLastEmpty() -> void {
+    println("before");
+    l: ArrayList<int32> = ArrayList<int32>();
+    println(l.removeLast());
+    println("not reached");
+}
+
+// ArrayList.set(i, v) with i >= size traps.
+fn arrayListSetPastSize() -> void {
+    println("before");
+    l: ArrayList<int32> = ArrayList<int32>();
+    l.add(10);
+    l.set(1, 5);
+    println("not reached");
+}
+
+// A negative index past the start of a string traps.
+fn stringIndexNegativeOutOfBounds() -> void {
+    s: string = "abc";
+    i: int32 = -4;
+    println("before");
+    println(s[i]);
+    println("not reached");
+}
+
+// Indexing a string at its length traps.
+fn stringIndexOutOfBounds() -> void {
+    s: string = "abc";
+    i: int32 = 3;
+    println("before");
+    println(s[i]);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "array_int64_index") {
+    arrayInt64Index();
+} else if (which == "array_param_hidden_length") {
+    arrayParamHiddenLength();
+} else if (which == "array_read_negative_past_start") {
+    arrayReadNegativePastStart();
+} else if (which == "array_read_past_end") {
+    arrayReadPastEnd();
+} else if (which == "array_string_elements") {
+    arrayStringElements();
+} else if (which == "array_uint8_index") {
+    arrayUint8Index();
+} else if (which == "array_write_negative_past_start") {
+    arrayWriteNegativePastStart();
+} else if (which == "array_write_past_end") {
+    arrayWritePastEnd();
+} else if (which == "arraylist_get_past_size") {
+    arrayListGetPastSize();
+} else if (which == "arraylist_remove_last_empty") {
+    arrayListRemoveLastEmpty();
+} else if (which == "arraylist_set_past_size") {
+    arrayListSetPastSize();
+} else if (which == "string_index_negative_out_of_bounds") {
+    stringIndexNegativeOutOfBounds();
+} else if (which == "string_index_out_of_bounds") {
+    stringIndexOutOfBounds();
+}
+
+/* EXPECT
+== run 1: array_int64_index ==
+before
+== run 2: array_param_hidden_length ==
+before
+== run 3: array_read_negative_past_start ==
+before
+== run 4: array_read_past_end ==
+before
+== run 5: array_string_elements ==
+before
+== run 6: array_uint8_index ==
+before
+== run 7: array_write_negative_past_start ==
+before
+== run 8: array_write_past_end ==
+before
+== run 9: arraylist_get_past_size ==
+before
+== run 10: arraylist_remove_last_empty ==
+before
+== run 11: arraylist_set_past_size ==
+before
+== run 12: string_index_negative_out_of_bounds ==
+before
+== run 13: string_index_out_of_bounds ==
+before
+*/

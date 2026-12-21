@@ -1,0 +1,157 @@
+// float64 -> uint8/uint16/uint32: every cast that must trap. One compile, one run per case: the case name is the
+// program's first argument, and each run traps once (a trap ends the program).
+//@ run: uint8_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint8:
+//@ run: uint8_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint8:
+//@ run: uint16_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint16:
+//@ run: uint16_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint16:
+//@ run: uint32_too_large
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint32:
+//@ run: uint32_too_small
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint32:
+//@ run: uint8_infinity
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint8:
+//@ run: uint8_nan
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint8:
+//@ run: uint8_negative_infinity
+//@ run-exit-code: 101
+//@ run-stderr-contains: firescript runtime error: InvalidConversion: float64 to uint8:
+import @firescript/std.io.println;
+import @firescript/std.cli.args.positional_value;
+
+// float64 -> uint8: MAX + 1 traps.
+fn uint8TooLarge() -> void {
+    println("before");
+    x: float64 = 256.0;
+    y: uint8 = x as uint8;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint8: below MIN traps.
+fn uint8TooSmall() -> void {
+    println("before");
+    x: float64 = -1.0;
+    y: uint8 = x as uint8;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint16: MAX + 1 traps.
+fn uint16TooLarge() -> void {
+    println("before");
+    x: float64 = 65536.0;
+    y: uint16 = x as uint16;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint16: below MIN traps.
+fn uint16TooSmall() -> void {
+    println("before");
+    x: float64 = -1.0;
+    y: uint16 = x as uint16;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint32: MAX + 1 traps.
+fn uint32TooLarge() -> void {
+    println("before");
+    x: float64 = 4294967296.0;
+    y: uint32 = x as uint32;
+    println(y);
+    println("not reached");
+}
+
+// float64 -> uint32: below MIN traps.
+fn uint32TooSmall() -> void {
+    println("before");
+    x: float64 = -1.0;
+    y: uint32 = x as uint32;
+    println(y);
+    println("not reached");
+}
+
+// float64 +infinity -> uint8 traps.
+fn uint8Infinity() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = 1.0 / z;
+    y: uint8 = x as uint8;
+    println(y);
+    println("not reached");
+}
+
+// float64 NaN -> uint8 traps.
+fn uint8Nan() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = z / z;
+    y: uint8 = x as uint8;
+    println(y);
+    println("not reached");
+}
+
+// float64 -infinity -> uint8 traps.
+fn uint8NegativeInfinity() -> void {
+    println("before");
+    z: float64 = 0.0;
+    x: float64 = -1.0 / z;
+    y: uint8 = x as uint8;
+    println(y);
+    println("not reached");
+}
+
+which: string = positional_value(0, "");
+if (which == "uint8_too_large") {
+    uint8TooLarge();
+} else if (which == "uint8_too_small") {
+    uint8TooSmall();
+} else if (which == "uint16_too_large") {
+    uint16TooLarge();
+} else if (which == "uint16_too_small") {
+    uint16TooSmall();
+} else if (which == "uint32_too_large") {
+    uint32TooLarge();
+} else if (which == "uint32_too_small") {
+    uint32TooSmall();
+} else if (which == "uint8_infinity") {
+    uint8Infinity();
+} else if (which == "uint8_nan") {
+    uint8Nan();
+} else if (which == "uint8_negative_infinity") {
+    uint8NegativeInfinity();
+}
+
+/* EXPECT
+== run 1: uint8_too_large ==
+before
+== run 2: uint8_too_small ==
+before
+== run 3: uint16_too_large ==
+before
+== run 4: uint16_too_small ==
+before
+== run 5: uint32_too_large ==
+before
+== run 6: uint32_too_small ==
+before
+== run 7: uint8_infinity ==
+before
+== run 8: uint8_nan ==
+before
+== run 9: uint8_negative_infinity ==
+before
+*/
