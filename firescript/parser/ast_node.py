@@ -25,7 +25,7 @@ class ASTNode:
         self.name: str = name
 
         # Strict check: ensure no None children are passed by callers.
-        if any(child is None for child in children):
+        if None in children:
             logging.error(
                 f"ASTNode constructor received None in children. Node: {node_type} {name}, Children: {children}"
             )

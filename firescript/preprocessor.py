@@ -55,6 +55,12 @@ def _collect_signatures(ast: ASTNode) -> Tuple[_SigMap, _SigMap, Dict[str, _SigM
     return func_sigs, ctor_sigs, method_sigs, method_return_types
 
 
+_REFERENCING_NODE_TYPES = frozenset(
+    (NodeTypes.IDENTIFIER, NodeTypes.VARIABLE_ASSIGNMENT, NodeTypes.COMPOUND_ASSIGNMENT)
+)
+_DECLARING_NODE_TYPES = frozenset((NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER))
+
+
 def function_free_names(root: ASTNode) -> set:
     """Names that `root` (a function/method/generator/class definition)
     reads or assigns without declaring them itself: parameters, local
@@ -67,10 +73,10 @@ def function_free_names(root: ASTNode) -> set:
         if node is None:
             continue
         nt = node.node_type
-        if nt in (NodeTypes.IDENTIFIER, NodeTypes.VARIABLE_ASSIGNMENT, NodeTypes.COMPOUND_ASSIGNMENT):
+        if nt in _REFERENCING_NODE_TYPES:
             if node.name:
                 referenced.add(node.name)
-        elif nt in (NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER):
+        elif nt in _DECLARING_NODE_TYPES:
             if node.name:
                 declared.add(node.name)
         elif nt == NodeTypes.MATCH_ARM:
@@ -223,6 +229,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     # Stack of scope depths at loop body entry — used by break/continue to know
     # how many frames to drain.
     loop_boundaries: List[int] = []
+    # Per enclosing loop, the names still held at each of its `break`s.
+    loop_breaks: List[List[set]] = []
 
     def _return_transferred_identifiers(expr: Optional[ASTNode]) -> set[str]:
         """Names within a return expression whose ownership is actually transferred out: the
@@ -482,6 +490,9 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
 
         # Scope: push new frame, process children, append its drops at the end
         if node.node_type == NodeTypes.SCOPE:
+            for child in node.children:
+                if child.node_type == NodeTypes.MATCH_EXPRESSION:
+                    child.is_statement_match = True
             scope_stack.append([])
             var_maps.append(dict())
             new_children = []
@@ -614,6 +625,45 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
             node.children = new_children
             return node
 
+        # Match: like if/else, fork the scope stack per arm so a move inside one arm does
+        # not end the tracking for the others, and drop at the end of the arms that keep a
+        # value some other arm moved.
+        if node.node_type == NodeTypes.MATCH_EXPRESSION and node.children:
+            node.children[0] = process_node(node.children[0])
+            baseline = [list(frame) for frame in scope_stack]
+            arms = []  # (arm, frames after it, terminates)
+            for arm in node.children[1:]:
+                scope_stack.clear()
+                scope_stack.extend([list(frame) for frame in baseline])
+                arm.children = [process_node(c) for c in arm.children]
+                body = arm.children[0] if arm.children else None
+                arms.append((arm, [list(frame) for frame in scope_stack], _definitely_terminates(body)))
+            merged = [list(frame) for frame in baseline]
+            for i in range(len(baseline)):
+                for nm, vt, ia in baseline[i]:
+                    holds = [
+                        (arm, any(n2 == nm for n2, _, _ in frames[i]))
+                        for arm, frames, terminates in arms if not terminates
+                    ]
+                    if all(has for _arm, has in holds):
+                        continue
+                    merged[i] = [t for t in merged[i] if t[0] != nm]
+                    for arm, has in holds:
+                        if not has:
+                            continue
+                        body = arm.children[0]
+                        if body.node_type != NodeTypes.SCOPE:
+                            if not getattr(node, "is_statement_match", False):
+                                node.unreconciled_move = nm  # reported by the semantic analyzer
+                                continue
+                            body = ASTNode(NodeTypes.SCOPE, body.token, "scope", [body], body.index)
+                            body.parent = arm
+                            arm.children[0] = body
+                        body.children.append(_make_drop_call(nm, vt, ia))
+            scope_stack.clear()
+            scope_stack.extend(merged)
+            return node
+
         # Break/Continue: drop all owned vars in scopes between here and the loop boundary
         if node.node_type in (NodeTypes.BREAK_STATEMENT, NodeTypes.CONTINUE_STATEMENT):
             wrap = ASTNode(NodeTypes.SCOPE, node.token, "scope", [], node.index)
@@ -626,6 +676,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                 # Fallback: no recorded loop boundary — drain innermost scope only
                 wrap.children.extend(_drops_for_frames([scope_stack[-1]]))
             wrap.children.append(node)
+            if node.node_type == NodeTypes.BREAK_STATEMENT and loop_breaks:
+                loop_breaks[-1].append({nm for frame in scope_stack for nm, _vt, _ia in frame})
             # NOTE: do NOT clear the scope_stack frames here. Break/continue only
             # exits one iteration/the loop — other iterations (or the fallthrough path
             # for break) still need the scope-exit drops. The registry-based
@@ -636,6 +688,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
         # Loop statements: record loop boundary before processing body
         if node.node_type in (NodeTypes.WHILE_STATEMENT, NodeTypes.FOR_STATEMENT, NodeTypes.FOR_IN_STATEMENT):
             loop_boundaries.append(len(scope_stack))
+            loop_breaks.append([])
+            held_before = {nm for frame in scope_stack for nm, _vt, _ia in frame}
             new_children = []
             for idx, c in enumerate(node.children):
                 if c is None:
@@ -648,6 +702,14 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
                     new_children.append(process_node(c))
             node.children = new_children
             loop_boundaries.pop()
+            breaks = loop_breaks.pop()
+            condition = node.children[0] if node.node_type == NodeTypes.WHILE_STATEMENT else None
+            if condition is not None and condition.node_type == NodeTypes.LITERAL and condition.name == "true":
+                # The only way out is a `break`: a value moved before every one of them
+                # is gone after the loop.
+                for name in sorted(held_before):
+                    if breaks and all(name not in held for held in breaks):
+                        _remove_from_scope_stack(name)
             return node
 
         # Explicit user-written drop(x): consumes x here, same as any other
@@ -701,6 +763,8 @@ def enable_and_insert_drops(ast: ASTNode) -> ASTNode:
     var_maps = [dict()]
     new_root_children = []
     for child in ast.children:
+        if child.node_type == NodeTypes.MATCH_EXPRESSION:
+            child.is_statement_match = True
         new_root_children.append(process_node(child))
     # Drop top-level owned vars at the end of the program, in reverse declaration order
     # (value.drop.10).

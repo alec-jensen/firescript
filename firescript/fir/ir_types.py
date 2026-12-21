@@ -50,6 +50,8 @@ class FIRType:
         return f"<{type(self).__name__} {self.render()}>"
 
     def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
         return isinstance(other, FIRType) and self.render() == other.render()
 
     def __hash__(self) -> int:

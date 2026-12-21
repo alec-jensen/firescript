@@ -4,6 +4,7 @@ from typing import Optional, Callable, cast
 from lexer import Token
 from enums import NodeTypes
 from .ast_node import ASTNode
+from .base import nesting_limited
 from .expressions import ExpressionsMixin
 
 
@@ -46,6 +47,7 @@ class StatementsMixin(ExpressionsMixin):
             self.consume("SEMICOLON")
         return body
 
+    @nesting_limited
     def parse_if_statement(self):
         """Parse an if (...) { ... } statement, including optional else or elif."""
         if_token = self.consume("IF")
@@ -699,6 +701,7 @@ class StatementsMixin(ExpressionsMixin):
                     )
             return None
 
+    @nesting_limited
     def parse_scope(self):
         """
         Parse a block enclosed in braces { ... } as a new scope.

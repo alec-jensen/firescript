@@ -101,7 +101,11 @@ class _State:
         self.slot_alias: dict[str, Identifier] = dict(slot_alias) if slot_alias else {}
 
     def copy(self) -> "_State":
-        return _State(self.tokens, self.slot_alias, self.top)
+        new = _State.__new__(_State)
+        new.top = self.top
+        new.tokens = self.tokens.copy()
+        new.slot_alias = self.slot_alias.copy()
+        return new
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, _State) and self.top == other.top and self.tokens == other.tokens and self.slot_alias == other.slot_alias
@@ -113,6 +117,10 @@ def _meet_states(states: list[_State]) -> _State:
     live = [st for st in states if not st.top]
     if not live:
         return _State(top=True) if states else _State()
+    if len(live) == 1:
+        # Nothing to combine; a state is never mutated once built (transfer
+        # always works on a copy), so it can be shared as the join result.
+        return live[0]
     states = live
     tokens: dict[Identifier, HeapState] = dict(states[0].tokens)
     slot_alias: dict[str, Identifier] = dict(states[0].slot_alias)
@@ -173,21 +181,30 @@ class _HeapChecker:
         self.cfg = cfg
         self.def_positions = def_positions
         self.violations = violations
-        # See ownership_verifier.py's identical two-phase gate: the
-        # worklist driver calls transfer() speculatively, possibly several
-        # times per block, on intermediate not-yet-converged states.
-        # Reporting during that phase would duplicate or fabricate
-        # violations off a state that isn't final yet.
-        self._reporting = False
+        # See ownership_verifier.py's identical buffering: the worklist
+        # driver calls transfer() speculatively, possibly several times per
+        # block, on intermediate not-yet-converged states. Violations found
+        # while processing a block go into `_out`, a buffer that transfer()
+        # replaces on every visit; only the buffer from each block's last
+        # visit (the one run on its converged in-state) is reported.
+        self._out: list[Violation] = violations
+        self._mutable_global_names: Optional[set[str]] = None
 
         # Which (block_id, index) positions are themselves the origin of a
         # fresh heap token, and which struct each token points to (for A5).
+        # `fresh_ident` is the same set keyed by id(instruction), holding
+        # the token identity a use of that instruction's result resolves to.
         self.token_origin_pointee: dict[tuple[str, int], Optional[str]] = {}
+        self.fresh_ident: dict[int, Identifier] = {}
         for block in function.blocks:
+            block_id = block.id
+            if Call not in map(type, block.instructions):
+                continue
             for idx, inst in enumerate(block.instructions):
-                pointee = self._fresh_token_pointee(inst)
-                if pointee is not None or self._is_fresh_token(inst):
-                    self.token_origin_pointee[(block.id, idx)] = pointee
+                if self._is_fresh_token(inst):
+                    pos = (block_id, idx)
+                    self.token_origin_pointee[pos] = inst.result_type.pointee
+                    self.fresh_ident[id(inst)] = ("temp", pos)
 
     # -- token provenance --------------------------------------------------
 
@@ -210,11 +227,6 @@ class _HeapChecker:
         # to this function, exactly like FIR-level own-mode returns.
         return inst.callee in self.func_index
 
-    def _fresh_token_pointee(self, inst: FInst) -> Optional[str]:
-        if self._is_fresh_token(inst) and inst.result_type is not None:
-            return inst.result_type.pointee
-        return None
-
     def _is_borrow_only_call(self, callee: str) -> bool:
         sig = runtime_signature(_runtime_name(callee))
         if sig is not None:
@@ -224,19 +236,14 @@ class _HeapChecker:
     # -- identifier resolution ----------------------------------------------
 
     def _identifier_of(self, value: FValue, state: _State) -> Optional[Identifier]:
-        pos = self.def_positions.get(id(value.instruction))
         inst = value.instruction
         if isinstance(inst, SlotLoad):
             return state.slot_alias.get(inst.name)
-        if pos is not None and pos in self.token_origin_pointee:
-            return ("temp", pos)
-        return None
+        return self.fresh_ident.get(id(inst))
 
     def emit(self, rule_id: str, message: str, block: FLIRBlock, index: int, inst: FInst) -> None:
-        if not self._reporting:
-            return
         text = inst.format(self._safe_resolve)
-        self.violations.append(Violation(rule_id, "FLIR", self.function.name, message, block.id, index, text))
+        self._out.append(Violation(rule_id, "FLIR", self.function.name, message, block.id, index, text))
 
     def _safe_resolve(self, value: FValue) -> str:
         pos = self.def_positions.get(id(value.instruction))
@@ -267,13 +274,17 @@ class _HeapChecker:
 
     def _check_free_provenance(self, value: FValue, state: _State, block: FLIRBlock, index: int, inst: FInst) -> None:
         origin = self._resolved_origin(value, state)
-        if isinstance(origin, GlobalLoad) and any(n == origin.name for n, _ in self.module.mutable_globals):
-            # A mutable module-level variable holds a real heap pointer
-            # (e.g. an owned string global being reassigned and its old
-            # value freed); only read-only global constants are non-heap.
+        if not isinstance(origin, (ConstStr, SlotAddr, GlobalAddr, GlobalLoad, PtrAdd)):
             return
-        if isinstance(origin, (ConstStr, SlotAddr, GlobalAddr, GlobalLoad, PtrAdd)):
-            self.emit("FLIRV-A3", f"free/destroy argument is not a heap-allocation base pointer ({origin.opcode})", block, index, inst)
+        if isinstance(origin, GlobalLoad):
+            if self._mutable_global_names is None:
+                self._mutable_global_names = {n for n, _ in self.module.mutable_globals}
+            if origin.name in self._mutable_global_names:
+                # A mutable module-level variable holds a real heap pointer
+                # (e.g. an owned string global being reassigned and its old
+                # value freed); only read-only global constants are non-heap.
+                return
+        self.emit("FLIRV-A3", f"free/destroy argument is not a heap-allocation base pointer ({origin.opcode})", block, index, inst)
 
     def _check_readonly_store_base(self, base: FValue, state: _State, block: FLIRBlock, index: int, inst: FInst) -> None:
         origin = self._resolved_origin(base, state)
@@ -305,14 +316,16 @@ class _HeapChecker:
 
     # -- per-instruction processing ------------------------------------------
 
+    def _use_ident(self, ident: Identifier, state: _State, block: FLIRBlock, index: int, inst: FInst) -> None:
+        cur = state.tokens.get(ident)
+        if cur is HeapState.FREED or cur is HeapState.MAYBE_FREED:
+            what = "freed" if cur is HeapState.FREED else "possibly freed (on some paths)"
+            self.emit("FLIRV-A2", f"use of {self._ident_text(ident)}, which is {what}", block, index, inst)
+
     def _use(self, value: FValue, state: _State, block: FLIRBlock, index: int, inst: FInst) -> None:
         ident = self._identifier_of(value, state)
-        if ident is None:
-            return
-        cur = state.tokens.get(ident)
-        if cur in (HeapState.FREED, HeapState.MAYBE_FREED):
-            what = "freed" if cur == HeapState.FREED else "possibly freed (on some paths)"
-            self.emit("FLIRV-A2", f"use of {self._ident_text(ident)}, which is {what}", block, index, inst)
+        if ident is not None:
+            self._use_ident(ident, state, block, index, inst)
 
     def _escape(self, value: FValue, state: _State) -> None:
         ident = self._identifier_of(value, state)
@@ -320,86 +333,97 @@ class _HeapChecker:
             state.tokens.pop(ident, None)
 
     def _process(self, block: FLIRBlock, index: int, inst: FInst, state: _State) -> None:
-        pos = (block.id, index)
+        t = type(inst)
+        tokens = state.tokens
 
-        if isinstance(inst, SlotStore):
-            value = inst.operands[0]
-            self._use(value, state, block, index, inst)
-            ident = self._identifier_of(value, state)
+        if t is SlotStore:
+            ident = self._identifier_of(inst.operands[0], state)
             if ident is not None:
+                self._use_ident(ident, state, block, index, inst)
                 state.slot_alias[inst.name] = ident
             else:
                 state.slot_alias.pop(inst.name, None)
             return
 
-        if isinstance(inst, Load):
-            self._use(inst.operands[0], state, block, index, inst)
+        # With no token tracked, a use can't find a freed one and an escape
+        # has nothing to drop, so the plain-use handling below is skipped.
+        if t is Load or t is Br:
+            if tokens:
+                self._use(inst.operands[0], state, block, index, inst)
             return
 
-        if isinstance(inst, Store):
+        if t is Store:
             base, value = inst.operands[0], inst.operands[1]
-            self._use(base, state, block, index, inst)
+            if tokens:
+                self._use(base, state, block, index, inst)
             self._check_readonly_store_base(base, state, block, index, inst)
-            self._escape(value, state)
+            if tokens:
+                self._escape(value, state)
             return
 
-        if isinstance(inst, Call):
-            if _is_freeing_call(inst.callee):
-                target = inst.operands[0]
-                self._check_free_provenance(target, state, block, index, inst)
-                # A5 is structural (the argument's *static* pointee type),
-                # not gated on dataflow-token tracking: the dominant
-                # fs_rt_free-on-a-struct-field pattern (every generated
-                # destructor's recursive field free) frees a `load` result,
-                # an alias this analysis doesn't track as a token (see the
-                # module docstring) -- but the rule still applies to it.
-                if _runtime_name(inst.callee) == "fs_rt_free":
-                    pointee = target.value_type.pointee if target.value_type is not None else None
-                    # A struct's own generated `<S>__destroy` legitimately
-                    # frees S's own backing allocation directly as its
-                    # final step, after already recursively
-                    # freeing/destroying each owned field individually
-                    # earlier in the same function (see
-                    # flir/lowering.py's ensure_destructor/
-                    # ensure_enum_destructor) -- that terminal self-free is
-                    # not the "should have called the destructor instead"
-                    # mistake this rule targets.
-                    is_own_destructor_self_free = pointee is not None and self.function.name == f"{pointee}__destroy"
-                    # A heap object whose bytes moved into inline storage is released
-                    # without running its destructor (the fields already transferred) --
-                    # tagged `shallow_free` by lowering.py.
-                    is_shallow_free = bool(inst.metadata.get("shallow_free"))
-                    if self._struct_needs_destructor(pointee) and not is_own_destructor_self_free and not is_shallow_free:
-                        self.emit("FLIRV-A5", f"fs_rt_free called directly on '{pointee}', which has owned fields -- call its destructor instead", block, index, inst)
-                ident = self._identifier_of(target, state)
-                if ident is not None:
-                    cur = state.tokens.get(ident)
-                    if cur in (HeapState.FREED, HeapState.MAYBE_FREED):
-                        what = "freed" if cur == HeapState.FREED else "possibly freed (on some paths)"
-                        self.emit("FLIRV-A1", f"{self._ident_text(ident)} is {what} again", block, index, inst)
-                    state.tokens[ident] = HeapState.FREED
-            else:
-                borrow_only = self._is_borrow_only_call(inst.callee)
+        if t is Call:
+            callee = inst.callee
+            runtime_name = _runtime_name(callee)
+            if runtime_name == "fs_rt_free" or callee.endswith(_FREEING_SUFFIX):
+                self._process_free(inst, runtime_name, state, block, index)
+            elif tokens:
+                borrow_only = self._is_borrow_only_call(callee)
                 for arg in inst.operands:
                     self._use(arg, state, block, index, inst)
                     if not borrow_only:
                         self._escape(arg, state)
-            if self._is_fresh_token(inst):
-                state.tokens[("temp", pos)] = HeapState.LIVE
+            fresh = self.fresh_ident.get(id(inst))
+            if fresh is not None:
+                tokens[fresh] = HeapState.LIVE
             return
 
-        if isinstance(inst, Ret):
-            for value in inst.operands:
-                self._use(value, state, block, index, inst)
-                self._escape(value, state)
+        if t is Ret:
+            if tokens:
+                for value in inst.operands:
+                    self._use(value, state, block, index, inst)
+                    self._escape(value, state)
             return
 
-        if isinstance(inst, Br):
-            self._use(inst.operands[0], state, block, index, inst)
-            return
+        if tokens:
+            for operand in inst.operands:
+                self._use(operand, state, block, index, inst)
 
-        for operand in inst.operands:
-            self._use(operand, state, block, index, inst)
+    def _process_free(self, inst: Call, runtime_name: str, state: _State, block: FLIRBlock, index: int) -> None:
+        """A call to fs_rt_free or a generated `<S>__destroy`: A3 provenance,
+        A5 destructor totality, then the token's FREED transition (A1)."""
+        target = inst.operands[0]
+        self._check_free_provenance(target, state, block, index, inst)
+        # A5 is structural (the argument's *static* pointee type),
+        # not gated on dataflow-token tracking: the dominant
+        # fs_rt_free-on-a-struct-field pattern (every generated
+        # destructor's recursive field free) frees a `load` result,
+        # an alias this analysis doesn't track as a token (see the
+        # module docstring) -- but the rule still applies to it.
+        if runtime_name == "fs_rt_free":
+            pointee = target.value_type.pointee if target.value_type is not None else None
+            # A struct's own generated `<S>__destroy` legitimately
+            # frees S's own backing allocation directly as its
+            # final step, after already recursively
+            # freeing/destroying each owned field individually
+            # earlier in the same function (see
+            # flir/lowering.py's ensure_destructor/
+            # ensure_enum_destructor) -- that terminal self-free is
+            # not the "should have called the destructor instead"
+            # mistake this rule targets.
+            is_own_destructor_self_free = pointee is not None and self.function.name == f"{pointee}__destroy"
+            # A heap object whose bytes moved into inline storage is released
+            # without running its destructor (the fields already transferred) --
+            # tagged `shallow_free` by lowering.py.
+            is_shallow_free = bool(inst.metadata.get("shallow_free"))
+            if self._struct_needs_destructor(pointee) and not is_own_destructor_self_free and not is_shallow_free:
+                self.emit("FLIRV-A5", f"fs_rt_free called directly on '{pointee}', which has owned fields -- call its destructor instead", block, index, inst)
+        ident = self._identifier_of(target, state)
+        if ident is not None:
+            cur = state.tokens.get(ident)
+            if cur is HeapState.FREED or cur is HeapState.MAYBE_FREED:
+                what = "freed" if cur is HeapState.FREED else "possibly freed (on some paths)"
+                self.emit("FLIRV-A1", f"{self._ident_text(ident)} is {what} again", block, index, inst)
+            state.tokens[ident] = HeapState.FREED
 
     def _check_leaks_at_ret(self, block: FLIRBlock, index: int, inst: FInst, state: _State) -> None:
         # A4 is narrowed to tokens currently referenced by a named slot --
@@ -413,43 +437,69 @@ class _HeapChecker:
         # must-be-freed value surfaces a real, but enormous and
         # untargeted, pre-existing leak class -- string concatenation
         # chains are typical -- rather than a specific lowering bug.
-        named = set(state.slot_alias.values())
+        named: Optional[set] = None
         for ident, st in state.tokens.items():
-            if st == HeapState.LIVE and ident in named:
-                self.emit("FLIRV-A4", f"{self._ident_text(ident)} is still live at this Return (leaked)", block, index, inst)
+            if st is HeapState.LIVE:
+                if named is None:
+                    named = set(state.slot_alias.values())
+                if ident in named:
+                    self.emit("FLIRV-A4", f"{self._ident_text(ident)} is still live at this Return (leaked)", block, index, inst)
 
     def run(self) -> None:
-        if not self.function.blocks:
+        function = self.function
+        if not function.blocks:
             return
-        entry = self.function.blocks[0].id
+        if not self.fresh_ident:
+            self._run_without_tokens()
+            return
+        entry = function.blocks[0].id
         entry_state = _State()
         # forward_dataflow seeds every out-state with `bottom`; using the TOP
         # sentinel makes unvisited predecessors (loop back-edges on the
         # first pass) neutral in the meet instead of emptying the header.
         bottom = _State(top=True)
-        block_by_id = {b.id: b for b in self.function.blocks}
+        block_by_id = {b.id: b for b in function.blocks}
+        # Violations found by each block's most recent transfer() visit.
+        found: dict[str, list[Violation]] = {}
 
         def transfer(block_id: str, in_state: _State) -> _State:
             block = block_by_id[block_id]
+            out = found[block_id] = []
+            self._out = out
             if in_state.top:
                 return in_state
             state = in_state.copy()
             for idx, inst in enumerate(block.instructions):
                 self._process(block, idx, inst, state)
-                if self._reporting and isinstance(inst, Ret):
+                if type(inst) is Ret:
                     self._check_leaks_at_ret(block, idx, inst, state)
             return state
 
-        def meet(pred_states: list[_State]) -> _State:
-            return _meet_states(pred_states)
+        # transfer() runs speculatively, possibly several times per block, on
+        # intermediate not-yet-converged in-states. A block's last visit is
+        # always on its final in-state (forward_dataflow stores each in-state
+        # before calling transfer), so once the fixpoint is reached `found`
+        # holds exactly what a separate reporting pass would find.
+        forward_dataflow(self.cfg, transfer, _meet_states, entry_state, bottom)
+        reachable = self.cfg.reachable
+        for block in function.blocks:
+            if block.id in reachable:
+                self.violations.extend(found[block.id])
 
-        self._reporting = False
-        in_states, _out_states = forward_dataflow(self.cfg, transfer, meet, entry_state, bottom)
-        self._reporting = True
+    def _run_without_tokens(self) -> None:
+        """A function with no fresh-token call has no tokens and so no slot
+        aliases: only the structural checks (A3, A5, M4) can fire, and they
+        don't depend on dataflow state."""
+        state = _State()
+        reachable = self.cfg.reachable
+        self._out = self.violations
         for block in self.function.blocks:
-            if block.id not in self.cfg.reachable:
+            if block.id not in reachable:
                 continue
-            transfer(block.id, in_states[block.id])
+            for idx, inst in enumerate(block.instructions):
+                t = type(inst)
+                if t is Call or t is Store:
+                    self._process(block, idx, inst, state)
 
 
 def verify_heap_lifecycle(

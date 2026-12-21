@@ -157,21 +157,65 @@ class Lexer:
         "MULTI_LINE_COMMENT_END": r"\*\/",
     }
 
+    # Built once per process by _scanner_tables() (every Lexer shares them).
+    _tables = None
+
+    @classmethod
+    def _scanner_tables(cls):
+        """Return (all_token_types, master_regex, word_regex, word_tokens,
+        single_char_tokens).
+
+        The master regex is the reference scanner: one alternation of every
+        token pattern, in precedence order. The other tables are fast paths
+        that give exactly the token the master regex would give, for the
+        cases that make up nearly all of a source file:
+
+        - word_tokens: an ASCII word (identifier shape) is a keyword token
+          when it is spelled exactly like a keyword pattern (`kw\b`), a
+          boolean/null literal, and otherwise an IDENTIFIER.
+        - single_char_tokens: separator characters that start no longer
+          token (no operator, comment or literal begins with them).
+        """
+        if cls._tables is None:
+            all_token_types = (
+                cls.comments
+                | cls.keywords
+                | cls.operators
+                | cls.seperators
+                | cls.literals
+            )
+            # Build one master scanner regex with named groups while preserving precedence.
+            ordered_token_items = list(all_token_types.items()) + [("IDENTIFIER", cls.identifier)]
+            master_pattern = "|".join(
+                f"(?P<{token_type}>{token_regex})" for token_type, token_regex in ordered_token_items
+            )
+            word_tokens: dict[str, str] = {}
+            for token_type, token_regex in cls.keywords.items():
+                assert token_regex.endswith(r"\b") and token_regex[:-2].isalnum()
+                word_tokens.setdefault(token_regex[:-2], token_type)
+            # Literal words come after every keyword in precedence order.
+            word_tokens.setdefault("true", "BOOLEAN_LITERAL")
+            word_tokens.setdefault("false", "BOOLEAN_LITERAL")
+            word_tokens.setdefault("null", "NULL_LITERAL")
+            single_char_tokens = {
+                "(": "OPEN_PAREN", ")": "CLOSE_PAREN", "{": "OPEN_BRACE", "}": "CLOSE_BRACE",
+                "[": "OPEN_BRACKET", "]": "CLOSE_BRACKET", ",": "COMMA", ";": "SEMICOLON",
+                ":": "COLON", ".": "DOT", "@": "AT", "?": "QUESTION",
+            }
+            cls._tables = (
+                all_token_types,
+                re.compile(master_pattern),
+                re.compile(cls.identifier),
+                word_tokens,
+                single_char_tokens,
+            )
+        return cls._tables
+
     def __init__(self, file: str) -> None:
         self.file: str = file
-        self.all_token_types = (
-            self.comments
-            | self.keywords
-            | self.operators
-            | self.seperators
-            | self.literals
-        )
-        # Build one master scanner regex with named groups while preserving precedence.
-        ordered_token_items = list(self.all_token_types.items()) + [("IDENTIFIER", self.identifier)]
-        master_pattern = "|".join(
-            f"(?P<{token_type}>{token_regex})" for token_type, token_regex in ordered_token_items
-        )
-        self._master_token_regex = re.compile(master_pattern)
+        tables = self._scanner_tables()
+        self.all_token_types = tables[0]
+        self._master_token_regex = tables[1]
 
     def tokenize(self):
         logging.debug(f"tokenizing file")
@@ -180,15 +224,39 @@ class Lexer:
         index = 0
         file_text = self.file
         file_len = len(file_text)
+        _, master_match, word_match, word_tokens, single_char_tokens = self._scanner_tables()
+        master_match = master_match.match
+        word_match = word_match.match
+        append = tokens.append
 
         while index < file_len:
             # Fast path for whitespace to avoid regex work on the most common separators.
             ch = file_text[index]
-            if ch in (" ", "\t", "\n", "\r"):
+            if ch in " \t\n\r":
                 index += 1
                 continue
 
-            match = self._master_token_regex.match(file_text, index)
+            # Fast path: separators that begin no longer token.
+            token_type = single_char_tokens.get(ch)
+            if token_type is not None:
+                append(Token(token_type, ch, index))
+                index += 1
+                continue
+
+            # Fast path: ASCII words (keywords, boolean/null literals, identifiers).
+            if ch.isascii() and (ch.isalpha() or ch == "_"):
+                end = word_match(file_text, index).end()
+                # A following quote may make this a prefixed string literal,
+                # and a following non-ASCII character changes where `\b`
+                # falls: leave both to the master regex.
+                nxt = file_text[end] if end < file_len else " "
+                if nxt != '"' and nxt.isascii():
+                    word = file_text[index:end]
+                    append(Token(word_tokens.get(word, "IDENTIFIER"), word, index))
+                    index = end
+                    continue
+
+            match = master_match(file_text, index)
             if match:
                 token_type = match.lastgroup
                 if token_type is None:

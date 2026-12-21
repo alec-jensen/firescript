@@ -13,32 +13,94 @@ See docs/internal/development/builtin_methods.md for the authoring contract.
 
 from __future__ import annotations
 
-import glob
 import os
-from dataclasses import dataclass, field
 from typing import Optional
 
 from enums import NodeTypes
 
 
-@dataclass(frozen=True)
 class BuiltinMethodSpec:
-    receiver_family: str                   # "string" | "array" (open-ended)
-    method_name: str
-    fir_name: str                          # backing function name, e.g. "fs_rt_str_upper"
-    type_params: tuple[str, ...]           # () for string methods, ("T",) for array methods
-    public_param_types: tuple[str, ...]    # non-receiver, non-length param types (may be "T")
-    public_param_modes: tuple[str, ...]    # "own" | "borrow" | "borrow_mut", parallel to the above
-    receiver_mode: str                     # "own" | "borrow" | "borrow_mut"
-    return_type: str                       # may be "T" for a type-parameterized return
-    needs_length: bool = False             # auto-inject the array length as the 2nd argument
-    const_fold: bool = False               # eligible for a compile-time constant instead of a call
-    source_file: str = ""
+    """One `@builtin_method` declaration. Immutable; compared and hashed by value.
+
+    (A hand-written record rather than a dataclass: importing `dataclasses`
+    costs more at compiler start-up than it saves here.)
+    """
+
+    _fields = (
+        "receiver_family",     # "string" | "array" (open-ended)
+        "method_name",
+        "fir_name",            # backing function name, e.g. "fs_rt_str_upper"
+        "type_params",         # () for string methods, ("T",) for array methods
+        "public_param_types",  # non-receiver, non-length param types (may be "T")
+        "public_param_modes",  # "own" | "borrow" | "borrow_mut", parallel to the above
+        "receiver_mode",       # "own" | "borrow" | "borrow_mut"
+        "return_type",         # may be "T" for a type-parameterized return
+        "needs_length",        # auto-inject the array length as the 2nd argument
+        "const_fold",          # eligible for a compile-time constant instead of a call
+        "source_file",
+    )
+    __slots__ = _fields
+
+    def __init__(
+        self,
+        receiver_family: str,
+        method_name: str,
+        fir_name: str,
+        type_params: tuple[str, ...],
+        public_param_types: tuple[str, ...],
+        public_param_modes: tuple[str, ...],
+        receiver_mode: str,
+        return_type: str,
+        needs_length: bool = False,
+        const_fold: bool = False,
+        source_file: str = "",
+    ):
+        values = (
+            receiver_family, method_name, fir_name, type_params, public_param_types,
+            public_param_modes, receiver_mode, return_type, needs_length, const_fold, source_file,
+        )
+        for name, value in zip(self._fields, values):
+            object.__setattr__(self, name, value)
+
+    def __setattr__(self, name, value):
+        raise AttributeError(f"cannot assign to field {name!r}")
+
+    def __delattr__(self, name):
+        raise AttributeError(f"cannot delete field {name!r}")
+
+    def _astuple(self) -> tuple:
+        return tuple(getattr(self, name) for name in self._fields)
+
+    def __eq__(self, other):
+        if other.__class__ is self.__class__:
+            return self._astuple() == other._astuple()
+        return NotImplemented
+
+    def __hash__(self):
+        return hash(self._astuple())
+
+    def __repr__(self) -> str:
+        body = ", ".join(f"{name}={getattr(self, name)!r}" for name in self._fields)
+        return f"BuiltinMethodSpec({body})"
+
+    # Pickled into the on-disk build cache (see build_cache.py).
+    def __reduce__(self):
+        return (BuiltinMethodSpec, self._astuple())
 
 
-@dataclass
 class BuiltinMethodRegistry:
-    by_family: dict[str, dict[str, BuiltinMethodSpec]] = field(default_factory=dict)
+    def __init__(self, by_family: Optional[dict[str, dict[str, BuiltinMethodSpec]]] = None):
+        self.by_family: dict[str, dict[str, BuiltinMethodSpec]] = {} if by_family is None else by_family
+
+    def __eq__(self, other):
+        if other.__class__ is self.__class__:
+            return self.by_family == other.by_family
+        return NotImplemented
+
+    __hash__ = None
+
+    def __repr__(self) -> str:
+        return f"BuiltinMethodRegistry(by_family={self.by_family!r})"
 
     def lookup(self, family: str, method_name: str) -> Optional[BuiltinMethodSpec]:
         return self.by_family.get(family, {}).get(method_name)
@@ -147,6 +209,7 @@ def _spec_from_function_def(func_node, decorator: dict, source_file: str) -> Bui
 def _scan_internal_dir() -> BuiltinMethodRegistry:
     internal_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "std", "internal")
     # sorted() for deterministic scan order (see CLAUDE.md determinism rule).
+    import glob
     files = sorted(glob.glob(os.path.join(internal_dir, "*.fire")))
     registry = BuiltinMethodRegistry()
     for path in files:
@@ -189,9 +252,16 @@ def get_builtin_method_registry() -> BuiltinMethodRegistry:
             "file appears to call a @builtin_method-dispatched method on itself, which "
             "that directory's own house rule forbids"
         )
+    import build_cache
+
+    cached = build_cache.load("builtin_method_registry")
+    if cached is not None:
+        _REGISTRY_CACHE = cached
+        return _REGISTRY_CACHE
     _BUILDING = True
     try:
         _REGISTRY_CACHE = _scan_internal_dir()
     finally:
         _BUILDING = False
+    build_cache.store("builtin_method_registry", _REGISTRY_CACHE)
     return _REGISTRY_CACHE

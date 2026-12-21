@@ -2,6 +2,12 @@ from enum import Enum, auto
 
 
 class NodeTypes(Enum):
+    # Members are singletons compared by identity, so the identity hash is
+    # correct, and unlike Enum.__hash__ (a Python-level method) it costs
+    # nothing: node types are looked up in sets and dicts on every AST node
+    # in every pass.
+    __hash__ = object.__hash__
+
     ROOT = "Root"
     DIRECTIVE = "Directive"
     IMPORT_STATEMENT = "ImportStatement"
@@ -51,6 +57,8 @@ class NodeTypes(Enum):
 
 
 class CompilerDirective(Enum):
+    __hash__ = object.__hash__  # identity hash, see NodeTypes
+
     ENABLE_SYSCALLS = "enable_syscalls"
     ENABLE_DROPS = "enable_drops"
     ENABLE_LOWLEVEL_STDOUT = "enable_lowlevel_stdout"

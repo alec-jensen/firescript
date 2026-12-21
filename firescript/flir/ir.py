@@ -45,6 +45,7 @@ class FLIRType:
         self.kind = kind  # one of _SCALAR_SIZES keys, or "struct"
         self.struct_name = struct_name  # for kind == "struct"
         self.pointee = pointee  # for kind == "ptr": struct name or scalar kind, informational
+        self._render: Optional[str] = None  # cached render() text (a FLIRType is never mutated)
 
     def size(self, module: Optional["FLIRModule"] = None) -> int:
         if self.kind == "struct":
@@ -70,13 +71,20 @@ class FLIRType:
         return self.kind in ("u8", "u16", "u32", "u64")
 
     def render(self) -> str:
-        if self.kind == "struct":
-            return f"%{self.struct_name}"
-        if self.kind == "ptr" and self.pointee:
-            return f"ptr<{self.pointee}>"
-        return self.kind
+        text = self._render
+        if text is None:
+            if self.kind == "struct":
+                text = f"%{self.struct_name}"
+            elif self.kind == "ptr" and self.pointee:
+                text = f"ptr<{self.pointee}>"
+            else:
+                text = self.kind
+            self._render = text
+        return text
 
     def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
         return isinstance(other, FLIRType) and self.render() == other.render()
 
     def __hash__(self) -> int:
@@ -103,12 +111,23 @@ VOID = FLIRType("void")
 F128 = FLIRType("struct", struct_name=F128_STRUCT_NAME)
 
 
+# FLIR types are immutable values, so one shared instance per pointee / struct name suffices.
+_PTR_TYPES: dict[str, FLIRType] = {}
+_STRUCT_TYPES: dict[str, FLIRType] = {}
+
+
 def ptr_to(pointee: str) -> FLIRType:
-    return FLIRType("ptr", pointee=pointee)
+    t = _PTR_TYPES.get(pointee)
+    if t is None:
+        t = _PTR_TYPES[pointee] = FLIRType("ptr", pointee=pointee)
+    return t
 
 
 def struct_type(name: str) -> FLIRType:
-    return FLIRType("struct", struct_name=name)
+    t = _STRUCT_TYPES.get(name)
+    if t is None:
+        t = _STRUCT_TYPES[name] = FLIRType("struct", struct_name=name)
+    return t
 
 
 def ensure_f128_struct(module: "FLIRModule") -> None:
@@ -532,10 +551,14 @@ class FLIRBlock:
         self.instructions: list[FInst] = []
 
     def add(self, inst: FInst) -> Optional[FValue]:
-        if self.is_terminated():
+        instructions = self.instructions
+        if instructions and instructions[-1].opcode in TERMINATOR_OPS:
             raise ValueError(f"FLIR block {self.id} already terminated")
-        self.instructions.append(inst)
-        return inst.result() if inst.has_result() else None
+        instructions.append(inst)
+        result_type = inst.result_type
+        if result_type is not None and result_type.kind != "void":
+            return inst.result()
+        return None
 
     def is_terminated(self) -> bool:
         return bool(self.instructions) and self.instructions[-1].opcode in TERMINATOR_OPS

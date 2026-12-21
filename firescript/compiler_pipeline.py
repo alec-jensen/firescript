@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Optional
 
 from enums import NodeTypes
@@ -10,19 +9,31 @@ from frontend_pipeline import tokenize_and_parse, resolve_imports_and_deferred_i
 from parser import Parser, ASTNode
 from preprocessor import enable_and_insert_drops
 from semantic_analyzer import SemanticAnalyzer
+from utils.type_utils import reset_registries
 
 
-@dataclass
 class CompilerPipeline:
-    source_text: str
-    source_name: str
-    source_path: str
-    parser_instance: Optional[Parser] = None
-    ast: Optional[ASTNode] = None
-    analyzer: Optional[SemanticAnalyzer] = None
+    def __init__(
+        self,
+        source_text: str,
+        source_name: str,
+        source_path: str,
+        parser_instance: Optional[Parser] = None,
+        ast: Optional[ASTNode] = None,
+        analyzer: Optional[SemanticAnalyzer] = None,
+    ):
+        self.source_text = source_text
+        self.source_name = source_name
+        self.source_path = source_path
+        self.parser_instance = parser_instance
+        self.ast = ast
+        self.analyzer = analyzer
 
     def parse(self) -> ASTNode:
         """Run lexer and parser, storing parser state and AST."""
+        # The type registries are process-wide: an earlier compile in this process (`--dir`,
+        # the language server) must not leak its classes into this one.
+        reset_registries()
         self.parser_instance, self.ast, _ = tokenize_and_parse(self.source_text, self.source_name)
         return self.ast
 

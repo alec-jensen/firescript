@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import re
 import struct
-from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -55,31 +54,61 @@ for i, n in enumerate(_names8):
 _XMM = {f"xmm{i}": (i, 128, True) for i in range(16)}
 
 
-@dataclass
-class Reg:
-    num: int
-    size: int
-    is_xmm: bool
+class _Record:
+    """A plain record: equality and repr over `_fields`, like a dataclass.
+
+    Written by hand because importing `dataclasses` (which pulls in
+    `inspect`) costs more at compiler start-up than these classes save.
+    """
+
+    _fields: tuple = ()
+
+    def __eq__(self, other):
+        if other.__class__ is self.__class__:
+            return all(getattr(self, f) == getattr(other, f) for f in self._fields)
+        return NotImplemented
+
+    __hash__ = None
+
+    def __repr__(self):
+        body = ", ".join(f"{f}={getattr(self, f)!r}" for f in self._fields)
+        return f"{self.__class__.__qualname__}({body})"
 
 
-@dataclass
-class Mem:
-    size: Optional[int]          # operand size in bits, or None if unknown
-    base: Optional[int]          # GP register number, or None
-    disp: int = 0
-    rip_label: Optional[str] = None  # RIP-relative target symbol
-    index: Optional[int] = None  # GP register number for base+index addressing
-    scale: int = 1               # 1/2/4/8
+class Reg(_Record):
+    _fields = ("num", "size", "is_xmm")
+
+    def __init__(self, num: int, size: int, is_xmm: bool):
+        self.num = num
+        self.size = size
+        self.is_xmm = is_xmm
 
 
-@dataclass
-class Imm:
-    value: int
+class Mem(_Record):
+    _fields = ("size", "base", "disp", "rip_label", "index", "scale")
+
+    def __init__(self, size: Optional[int], base: Optional[int], disp: int = 0,
+                 rip_label: Optional[str] = None, index: Optional[int] = None, scale: int = 1):
+        self.size = size             # operand size in bits, or None if unknown
+        self.base = base             # GP register number, or None
+        self.disp = disp
+        self.rip_label = rip_label   # RIP-relative target symbol
+        self.index = index           # GP register number for base+index addressing
+        self.scale = scale           # 1/2/4/8
 
 
-@dataclass
-class Sym:
-    name: str                    # jump/call target label
+class Imm(_Record):
+    _fields = ("value",)
+
+    def __init__(self, value: int):
+        self.value = value
+
+
+class Sym(_Record):
+    _fields = ("name",)
+
+    def __init__(self, name: str):
+        self.name = name             # jump/call target label
 
 
 def _parse_reg(tok: str) -> Optional[Reg]:
@@ -95,9 +124,23 @@ def _parse_reg(tok: str) -> Optional[Reg]:
 _PTR_SIZES = {"byte": 8, "word": 16, "dword": 32, "qword": 64}
 
 
+# Pattern strings, matched through re.match (compiled on first use by re's
+# own cache): when every line of a program is already in the encoded-line
+# cache none of these is needed, so nothing is compiled at import time.
+_PTR_PREFIX_RE = r"^(byte|word|dword|qword)\s+ptr\s+(.*)$"
+_BASE_INDEX_RE = (
+    r"^([a-z][a-z0-9]*)\s*\+\s*([a-z][a-z0-9]*)(?:\s*\*\s*(\d+))?\s*"
+    r"([+-]\s*(?:0x[0-9a-fA-F]+|\d+))?$"
+)
+_BASE_DISP_RE = r"^([a-z0-9]+)\s*([+-]\s*(?:0x[0-9a-fA-F]+|\d+))?$"
+_PTR_OPERAND_RE = r"^(byte|word|dword|qword)\s+ptr"
+_NUMERIC_LABEL_REF_RE = r"^\d+[bf]$"
+_IMMEDIATE_RE = r"^-?\d"
+
+
 def _parse_mem(tok: str) -> Optional[Mem]:
     size = None
-    m = re.match(r"^(byte|word|dword|qword)\s+ptr\s+(.*)$", tok)
+    m = re.match(_PTR_PREFIX_RE, tok)
     if m:
         size = _PTR_SIZES[m.group(1)]
         tok = m.group(2).strip()
@@ -110,11 +153,7 @@ def _parse_mem(tok: str) -> Optional[Mem]:
         rest = rest.lstrip("+").strip()
         return Mem(size=size, base=None, rip_label=rest)
     # base + index [* scale] [+/- disp]
-    m = re.match(
-        r"^([a-z][a-z0-9]*)\s*\+\s*([a-z][a-z0-9]*)(?:\s*\*\s*(\d+))?\s*"
-        r"([+-]\s*(?:0x[0-9a-fA-F]+|\d+))?$",
-        inner,
-    )
+    m = re.match(_BASE_INDEX_RE, inner)
     if m:
         base_reg = _parse_reg(m.group(1))
         index_reg = _parse_reg(m.group(2))
@@ -124,7 +163,7 @@ def _parse_mem(tok: str) -> Optional[Mem]:
         disp = int(m.group(4).replace(" ", ""), 0) if m.group(4) else 0
         return Mem(size=size, base=base_reg.num, index=index_reg.num, scale=scale, disp=disp)
     # base [+/- disp]
-    m = re.match(r"^([a-z0-9]+)\s*([+-]\s*(?:0x[0-9a-fA-F]+|\d+))?$", inner)
+    m = re.match(_BASE_DISP_RE, inner)
     if not m:
         raise AssemblerError(f"unsupported memory operand: [{inner}]")
     base_reg = _parse_reg(m.group(1))
@@ -136,16 +175,30 @@ def _parse_mem(tok: str) -> Optional[Mem]:
     return Mem(size=size, base=base_reg.num, disp=disp)
 
 
+# Operand text -> parsed operand. Operands are never mutated once parsed, so
+# one object per distinct spelling is shared by every instruction using it.
+_OPERAND_CACHE: dict = {}
+
+
 def _parse_operand(tok: str):
     tok = tok.strip()
+    cached = _OPERAND_CACHE.get(tok)
+    if cached is not None:
+        return cached
+    operand = _parse_operand_uncached(tok)
+    _OPERAND_CACHE[tok] = operand
+    return operand
+
+
+def _parse_operand_uncached(tok: str):
     r = _parse_reg(tok)
     if r is not None:
         return r
-    if tok.startswith("[") or re.match(r"^(byte|word|dword|qword)\s+ptr", tok):
+    if tok.startswith("[") or re.match(_PTR_OPERAND_RE, tok):
         return _parse_mem(tok)
-    if re.match(r"^\d+[bf]$", tok):  # GAS numeric local label ref (1f / 2b)
+    if re.match(_NUMERIC_LABEL_REF_RE, tok):  # GAS numeric local label ref (1f / 2b)
         return Sym(tok)
-    if re.match(r"^-?\d", tok) or tok.startswith("0x") or tok.startswith("-0x"):
+    if re.match(_IMMEDIATE_RE, tok) or tok.startswith("0x") or tok.startswith("-0x"):
         return Imm(int(tok, 0))
     return Sym(tok)
 
@@ -159,26 +212,32 @@ RIP32 = "rip32"        # RIP-relative disp32 to a data symbol (rdata/bss)
 RIP32_IMPORT = "rip32_import"  # RIP-relative disp32 to an import IAT slot
 
 
-@dataclass
-class Reloc:
-    section: str
-    offset: int          # byte offset of the disp32 field within the section
-    kind: str
-    symbol: str
-    next_ip: int         # section offset just past the instruction (for RIP math)
-    addend: int = 0
+class Reloc(_Record):
+    _fields = ("section", "offset", "kind", "symbol", "next_ip", "addend")
+
+    def __init__(self, section: str, offset: int, kind: str, symbol: str, next_ip: int, addend: int = 0):
+        self.section = section
+        self.offset = offset     # byte offset of the disp32 field within the section
+        self.kind = kind
+        self.symbol = symbol
+        self.next_ip = next_ip   # section offset just past the instruction (for RIP math)
+        self.addend = addend
 
 
-@dataclass
-class ObjectImage:
-    text: bytearray = field(default_factory=bytearray)
-    rdata: bytearray = field(default_factory=bytearray)
-    bss_size: int = 0
-    # symbol name -> (section, offset). section in {"text","rdata","bss"}
-    symbols: dict = field(default_factory=dict)
-    globals: set = field(default_factory=set)
-    relocs: list = field(default_factory=list)
-    import_symbols: set = field(default_factory=set)  # referenced but undefined (kernel32)
+class ObjectImage(_Record):
+    _fields = ("text", "rdata", "bss_size", "symbols", "globals", "relocs", "import_symbols")
+
+    def __init__(self, text=None, rdata=None, bss_size: int = 0, symbols=None, globals=None,
+                 relocs=None, import_symbols=None):
+        self.text: bytearray = bytearray() if text is None else text
+        self.rdata: bytearray = bytearray() if rdata is None else rdata
+        self.bss_size = bss_size
+        # symbol name -> (section, offset). section in {"text","rdata","bss"}
+        self.symbols: dict = {} if symbols is None else symbols
+        self.globals: set = set() if globals is None else globals
+        self.relocs: list = [] if relocs is None else relocs
+        # referenced but undefined (kernel32)
+        self.import_symbols: set = set() if import_symbols is None else import_symbols
 
 
 # ---------------------------------------------------------------------------
@@ -276,6 +335,11 @@ _SSE = {  # name -> (prefix bytes, opcode2, reg_is_dst_for_load)
 _PREFIX_BYTE = {"F3": 0xF3, "F2": 0xF2, "66": 0x66, "NP": None}
 
 
+# mnemonic -> opcode bytes preceding the rel32 field (jmp, jcc, call)
+_REL32_OPCODES = {"jmp": b"\xE9", "call": b"\xE8"}
+_REL32_OPCODES.update({name: bytes((0x0F, op2)) for name, op2 in _JCC.items()})
+
+
 class _Fixup:
     __slots__ = ("offset", "kind", "target", "next_ip")
 
@@ -286,8 +350,53 @@ class _Fixup:
         self.next_ip = next_ip
 
 
+# Instruction line text -> encoded bytes, for instructions whose encoding
+# does not depend on where they are assembled (no label, symbol or import
+# reference). Generated code repeats the same few hundred instruction lines
+# thousands of times, so most lines are encoded once per process.
+_ENCODED_LINE_CACHE: dict[str, bytes] = {}
+
+# The cache is also kept on disk between compiler runs (see build_cache):
+# most lines of any program come from the runtime and the standard library,
+# and so were already encoded by an earlier compile.
+_PERSISTED_LINE_COUNT: Optional[int] = None  # None until the disk copy is read
+_MAX_PERSISTED_LINES = 100_000
+
+
+def _load_persisted_lines() -> None:
+    global _PERSISTED_LINE_COUNT
+    if _PERSISTED_LINE_COUNT is not None:
+        return
+    import build_cache
+
+    persisted = build_cache.load("x86_64_encoded_lines")
+    if isinstance(persisted, dict):
+        for line, encoded in persisted.items():
+            _ENCODED_LINE_CACHE.setdefault(line, encoded)
+        _PERSISTED_LINE_COUNT = len(persisted)
+    else:
+        _PERSISTED_LINE_COUNT = 0
+
+
+def _store_persisted_lines() -> None:
+    global _PERSISTED_LINE_COUNT
+    count = len(_ENCODED_LINE_CACHE)
+    # Rewrite the disk copy only when this run added a meaningful share of
+    # new lines, so the file settles instead of being rewritten every run.
+    if count > _MAX_PERSISTED_LINES or (count - _PERSISTED_LINE_COUNT) * 10 < max(count, 1):
+        return
+    import build_cache
+
+    # Sorted so the file's bytes do not depend on encounter order.
+    build_cache.store("x86_64_encoded_lines", dict(sorted(_ENCODED_LINE_CACHE.items())))
+    _PERSISTED_LINE_COUNT = count
+
+
 def assemble(text: str) -> ObjectImage:
-    return _Assembler(text).run()
+    _load_persisted_lines()
+    obj = _Assembler(text).run()
+    _store_persisted_lines()
+    return obj
 
 
 class _Assembler:
@@ -311,22 +420,36 @@ class _Assembler:
         raise AssemblerError(f"cannot emit bytes into section {self.section}")
 
     def run(self) -> ObjectImage:
+        encoded_line_cache = _ENCODED_LINE_CACHE
+        text = self.text
+        line = self._line
         for raw in self.lines:
-            self._line(raw)
+            # Fast path: an instruction already encoded once (see
+            # _ENCODED_LINE_CACHE; its keys are instruction lines only).
+            cached = encoded_line_cache.get(raw.strip())
+            if cached is not None:
+                text += cached
+            else:
+                line(raw)
         self._resolve_local_fixups()
         self.obj.globals = self.globls
         return self.obj
 
     # -- line dispatch --
     def _line(self, raw: str):
-        line = raw.split("#", 1)[0].strip() if not raw.strip().startswith("#") else ""
-        # keep '#' inside strings: .asciz handled before comment strip
         s = raw.strip()
+        if not s:
+            return
+        # keep '#' inside strings: .asciz handled before comment strip
         if s.startswith(".asciz"):
             self._asciz(s)
             return
-        if not line:
-            return
+        if "#" in s:
+            line = s.split("#", 1)[0].strip() if s[0] != "#" else ""
+            if not line:
+                return
+        else:
+            line = s
         # Labels (including local .L… labels) end with ':' and must be checked
         # before the directive branch, since .L labels also start with '.'.
         if line.endswith(":"):
@@ -408,8 +531,37 @@ class _Assembler:
 
     # -- instruction encoding --
     def _instruction(self, line: str):
+        cached = _ENCODED_LINE_CACHE.get(line)
+        if cached is not None:
+            self.text += cached
+            return
+        obj = self.obj
         parts = line.split(None, 1)
         mnem = parts[0]
+        # Fast path: a jump or call to a named code label, by far the most
+        # common instruction that cannot come from the encoded-line cache.
+        # Emits exactly what _branch/_call below emit for a Sym operand.
+        opcode = _REL32_OPCODES.get(mnem)
+        if opcode is not None and len(parts) == 2:
+            target = parts[1]
+            first = target[0]
+            if (
+                (first == "." or first == "_" or first.isalpha())
+                and target.isascii()
+                and " " not in target and "," not in target and "\t" not in target
+                and target not in _GP and target not in _XMM
+                and (mnem != "call" or target.startswith("fsf_") or target.startswith("fs_rt_")
+                     or target == "firescript_entry")
+            ):
+                text = self.text
+                text += opcode
+                off = len(text)
+                text += b"\x00\x00\x00\x00"
+                self.fixups.append(_Fixup(off, "rel32", target, off + 4))
+                return
+        context_before = (
+            len(self.fixups), len(self.numeric_fixups), len(obj.relocs), len(obj.import_symbols),
+        )
         ops = [o.strip() for o in parts[1].split(",")] if len(parts) > 1 else []
         operands = [_parse_operand(o) for o in ops]
         start = len(self.text)
@@ -421,6 +573,12 @@ class _Assembler:
             raise AssemblerError(f"failed to encode '{line}': {e}") from e
         if len(self.text) == start and mnem not in ("nop",):
             raise AssemblerError(f"no bytes emitted for '{line}'")
+        if context_before == (
+            len(self.fixups), len(self.numeric_fixups), len(obj.relocs), len(obj.import_symbols),
+        ):
+            # No fixup, relocation or import was recorded, so the bytes are a
+            # pure function of the line text and can be replayed verbatim.
+            _ENCODED_LINE_CACHE[line] = bytes(self.text[start:])
 
     def _emit(self, *bytes_):
         for b in bytes_:
@@ -543,7 +701,7 @@ class _Assembler:
         off = len(self.text)
         self._emit(b"\x00\x00\x00\x00")
         next_ip = len(self.text)
-        if re.match(r"^\d+[bf]$", name):
+        if name[-1:] in "bf" and re.match(_NUMERIC_LABEL_REF_RE, name):
             num = int(name[:-1]); direction = name[-1]
             self.numeric_fixups.append((off, num, direction, next_ip))
         else:

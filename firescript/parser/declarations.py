@@ -3,6 +3,7 @@ import logging
 from typing import Optional
 
 from enums import NodeTypes, CompilerDirective
+from .base import NestingLimitExceeded
 from .ast_node import ASTNode
 from .type_system import TypeSystemMixin
 from builtin_interfaces import BUILTIN_INTERFACE_NAMES
@@ -1014,6 +1015,26 @@ class DeclarationsMixin(TypeSystemMixin):
 
     def parse(self):
         logging.debug("Parsing tokens...")
+        try:
+            self._parse_top_level()
+        except NestingLimitExceeded:
+            self.ast.children = []
+            return self.ast
+        if self._exceeds_ast_depth(self.ast):
+            self.ast.children = []
+            return self.ast
+
+        logging.debug("Resolving variable types...")
+        self.withdraw_imported_classes()
+        self.resolve_variable_types(self.ast)
+        logging.debug("Variable type resolution finished.")
+
+        # Perform type checking after resolving types
+        self.type_check()
+
+        return self.ast
+
+    def _parse_top_level(self):
         # Top-level: parse until all tokens are consumed.
         while self.current_token:
             # Skip comments and empty lines represented by certain tokens
@@ -1238,16 +1259,6 @@ class DeclarationsMixin(TypeSystemMixin):
                             and self.current_token.type == "SEMICOLON"
                         ):
                             self.consume("SEMICOLON")
-
-        logging.debug("Resolving variable types...")
-        self.withdraw_imported_classes()
-        self.resolve_variable_types(self.ast)
-        logging.debug("Variable type resolution finished.")
-
-        # Perform type checking after resolving types
-        self.type_check()
-
-        return self.ast
 
     def _parse_optional_alias(self) -> Optional[str]:
         """Parse an optional 'as <identifier>' alias clause.

@@ -17,7 +17,6 @@ backend maps them onto the runtime implementation.
 from __future__ import annotations
 
 import logging
-from fractions import Fraction
 from typing import Optional
 
 
@@ -32,6 +31,8 @@ def _decimal_to_f128_bits(text: str) -> tuple[int, int]:
       hi_bits = (sign << 63) | (exponent << 48) | (significand bits [111:64])
                                                     (bytes 8..15)
     """
+    from fractions import Fraction  # deferred: only float128 literals need it
+
     # Normalize the text: strip the f128 suffix if present, handle sign.
     s = text.strip()
     # Strip any trailing type suffix (f128, etc.)
@@ -155,6 +156,8 @@ def _decimal_to_f128_bits(text: str) -> tuple[int, int]:
 
 def _round_half_even(x: Fraction) -> int:
     """Round x to the nearest integer, with ties going to even (round-half-even)."""
+    from fractions import Fraction  # deferred: only float128 literals need it
+
     floor_x = int(x)
     frac_part = x - floor_x
     half = Fraction(1, 2)
@@ -333,15 +336,21 @@ _ARITH_NAMES = {
 }
 
 
+_SANITIZED: dict[str, str] = {}
+
+
 def sanitize(name: str) -> str:
-    return (
-        name.replace(".", "__")
-        .replace("<", "_")
-        .replace(">", "")
-        .replace(",", "_")
-        .replace(" ", "")
-        .replace("[]", "_arr")
-    )
+    result = _SANITIZED.get(name)
+    if result is None:
+        result = _SANITIZED[name] = (
+            name.replace(".", "__")
+            .replace("<", "_")
+            .replace(">", "")
+            .replace(",", "_")
+            .replace(" ", "")
+            .replace("[]", "_arr")
+        )
+    return result
 
 
 def mangle_mono(base: str, type_args: list[str]) -> str:
@@ -408,10 +417,73 @@ class _FuncCtx:
         return self.block.add(inst)
 
 
+# FIR instruction class -> name of the FIRToFLIRLowering method that lowers it (dispatched on
+# type(inst) in lower_inst; the remaining instructions are lowered inline there).
+_INST_LOWERERS = {
+    ArrayLiteralInst: "lower_array_literal",
+    ArrayAllocInst: "lower_array_alloc",
+    ArrayCopyInst: "lower_array_copy",
+    BinaryOpInst: "lower_binary",
+    UnaryOpInst: "lower_unary",
+    CastInst: "lower_cast",
+    AllocateInst: "lower_allocate",
+    ConstructVariantInst: "lower_construct_variant",
+    ExtractTagInst: "lower_extract_tag",
+    ExtractPayloadFieldInst: "lower_extract_payload_field",
+    LoadFieldInst: "lower_load_field",
+    StoreFieldInst: "lower_store_field",
+    IndexArrayInst: "lower_index_array",
+    StoreArrayInst: "lower_store_array",
+    DeclareLocalInst: "lower_declare_local",
+    LoadVarInst: "lower_load_var",
+    CopyInst: "lower_copy",
+    DropInst: "lower_drop",
+    CallInst: "lower_call",
+    MethodCallInst: "lower_method_call",
+    GenNextInst: "lower_gen_next",
+    GenValueInst: "lower_gen_value",
+    YieldInst: "lower_yield",
+}
+
+
+class _FunctionTable(dict):
+    """FIR function name -> FIRFunction: the program's own functions, backed by
+    a lazily materialized runtime module for every name the program does not
+    define itself. Supports lookup only (`in`, `[]`, `.get`), not iteration
+    over the runtime's functions."""
+
+    def __init__(self, functions: dict, runtime_module):
+        super().__init__(functions)
+        self._runtime_module = runtime_module
+
+    def __missing__(self, name):
+        func = self._runtime_module.function(name)
+        if func is None:
+            raise KeyError(name)
+        self[name] = func
+        return func
+
+    def __contains__(self, name) -> bool:
+        return dict.__contains__(self, name) or self._runtime_module.has_function(name)
+
+    def get(self, name, default=None):
+        try:
+            return self[name]
+        except KeyError:
+            return default
+
+
 class FIRToFLIRLowering:
-    def __init__(self, fir_module: FIRModule, runtime_module: Optional[FIRModule] = None):
+    def __init__(
+        self,
+        fir_module: FIRModule,
+        runtime_module: Optional[FIRModule] = None,
+        memcheck: bool = False,
+    ):
+        self.memcheck = memcheck  # runtime_module must include std/internal/memcheck/
         self.fir = fir_module
         self.flir = FLIRModule(fir_module.name)
+        self._inst_handlers = {c: getattr(self, n) for c, n in _INST_LOWERERS.items()}
 
         self.typedefs: dict[str, TypeDef] = {t.name: t for t in fir_module.types}
         self.global_consts: dict[str, str] = {
@@ -437,8 +509,13 @@ class FIRToFLIRLowering:
         if runtime_module is not None:
             # The firescript-implemented runtime: functions become callable
             # targets for fs_rt_* routing but stay out of the user's FIR dump.
-            for func in runtime_module.functions:
-                self.fir_funcs.setdefault(func.name, func)
+            if hasattr(runtime_module, "has_function"):
+                # A lazily materialized runtime (runtime_module.py): its
+                # functions are fetched by name on first use.
+                self.fir_funcs = _FunctionTable(self.fir_funcs, runtime_module)
+            else:
+                for func in runtime_module.functions:
+                    self.fir_funcs.setdefault(func.name, func)
             for type_def in runtime_module.types:
                 self.typedefs.setdefault(type_def.name, type_def)
         # (fir name, tuple(type_args)) -> lowered name; also marks enqueued work
@@ -488,6 +565,8 @@ class FIRToFLIRLowering:
         return args
 
     def subst(self, type_str: str, type_map: dict[str, str]) -> str:
+        if not type_map or not type_str:
+            return type_str  # nothing to substitute (as substitute_type)
         return substitute_type(type_str, type_map)
 
     def _ensure_f128(self) -> FLIRType:
@@ -497,13 +576,14 @@ class FIRToFLIRLowering:
 
     def lower_type(self, t: FIRType, type_map: dict[str, str]) -> FLIRType:
         if isinstance(t, SimpleType):
-            name = self.subst(t.name, type_map)
-            if name.endswith("[]"):
-                return PTR
-            if name in _SCALARS:
+            name = self.subst(t.name, type_map) if type_map else t.name
+            scalar = _SCALARS.get(name)
+            if scalar is not None:
                 if name == "float128":
                     return self._ensure_f128()
-                return _SCALARS[name]
+                return scalar
+            if name.endswith("[]"):
+                return PTR
             if name == "string":
                 return ptr_to("i8")
             if name == "null":
@@ -870,14 +950,15 @@ class FIRToFLIRLowering:
     def _passes_by_address(lowered: FLIRType) -> bool:
         """A `&mut` parameter whose value is not already a pointer (an inline class struct or a
         primitive) is passed by address, so the callee's changes reach the caller's value. (A
-        read-only `&` borrow of such a value is passed by value: nothing can change it meanwhile.)"""
+        read-only `&` borrow of such a value is passed by value: nothing can change it meanwhile.)
+        A `string` is immutable and can only be changed by replacing it, so it goes by address too."""
         return lowered.kind not in ("ptr", "void")
 
     def _borrowed_value_params(
         self, fir_func: FIRFunction, type_map: dict[str, str]
     ) -> list[tuple[int, str, FLIRType, bool]]:
         """(index, name, lowered type, mutable) of each `&mut` by-address parameter."""
-        if fir_func.is_generator:
+        if fir_func.is_generator or "borrow_mut" not in fir_func.param_modes:
             return []
         result = []
         for i, ((pname, ptype), mode) in enumerate(zip(fir_func.params, fir_func.param_modes)):
@@ -886,7 +967,7 @@ class FIRToFLIRLowering:
             if isinstance(ptype, ArrayType) or self._generic_array_param_elem(ptype, type_map) is not None:
                 continue
             lowered = self.lower_type(ptype, type_map)
-            if self._passes_by_address(lowered):
+            if self._passes_by_address(lowered) or self.render_concrete(ptype, type_map) == "string":
                 result.append((i, pname, lowered, mode == "borrow_mut"))
         return result
 
@@ -1498,6 +1579,10 @@ class FIRToFLIRLowering:
     # ------------------------------------------------------------------
 
     def lower_inst(self, inst: Instruction, ctx: _FuncCtx) -> None:
+        handler = self._inst_handlers.get(type(inst))
+        if handler is not None:
+            handler(inst, ctx)
+            return
         if isinstance(inst, IntLiteralInst):
             self.set_val(inst, ctx.emit(ConstInt(inst.text, self.lower_type(inst.result_type, ctx.type_map))), ctx)
             return
@@ -1535,54 +1620,6 @@ class FIRToFLIRLowering:
             zero = self._zero_value(lowered_type, ctx)
             self.set_val(inst, zero if zero is not None else ctx.emit(ConstNull()), ctx)
             return
-        if isinstance(inst, ArrayLiteralInst):
-            self.lower_array_literal(inst, ctx)
-            return
-        if isinstance(inst, ArrayAllocInst):
-            self.lower_array_alloc(inst, ctx)
-            return
-        if isinstance(inst, ArrayCopyInst):
-            self.lower_array_copy(inst, ctx)
-            return
-        if isinstance(inst, BinaryOpInst):
-            self.lower_binary(inst, ctx)
-            return
-        if isinstance(inst, UnaryOpInst):
-            self.lower_unary(inst, ctx)
-            return
-        if isinstance(inst, CastInst):
-            self.lower_cast(inst, ctx)
-            return
-        if isinstance(inst, AllocateInst):
-            self.lower_allocate(inst, ctx)
-            return
-        if isinstance(inst, ConstructVariantInst):
-            self.lower_construct_variant(inst, ctx)
-            return
-        if isinstance(inst, ExtractTagInst):
-            self.lower_extract_tag(inst, ctx)
-            return
-        if isinstance(inst, ExtractPayloadFieldInst):
-            self.lower_extract_payload_field(inst, ctx)
-            return
-        if isinstance(inst, LoadFieldInst):
-            self.lower_load_field(inst, ctx)
-            return
-        if isinstance(inst, StoreFieldInst):
-            self.lower_store_field(inst, ctx)
-            return
-        if isinstance(inst, IndexArrayInst):
-            self.lower_index_array(inst, ctx)
-            return
-        if isinstance(inst, StoreArrayInst):
-            self.lower_store_array(inst, ctx)
-            return
-        if isinstance(inst, DeclareLocalInst):
-            self.lower_declare_local(inst, ctx)
-            return
-        if isinstance(inst, LoadVarInst):
-            self.lower_load_var(inst, ctx)
-            return
         if isinstance(inst, StoreVarInst):
             value = self.val(inst.operands[0], ctx)
             value = self._dup_if_literal_string(inst.operands[0], value, ctx)
@@ -1595,7 +1632,13 @@ class FIRToFLIRLowering:
                     return
                 ctx.emit(GlobalStore(self.global_vars[inst.name], value))
                 return
+            # An array replaced by one of a different length takes its length along.
+            length = None
+            if ctx.array_lens.get(inst.name) == ("slot", f"{inst.name}_len"):
+                length = self._array_length_value(inst.operands[0], ctx)
             self.var_store(inst.name, value, ctx, inst.operands[0])
+            if length is not None:
+                self.var_store(f"{inst.name}_len", length, ctx)
             return
         if isinstance(inst, MoveInst):
             operand = inst.operands[0]
@@ -1610,30 +1653,9 @@ class FIRToFLIRLowering:
         if isinstance(inst, BorrowInst):
             self.set_val(inst, self.val(inst.operands[0], ctx), ctx)
             return
-        if isinstance(inst, CopyInst):
-            self.lower_copy(inst, ctx)
-            return
-        if isinstance(inst, DropInst):
-            self.lower_drop(inst, ctx)
-            return
-        if isinstance(inst, CallInst):
-            self.lower_call(inst, ctx)
-            return
-        if isinstance(inst, MethodCallInst):
-            self.lower_method_call(inst, ctx)
-            return
         if isinstance(inst, GenNewInst):
             # Deferred: the following DeclareLocal materializes the frame
             # slot and the init call (lower_gen_new_local).
-            return
-        if isinstance(inst, GenNextInst):
-            self.lower_gen_next(inst, ctx)
-            return
-        if isinstance(inst, GenValueInst):
-            self.lower_gen_value(inst, ctx)
-            return
-        if isinstance(inst, YieldInst):
-            self.lower_yield(inst, ctx)
             return
         raise LoweringError(f"cannot lower FIR instruction {inst.opcode}")
 
@@ -2731,6 +2753,13 @@ class FIRToFLIRLowering:
                     self.ensure_slot(len_name, I32, ctx)
                     self.var_store(len_name, ctx.call_lens[id(init.instruction)], ctx)
                     ctx.array_lens[inst.name] = ("slot", len_name)
+                meta = ctx.array_lens.get(inst.name)
+                len_name = f"{inst.name}_len"
+                if meta and meta[0] == "slot" and meta[1] != len_name and ctx.frame_struct is None:
+                    # Its own length slot: a later assignment must not change the source's.
+                    self.ensure_slot(len_name, I32, ctx)
+                    self.var_store(len_name, self.var_load(meta[1], I32, ctx), ctx)
+                    ctx.array_lens[inst.name] = ("slot", len_name)
 
         if inst.operands:
             value = self.val(inst.operands[0], ctx)
@@ -3649,6 +3678,12 @@ class FIRToFLIRLowering:
     # selected per-target instead of hardcoded to platforms.windows.
     _WIN_EXTERNS = WINDOWS_RUNTIME_EXTERNS
 
+    # --memcheck: heap intrinsics and the std/internal/memcheck/ functions they become.
+    _MEMCHECK_HEAP_CALLS = {
+        "win_heap_alloc": "rt_mc_heap_alloc",
+        "win_heap_free": "rt_mc_heap_free",
+    }
+
     _MEM_OPS = {
         "mem_load_u8": (U8, "load"),
         "mem_store_u8": (U8, "store"),
@@ -3726,11 +3761,15 @@ class FIRToFLIRLowering:
             return True
         if name in self._WIN_EXTERNS:
             symbol, ret_type, param_types = self._WIN_EXTERNS[name]
-            self.flir.externs.setdefault(symbol, ("kernel32.dll", ret_type, param_types))
             converted = []
             for arg, ptype in zip(args, param_types):
                 from_type = arg.value_type if arg.value_type is not None else ptype
                 converted.append(self._cvt_to(arg, from_type, ptype, ctx))
+            replacement = self._MEMCHECK_HEAP_CALLS.get(name) if self.memcheck else None
+            if replacement and ctx.func.name not in self._MEMCHECK_HEAP_CALLS.values():
+                symbol = self.request_function(replacement, [])
+            else:
+                self.flir.externs.setdefault(symbol, ("kernel32.dll", ret_type, param_types))
             result = ctx.emit(Call(symbol, converted, ret_type))
             if result is not None:
                 self.set_val(inst, result, ctx)

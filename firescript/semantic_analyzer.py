@@ -12,9 +12,11 @@ from builtin_interfaces import get_builtin_interfaces
 from enums import NodeTypes
 from parser import ASTNode
 from nullability import NullabilityChecker
-from member_visibility import VisibilityMixin
+from member_visibility import VisibilityMixin, VISIBILITY_CHECKED_NODES
 from interface_conformance import ConformanceMixin
 from interface_bounds import BoundsMixin
+from match_borrows import MatchBorrowMixin
+from merged_checks import MergedChecksMixin, TEXT_CONVERSION_NODES, VOID_OPERAND_NODES
 from ownership_hooks import OwnershipHooksMixin
 from errors import InvalidMoveOperandError, UseAfterMoveError
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
@@ -65,7 +67,7 @@ class BorrowInfo:
         self.scope_depth = scope_depth
 
 
-class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, OwnershipHooksMixin):
+class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, OwnershipHooksMixin, MatchBorrowMixin, MergedChecksMixin):
     """
     Performs semantic analysis for ownership and borrowing.
     
@@ -133,6 +135,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         self.callable_stack: List[Tuple[Optional[str], Set[str], bool]] = []
         # Parallel to callable_stack: the borrowed parameters declared `&mut`
         # (a plain `&` parameter is a read-only view).
+        self._loop_exits: list = []
         self._mutable_borrow_stack: List[Set[str]] = []
 
         # Free generic functions being analyzed (None for a class method); see interface_bounds.py.
@@ -272,7 +275,15 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 return f"{binding.var_type}[]" if binding.is_array else binding.var_type
             return None
         rt = getattr(node, "return_type", None)
-        return rt if isinstance(rt, str) and rt else None
+        if isinstance(rt, str) and rt:
+            return rt
+        if node.node_type in (NodeTypes.EQUALITY_EXPRESSION, NodeTypes.RELATIONAL_EXPRESSION):
+            return "bool"
+        if node.node_type == NodeTypes.BINARY_EXPRESSION and len(node.children) == 2:
+            return "bool" if node.name in ("&&", "||") else self._type_of(node.children[0])
+        if node.node_type in (NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL):
+            return self._deferred_call_type(node)
+        return None
 
     @staticmethod
     def _split_type_args(type_str: str) -> Tuple[str, List[str]]:
@@ -391,19 +402,42 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         for child in node.children or []:
             self._resolve_deferred_generic_calls(child)
 
+    def _unify_type(self, pattern: str, actual: str, tparams: List[str], mapping: Dict[str, str]) -> bool:
+        """Bind the type parameters in `pattern` (`ArrayList<T>`) to those parts of `actual`."""
+        if pattern in tparams:
+            return mapping.setdefault(pattern, actual) == actual
+        base, args = self._split_type_args(pattern)
+        actual_base, actual_args = self._split_type_args(actual)
+        if args and base == actual_base and len(args) == len(actual_args):
+            return all(self._unify_type(p, a, tparams, mapping) for p, a in zip(args, actual_args))
+        return True  # nothing to learn; a mismatch is reported by the argument checks
+
     def _deferred_call_type(self, node: Optional[ASTNode]) -> Optional[str]:
         """The type a call into another module produces, from the callee's
         declared return type with type arguments substituted; None when the
         callee, a type argument or the receiver cannot be resolved."""
         if node is None:
             return None
+        if node.node_type == NodeTypes.TYPE_METHOD_CALL:
+            type_str = getattr(node, "class_name", None) or ""
+            base, targs = self._split_type_args(type_str)
+            targs = targs or list(getattr(node, "type_args", None) or [])
+            cdef = self.class_defs.get(base)
+            mdef = self.method_defs.get((base, node.name))
+            ret = getattr(mdef, "return_type", None)
+            cparams = list(getattr(cdef, "type_params", None) or [])
+            if not ret or len(cparams) != len(targs):
+                return None
+            return substitute_type(ret, dict(zip(cparams, targs)))
         if node.node_type == NodeTypes.FUNCTION_CALL:
             fdef = self.function_defs.get(node.name)
             if fdef is None:
-                # Only an explicit instantiation (`Box<int32>(1)`): a bare
-                # generic constructor's type arguments are inferred later.
+                # A constructor. A bare generic one's type arguments are inferred later.
                 base = node.name.split("<", 1)[0]
-                return node.name if "<" in node.name and base in self.class_defs else None
+                cdef = self.class_defs.get(base)
+                if cdef is None or ("<" not in node.name and getattr(cdef, "type_params", None)):
+                    return None
+                return node.name
             ret = fdef.return_type
             if not ret:
                 return None
@@ -415,21 +449,21 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 mapping: Dict[str, str] = {}
                 params = [c for c in fdef.children if c.node_type == NodeTypes.PARAMETER]
                 for param, arg in zip(params, node.children):
-                    if param.var_type not in tparams:
+                    if not set(re.findall(r"\w+", param.var_type or "")) & set(tparams):
                         continue
                     actual = self._type_of(arg)
                     if actual is None:
                         return None
                     if param.is_array and actual.endswith("[]"):
                         actual = actual[:-2]
-                    if mapping.setdefault(param.var_type, actual) != actual:
+                    if not self._unify_type(param.var_type, actual, tparams, mapping):
                         return None
                 if any(tp not in mapping for tp in tparams):
                     return None
                 targs = [mapping[tp] for tp in tparams]
             return substitute_type(ret, dict(zip(tparams, targs)))
         if node.node_type == NodeTypes.METHOD_CALL and node.children:
-            receiver_type = self._type_of(node.children[0]) or self._deferred_call_type(node.children[0])
+            receiver_type = self._type_of(node.children[0])
             if receiver_type is None or receiver_type.endswith("[]"):
                 return None
             base, targs = self._split_type_args(receiver_type)
@@ -453,7 +487,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         init = node.children[0] if node.children else None
         if (
             init is None
-            or init.node_type not in (NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL)
+            or init.node_type not in (
+                NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL, NodeTypes.TYPE_METHOD_CALL
+            )
         ):
             return
         actual = self._deferred_call_type(init)
@@ -473,10 +509,20 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             )
 
     def _enclosing_type_params(self) -> Set[str]:
-        """Every type parameter name declared by a function or class here."""
+        """Every type parameter name declared by a function or class here.
+
+        Computed once per set of definitions (they are all collected before
+        any check runs) rather than on every call: the checks that ask are
+        per-node, so recomputing made analysis quadratic in program size.
+        Callers must not modify the returned set."""
+        key = (len(self.function_defs), len(self.class_defs))
+        cached = getattr(self, "_enclosing_type_params_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
         params: Set[str] = set()
         for d in [*self.function_defs.values(), *self.class_defs.values()]:
             params |= set(getattr(d, "type_params", []) or [])
+        self._enclosing_type_params_cache = (key, params)
         return params
 
     def _is_known_callee(self, name: str) -> bool:
@@ -882,7 +928,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             if sig is None or i >= len(sig):
                 continue
 
-            _, _, _, param_is_borrowed = sig[i]
+            _, param_type, param_is_array, param_is_borrowed = sig[i]
+            if arg.node_type == NodeTypes.ARRAY_LITERAL and not arg.children:
+                if param_is_array:
+                    arg.element_type = param_type
+                elif param_type not in self._enclosing_type_params():
+                    self._invalid_type(f"An empty array literal cannot be passed as {param_type}", arg)
             if param_is_borrowed and getattr(arg, "is_explicit_move", False):
                 self.report_error(
                     SemanticError(
@@ -1104,33 +1155,85 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         }
     )
 
-    def _always_exits_loop(self, node: Optional[ASTNode]) -> bool:
-        """True if every path through `node` leaves the enclosing loop for
-        good (`break` or `return`), so nothing moved in it is seen again."""
-        if node is None:
-            return False
-        if node.node_type in (NodeTypes.BREAK_STATEMENT, NodeTypes.RETURN_STATEMENT):
-            return True
-        if node.node_type == NodeTypes.SCOPE:
-            return any(self._always_exits_loop(c) for c in node.children)
-        if node.node_type == NodeTypes.IF_STATEMENT and len(node.children) > 2:
-            return self._always_exits_loop(node.children[1]) and self._always_exits_loop(node.children[2])
-        return False
+    def _merge_snapshots(
+        self, snapshots: List[Dict[BindingInfo, OwnershipState]]
+    ) -> Dict[BindingInfo, OwnershipState]:
+        merged: Dict[BindingInfo, OwnershipState] = {}
+        for snapshot in snapshots:
+            for binding, state in snapshot.items():
+                merged[binding] = self._merge_state_pair(merged[binding], state) if binding in merged else state
+        return merged
+
+    def _analyze_loop(
+        self,
+        body: Optional[ASTNode],
+        increment: Optional[ASTNode] = None,
+        endless: bool = False,
+        fresh_each_iteration: Optional[ASTNode] = None,
+    ) -> None:
+        base = self._snapshot_binding_states()
+        breaks: List[Dict[BindingInfo, OwnershipState]] = []
+        continues: List[Dict[BindingInfo, OwnershipState]] = []
+        self._loop_exits.append((breaks, continues))
+        if body is not None:
+            self._analyze_node(body)
+        self._loop_exits.pop()
+        back = list(continues)
+        if not self._definitely_terminates(body):
+            back.append(self._snapshot_binding_states())
+        if back:
+            self._restore_binding_states(self._merge_snapshots(back))
+            if increment is not None:
+                self._analyze_node(increment)
+            back = [self._snapshot_binding_states()]
+            self._check_loop_carried_moves(base, back[0], fresh_each_iteration)
+        exits = breaks + ([] if endless else [self._merge_snapshots([base] + back)])
+        self._restore_binding_states(base)
+        if not exits:
+            return
+        self._restore_binding_states(
+            {b: s for b, s in self._merge_snapshots(exits).items() if b in base}
+        )
+        if breaks:
+            if fresh_each_iteration is not None:
+                base = {
+                    b: s for b, s in base.items() if b.declaration_node is not fresh_each_iteration
+                }
+            self._check_exit_moves(base, exits)
+
+    def _check_exit_moves(
+        self,
+        base: Dict[BindingInfo, OwnershipState],
+        exits: List[Dict[BindingInfo, OwnershipState]],
+    ) -> None:
+        """Without drop flags, a value must be moved on every way out of a loop or on none."""
+        for binding, before in base.items():
+            if before != OwnershipState.VALID or binding.move_node is None:
+                continue
+            if not is_owned(binding.var_type, binding.is_array):
+                continue
+            states = {snapshot.get(binding, before) for snapshot in exits}
+            if OwnershipState.VALID in states and len(states) > 1:
+                self.report_error(
+                    UseAfterMoveError(
+                        detail=(
+                            f"Use-after-move error: variable '{binding.name}' is moved on a path that "
+                            f"leaves the loop with 'break', but not on the loop's other exits"
+                        ),
+                        source_file=self.source_file,
+                    ),
+                    binding.move_node,
+                )
 
     def _check_loop_carried_moves(
         self,
         before: Dict[BindingInfo, OwnershipState],
         after: Dict[BindingInfo, OwnershipState],
-        body: Optional[ASTNode],
         fresh_each_iteration: Optional[ASTNode] = None,
     ) -> None:
-        """A variable declared outside a loop that the loop body moves is
-        moved again (use-after-move) on the next iteration, unless the body
-        always leaves the loop right after. A for-in loop variable
-        (`fresh_each_iteration`, its declaration) is a new value every
-        iteration and may be moved freely."""
-        if self._always_exits_loop(body):
-            return
+        """A variable declared outside a loop that is still moved when the loop goes round
+        again is used after the move. A for-in loop variable (`fresh_each_iteration`, its
+        declaration) is a new value every iteration and may be moved freely."""
         for binding, state_before in before.items():
             if state_before != OwnershipState.VALID:
                 continue
@@ -1342,13 +1445,43 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
     def _analyze_node(self, node: ASTNode) -> None:
         """Recursively analyze a node and its children."""
+        nt = node.node_type
+        if nt in VOID_OPERAND_NODES:
+            self._check_void_operands(node)
+        if nt in TEXT_CONVERSION_NODES:
+            self._check_text_conversion(node)
+        if nt in (NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL):
+            self._check_call_aliasing(node)
+        if nt in (
+            NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL, NodeTypes.TYPE_METHOD_CALL
+        ) and node.name != "__drop":
+            self._check_callee_class(node)
+        if nt == NodeTypes.ENUM_VARIANT_CONSTRUCT:
+            self._check_variant_payload(node)
+        if nt == NodeTypes.FIELD_ACCESS:
+            self._check_field_exists(node)
+        if nt == NodeTypes.METHOD_CALL:
+            self._check_constructor_on_value(node)
+        if nt == NodeTypes.RETURN_STATEMENT and node.children:
+            self._check_return_type(node.children[0])
+        if nt in (NodeTypes.VARIABLE_DECLARATION, NodeTypes.PARAMETER):
+            self._check_type_arity(node.var_type, node)
+        if nt in (NodeTypes.VARIABLE_ASSIGNMENT, NodeTypes.COMPOUND_ASSIGNMENT):
+            self._check_mut_borrow_reassignment(node)
+        if nt in (NodeTypes.ROOT, NodeTypes.SCOPE):
+            self._check_stored_generators(node.children)
+        if nt in (NodeTypes.BREAK_STATEMENT, NodeTypes.CONTINUE_STATEMENT) and self._loop_exits:
+            breaks, continues = self._loop_exits[-1]
+            target = breaks if nt == NodeTypes.BREAK_STATEMENT else continues
+            target.append(self._snapshot_binding_states())
         if node is None:
             return
 
-        self._check_member_visibility(node)
+        if nt in VISIBILITY_CHECKED_NODES:
+            self._check_member_visibility(node)
         
         # Variable declaration: register binding and check for moves in initializer
-        if node.node_type == NodeTypes.VARIABLE_DECLARATION:
+        if nt == NodeTypes.VARIABLE_DECLARATION:
             # `Type b = a;` copies a (a `move a` initializer was marked moved when analyzed).
             for child in node.children:
                 self._analyze_node(child)
@@ -1369,19 +1502,19 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             self._register_binding(node.name, node.var_type, node.is_array, node)
         
         # Array literal: every element naming a place is copied into the array
-        elif node.node_type == NodeTypes.ARRAY_LITERAL:
+        elif nt == NodeTypes.ARRAY_LITERAL:
             for child in node.children:
                 self._analyze_node(child)
             for child in node.children:
                 self._check_implicit_copy(child)
 
         # `this.super(...)`: by-value arguments of the base constructor are copied
-        elif node.node_type == NodeTypes.SUPER_CALL:
+        elif nt == NodeTypes.SUPER_CALL:
             sig = self._constructor_signature(getattr(node, "super_class", None) or "", node.children)
             self._analyze_call_args_with_signature(node.children, sig, node)
 
         # Variable assignment: check for Owned type reassignment (drop old value)
-        elif node.node_type == NodeTypes.VARIABLE_ASSIGNMENT:
+        elif nt == NodeTypes.VARIABLE_ASSIGNMENT:
             # Assigning to a moved variable is allowed: it gets a new value (value.move.4).
             if node.name == "this":
                 self.report_error(
@@ -1425,7 +1558,8 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 pass
         
         # Identifier use: check for use-after-move unless we're in a move RHS context
-        elif node.node_type == NodeTypes.IDENTIFIER:
+        elif nt == NodeTypes.IDENTIFIER:
+            self._check_name_used_as_value(node)
             self._check_use_after_move(node.name, node)
             if getattr(node, "is_explicit_move", False):
                 self._analyze_explicit_move(node)
@@ -1435,7 +1569,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 binding.last_use_node = node
         
         # Function call: check parameter passing semantics
-        elif node.node_type == NodeTypes.FUNCTION_CALL:
+        elif nt == NodeTypes.FUNCTION_CALL:
             # Special case: drop() calls are auto-inserted by preprocessor
             # We'll filter out invalid drops later, so don't check use-after-move here
             if node.name == "__drop":
@@ -1457,7 +1591,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._analyze_call_args_with_signature(node.children, func_sig, node)
 
         # Method call: check parameter passing semantics for class methods
-        elif node.node_type == NodeTypes.METHOD_CALL:
+        elif nt == NodeTypes.METHOD_CALL:
             if not node.children:
                 return
 
@@ -1547,7 +1681,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             self._analyze_call_args_with_signature(args, method_sig, node)
 
         # Type-level method call (constructor/static-like): Type.method(args)
-        elif node.node_type == NodeTypes.TYPE_METHOD_CALL:
+        elif nt == NodeTypes.TYPE_METHOD_CALL:
             class_name = getattr(node, "class_name", None)
             method_name = node.name
             sig = None
@@ -1591,7 +1725,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         # `"x" + read_result.result_status()` (string + int32, no cast)
         # reached AST->FIR unchecked and only surfaced as an internal FIR
         # verifier error.
-        elif node.node_type == NodeTypes.BINARY_EXPRESSION:
+        elif nt == NodeTypes.BINARY_EXPRESSION:
             for child in node.children:
                 self._analyze_node(child)
             if (
@@ -1602,19 +1736,19 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._recheck_binary_expression_types(node)
 
         # Java-like constructor call: new Type(args)
-        elif node.node_type == NodeTypes.CONSTRUCTOR_CALL:
+        elif nt == NodeTypes.CONSTRUCTOR_CALL:
             sig = self._constructor_signature(node.name, node.children)
             self._analyze_call_args_with_signature(node.children, sig, node)
 
         # Enum variant construction: EnumName.Variant(args). Payload fields
         # are always owned by value (no borrow syntax for them), so every
         # argument is unconditionally moved into the payload.
-        elif node.node_type == NodeTypes.ENUM_VARIANT_CONSTRUCT:
+        elif nt == NodeTypes.ENUM_VARIANT_CONSTRUCT:
             sig = [("", "", False, False) for _ in node.children]
             self._analyze_call_args_with_signature(node.children, sig, node)
 
         # Scope: enter/exit scope tracking
-        elif node.node_type == NodeTypes.SCOPE:
+        elif nt == NodeTypes.SCOPE:
             self._enter_scope()
             for child in node.children:
                 self._analyze_node(child)
@@ -1623,11 +1757,11 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             self._exit_scope()
         
         # Function definition: enter new scope for parameters and body
-        elif node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION):
+        elif nt in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION):
             self._analyze_callable_definition(node)
         
         # Class definition: register class, analyze methods
-        elif node.node_type == NodeTypes.CLASS_DEFINITION:
+        elif nt == NodeTypes.CLASS_DEFINITION:
             # Class name is already registered by parser in user_classes
             # Analyze methods
             for child in node.children:
@@ -1635,7 +1769,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                     self._analyze_node(child)
         
         # Class method: similar to function
-        elif node.node_type == NodeTypes.CLASS_METHOD_DEFINITION:
+        elif nt == NodeTypes.CLASS_METHOD_DEFINITION:
             # Visibility is judged from the class that declared the method (an
             # inherited copy is checked as the base class's own code).
             self._vis_ctx.append(
@@ -1647,7 +1781,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._vis_ctx.pop()
         
         # Return statement: check that returned Owned values transfer ownership
-        elif node.node_type == NodeTypes.RETURN_STATEMENT:
+        elif nt == NodeTypes.RETURN_STATEMENT:
             for child in node.children:
                 self._analyze_node(child)
             if self.callable_stack and node.children:
@@ -1670,14 +1804,14 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                     )
         
         # Yield: the operand is copied unless written `move x` (value.move.10)
-        elif node.node_type == NodeTypes.YIELD_STATEMENT:
+        elif nt == NodeTypes.YIELD_STATEMENT:
             for child in node.children:
                 self._analyze_node(child)
             if node.children:
                 self._check_implicit_copy(node.children[0])
 
         # If-statement: merge ownership states from then/else paths
-        elif node.node_type == NodeTypes.IF_STATEMENT:
+        elif nt == NodeTypes.IF_STATEMENT:
             if not node.children:
                 return
 
@@ -1737,7 +1871,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         # wildcard order, binding arity), register payload bindings as
         # scoped borrows, and merge ownership states across arms (an N-way
         # generalization of the if/else merge above).
-        elif node.node_type == NodeTypes.MATCH_EXPRESSION:
+        elif nt == NodeTypes.MATCH_EXPRESSION:
             if not node.children:
                 return
 
@@ -1746,6 +1880,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
             self._analyze_node(scrutinee)
             self._validate_match_arms(node, arms)
+            if getattr(node, "unreconciled_move", None):
+                self._fail(
+                    f"'{node.unreconciled_move}' is moved in some arms of this 'match' but not all; "
+                    f"use the 'match' as a statement, or move it in every arm",
+                    node,
+                )
 
             base_snapshot = self._snapshot_binding_states()
             arm_results: List[Tuple[Dict[BindingInfo, OwnershipState], bool]] = []
@@ -1757,6 +1897,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 body = arm.children[0] if arm.children else None
                 if body is not None:
                     self._analyze_node(body)
+                    # A value arm's result outlives the arm: a place is copied.
+                    self._check_implicit_copy(body)
+                self._check_match_arm_borrow(scrutinee, arm, body)
                 terminates = self._definitely_terminates(body)
                 self._exit_scope()
                 arm_results.append((self._snapshot_binding_states(), terminates))
@@ -1776,9 +1919,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 if merged_state is not None:
                     binding.state = merged_state
 
-        # While loop: body may execute zero or more times, so merge one-iteration
-        # path with skip-loop path.
-        elif node.node_type == NodeTypes.WHILE_STATEMENT:
+        # Loops: the body may run zero or more times; `break` and `continue` leave it with
+        # their own ownership states (_finish_loop).
+        elif nt == NodeTypes.WHILE_STATEMENT:
             if not node.children:
                 return
 
@@ -1789,25 +1932,9 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             if condition is not None:
                 self._analyze_node(condition)
 
-            base_snapshot = self._snapshot_binding_states()
+            self._analyze_loop(body, endless=self._is_true_literal(condition))
 
-            # One potential iteration path.
-            if body is not None:
-                self._analyze_node(body)
-            iter_snapshot = self._snapshot_binding_states()
-            self._check_loop_carried_moves(base_snapshot, iter_snapshot, body)
-
-            # Restore and merge with the skip-loop path (base state).
-            self._restore_binding_states(base_snapshot)
-            all_bindings = set(base_snapshot.keys()) | set(iter_snapshot.keys())
-            for binding in all_bindings:
-                base_state = base_snapshot.get(binding, binding.state)
-                iter_state = iter_snapshot.get(binding, base_state)
-                binding.state = self._merge_state_pair(iter_state, base_state)
-
-        # C-style for loop: init executes once; body/increment may execute zero or
-        # more times, so merge one-iteration path with skip-loop path.
-        elif node.node_type == NodeTypes.FOR_STATEMENT:
+        elif nt == NodeTypes.FOR_STATEMENT:
             init = node.children[0] if len(node.children) > 0 else None
             condition = node.children[1] if len(node.children) > 1 else None
             increment = node.children[2] if len(node.children) > 2 else None
@@ -1818,25 +1945,14 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             if condition is not None:
                 self._analyze_node(condition)
 
-            base_snapshot = self._snapshot_binding_states()
+            endless = condition is not None and (
+                self._is_true_literal(condition)
+                or (condition.node_type == NodeTypes.LITERAL and condition.name == "empty")
+            )
+            self._analyze_loop(body, increment=increment, endless=endless)
 
-            if body is not None:
-                self._analyze_node(body)
-            if increment is not None:
-                self._analyze_node(increment)
-            iter_snapshot = self._snapshot_binding_states()
-            self._check_loop_carried_moves(base_snapshot, iter_snapshot, body)
-
-            self._restore_binding_states(base_snapshot)
-            all_bindings = set(base_snapshot.keys()) | set(iter_snapshot.keys())
-            for binding in all_bindings:
-                base_state = base_snapshot.get(binding, binding.state)
-                iter_state = iter_snapshot.get(binding, base_state)
-                binding.state = self._merge_state_pair(iter_state, base_state)
-
-        # For-in loop: collection expression is evaluated once; body may execute
-        # zero or more times, so merge one-iteration path with skip-loop path.
-        elif node.node_type == NodeTypes.FOR_IN_STATEMENT:
+        # For-in loop: the collection expression is evaluated once.
+        elif nt == NodeTypes.FOR_IN_STATEMENT:
             loop_var_decl = node.children[0] if len(node.children) > 0 else None
             collection = node.children[1] if len(node.children) > 1 else None
             body = node.children[2] if len(node.children) > 2 else None
@@ -1845,28 +1961,17 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._analyze_node(loop_var_decl)
             if collection is not None:
                 self._analyze_node(collection)
+                self._check_for_in(loop_var_decl, collection, body)
 
-            base_snapshot = self._snapshot_binding_states()
-
-            if body is not None:
-                self._analyze_node(body)
-            iter_snapshot = self._snapshot_binding_states()
-            self._check_loop_carried_moves(base_snapshot, iter_snapshot, body, loop_var_decl)
-
-            self._restore_binding_states(base_snapshot)
-            all_bindings = set(base_snapshot.keys()) | set(iter_snapshot.keys())
-            for binding in all_bindings:
-                base_state = base_snapshot.get(binding, binding.state)
-                iter_state = iter_snapshot.get(binding, base_state)
-                binding.state = self._merge_state_pair(iter_state, base_state)
+            self._analyze_loop(body, fresh_each_iteration=loop_var_decl)
 
         # Other control flow nodes: recurse conservatively
-        elif node.node_type in (NodeTypes.ELIF_STATEMENT, NodeTypes.ELSE_STATEMENT):
+        elif nt in (NodeTypes.ELIF_STATEMENT, NodeTypes.ELSE_STATEMENT):
             for child in node.children:
                 self._analyze_node(child)
 
         # Field assignment: enforce that &this receivers cannot mutate fields
-        elif node.node_type == NodeTypes.ASSIGNMENT:
+        elif nt == NodeTypes.ASSIGNMENT:
             lhs = node.children[0] if node.children else None
             self._check_borrow_write(node)
             if lhs and lhs.node_type == NodeTypes.FIELD_ACCESS and lhs.children:
@@ -1890,7 +1995,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._check_implicit_copy(node.children[1])
 
         # `==` / `!=`: operands are only read; the operand type must be Equatable
-        elif node.node_type == NodeTypes.EQUALITY_EXPRESSION:
+        elif nt == NodeTypes.EQUALITY_EXPRESSION:
             for child in node.children:
                 self._analyze_node(child)
             self._check_equality_operands(node)

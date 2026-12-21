@@ -15,7 +15,7 @@ which Tier-1 guarantees.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Optional, Union
+from typing import Callable, Optional, Union
 
 from fir.ir_module import FIRFunction, FIRModule
 from fir.ir_node import (
@@ -31,10 +31,8 @@ from fir.ir_node import (
     FIRValue,
     GenNextInst,
     GenValueInst,
-    IndexArrayInst,
     Instruction,
     IntLiteralInst,
-    LoadFieldInst,
     LoadVarInst,
     MethodCallInst,
     MoveInst,
@@ -45,6 +43,7 @@ from fir.ir_node import (
     StoreVarInst,
     Value,
 )
+from fir.ir_types import SimpleType
 from ir_analysis import CFG, Violation, compute_dominators, dominates, forward_dataflow
 
 Identifier = Union[str, tuple]  # binding name, or ("temp", id(instruction))
@@ -98,11 +97,10 @@ class _OwnershipChecker:
         self.cfg = cfg
         self.idom = idom
         self.violations = violations
-        # Gates emit(): see run()'s comment -- False while the dataflow
-        # fixpoint is still converging (transfer() runs speculatively,
-        # possibly several times per block, on intermediate states), True
-        # for the single, final reporting pass over converged states.
-        self._reporting = False
+        # Where emit() puts a violation: while the dataflow fixpoint runs,
+        # the buffer of the block being processed (see run()); otherwise
+        # `violations` itself.
+        self._out: list[Violation] = violations
 
         # FIR keeps generics unspecialized (only FLIR monomorphizes), so a
         # binding whose declared type is a bare, unresolved generic type
@@ -123,6 +121,8 @@ class _OwnershipChecker:
 
         self.owned_local_names: set[str] = set()
         for block in function.blocks:
+            if DeclareLocalInst not in map(type, block.instructions):
+                continue
             for inst in block.instructions:
                 if (
                     isinstance(inst, DeclareLocalInst)
@@ -132,50 +132,53 @@ class _OwnershipChecker:
                 ):
                     self.owned_local_names.add(inst.name)
 
-        self.def_positions: dict[int, tuple[str, int]] = {}
-        for block in function.blocks:
-            for idx, inst in enumerate(block.instructions):
-                self.def_positions[id(inst)] = (block.id, idx)
-            if block.terminator is not None:
-                self.def_positions[id(block.terminator)] = (block.id, len(block.instructions))
+        # Names a use resolves to an identifier for: a parameter by its
+        # ParamValue, or a parameter / owned local through a LoadVar.
+        self.param_names: set[str] = self.own_params | self.borrow_params
+        self.tracked_names: set[str] = self.param_names | self.owned_local_names
+
+        # id(instruction) -> (block id, index); only violation text needs it,
+        # so it is built when the first violation is formatted.
+        self._def_positions: Optional[dict[int, tuple[str, int]]] = None
 
     def _is_generic(self, fir_type) -> bool:
-        from fir.ir_types import SimpleType
-
         return isinstance(fir_type, SimpleType) and fir_type.name in self.generic_names
 
     def emit(self, rule_id: str, message: str, block: Optional[BasicBlock] = None, index: Optional[int] = None, inst: Optional[Instruction] = None) -> None:
-        if not self._reporting:
-            return
-        text = inst.format(lambda v: self._safe_resolve(v)) if inst is not None else ""
-        self.violations.append(Violation(rule_id, "FIR", self.function.name, message, block.id if block else None, index, text))
+        text = inst.format(self._safe_resolve) if inst is not None else ""
+        self._out.append(Violation(rule_id, "FIR", self.function.name, message, block.id if block else None, index, text))
 
     def _safe_resolve(self, value: Value) -> str:
         if isinstance(value, ParamValue):
             return value.name
         if isinstance(value, FIRValue):
-            pos = self.def_positions.get(id(value.instruction))
+            pos = self._positions().get(id(value.instruction))
             return f"%{pos[0]}[{pos[1]}]" if pos else f"<{value.instruction.opcode}?>"
         return "<?>"
+
+    def _positions(self) -> dict[int, tuple[str, int]]:
+        positions = self._def_positions
+        if positions is None:
+            positions = self._def_positions = {}
+            for block in self.function.blocks:
+                for idx, inst in enumerate(block.instructions):
+                    positions[id(inst)] = (block.id, idx)
+                if block.terminator is not None:
+                    positions[id(block.terminator)] = (block.id, len(block.instructions))
+        return positions
 
     # -- identifier resolution -------------------------------------------
 
     def _identifier_of(self, value: Value) -> Optional[Identifier]:
-        if isinstance(value, ParamValue):
-            if value.name in self.own_params or value.name in self.borrow_params:
-                return value.name
-            return None
         if isinstance(value, FIRValue):
             inst = value.instruction
             if isinstance(inst, LoadVarInst):
-                if inst.name in self.owned_local_names or inst.name in self.own_params or inst.name in self.borrow_params:
-                    return inst.name
-                return None
-            if isinstance(inst, (LoadFieldInst, IndexArrayInst, ExtractPayloadFieldInst)):
-                # An in-place read of storage the container still owns: an anonymous view,
-                # never bound as an owner. A by-value use copies it first (ast_to_fir
-                # `_implicit_copy`); the copy is the tracked value.
-                return None
+                return inst.name if inst.name in self.tracked_names else None
+            # Not a LoadVar: an in-place read of storage the container still
+            # owns (LoadField, IndexArray, ExtractPayloadField -- an anonymous
+            # view, never bound as an owner; a by-value use copies it first
+            # (ast_to_fir `_implicit_copy`) and the copy is the tracked
+            # value), or an anonymous instruction-result temporary.
             # Anonymous instruction-result temporaries (an owned Call/Cast/
             # BinaryOp result used directly as a sub-expression, never
             # bound to a name) are deliberately NOT tracked here -- see
@@ -191,143 +194,144 @@ class _OwnershipChecker:
             # infrastructure, not a narrow emitter patch; tracked as a
             # known, scoped-out gap rather than half-fixed here.
             return None
+        if isinstance(value, ParamValue):
+            return value.name if value.name in self.param_names else None
         return None
 
     def run(self) -> None:
-        entry = self.function.blocks[0].id
-        entry_state: dict[Identifier, OwnState] = {name: OwnState.OWNED for name in self.own_params | self.borrow_params}
+        entry_state: dict[Identifier, OwnState] = {name: OwnState.OWNED for name in self.param_names}
         bottom: dict[Identifier, OwnState] = {}
 
         block_by_id = {b.id: b for b in self.function.blocks}
+        process_instruction = self._process_instruction
+        # Violations found by each block's most recent transfer() visit.
+        found: dict[str, list[Violation]] = {}
 
         def transfer(block_id: str, in_state: dict[Identifier, OwnState]) -> dict[Identifier, OwnState]:
             block = block_by_id[block_id]
+            self._out = found[block_id] = []
             state = dict(in_state)
             for idx, inst in enumerate(block.instructions):
-                self._process_instruction(block, idx, inst, state)
+                process_instruction(block, idx, inst, state)
             if block.terminator is not None:
-                self._process_instruction(block, len(block.instructions), block.terminator, state)
+                process_instruction(block, len(block.instructions), block.terminator, state)
             return state
 
         def meet(pred_states: list[dict[Identifier, OwnState]]) -> dict[Identifier, OwnState]:
+            if len(pred_states) == 1:
+                # Nothing to combine; transfer() works on a copy of its
+                # in-state, so the predecessor's state can be shared.
+                return pred_states[0]
             return _meet_states(pred_states)
 
         # The worklist driver calls `transfer` repeatedly (once per block
         # per fixpoint round) with intermediate, not-yet-converged
-        # in-states; running the emit-as-a-side-effect instruction
-        # processing during that phase would report the same violation
-        # multiple times, or report spurious ones off a state that isn't
-        # final yet. So: converge silently first...
-        self._reporting = False
-        in_states, _out_states = forward_dataflow(self.cfg, transfer, meet, entry_state, bottom)
-        # ...then do exactly one more pass per block, in deterministic
-        # block-declaration order, using each block's final converged
-        # in-state, with reporting turned on.
-        self._reporting = True
+        # in-states, so the violations a visit finds can't be reported as
+        # they are found: they would be duplicated, or spurious off a state
+        # that isn't final yet. Each visit instead replaces the block's
+        # buffer. forward_dataflow stores a block's in-state before every
+        # visit, so a block's last visit -- the one whose buffer survives --
+        # ran on its final converged in-state, exactly what a separate
+        # reporting pass over the converged states would see.
+        forward_dataflow(self.cfg, transfer, meet, entry_state, bottom)
+        # Reported in deterministic block-declaration order.
+        reachable = self.cfg.reachable
         for block in self.function.blocks:
-            if block.id not in self.cfg.reachable:
-                continue
-            transfer(block.id, in_states[block.id])
+            if block.id in reachable:
+                self.violations.extend(found[block.id])
 
+        self._out = self.violations
         self._check_borrow_params_never_consumed()
 
     # -- per-instruction processing ---------------------------------------
 
-    def _use(self, value: Value, state: dict[Identifier, OwnState], block: BasicBlock, index: int, inst: Instruction, consuming_rule: Optional[str] = None) -> None:
-        """Record a use of `value`. If the identifier is currently MOVED or
+    def _use_ident(self, ident: Identifier, state: dict[Identifier, OwnState], block: BasicBlock, index: int, inst: Instruction, consuming_rule: Optional[str] = None) -> None:
+        """Record a use of the binding `ident`. If it is currently MOVED or
         MAYBE_MOVED, flag O1 (or O2 if this specific use is itself a
         consume, per spec's 'subsumes double-drop and drop-after-move')."""
-        ident = self._identifier_of(value)
-        if ident is None:
-            return
-        cur = state.get(ident, OwnState.OWNED)
-        if cur in (OwnState.MOVED, OwnState.MAYBE_MOVED):
+        cur = state.get(ident)
+        if cur is OwnState.MOVED or cur is OwnState.MAYBE_MOVED:
             rule = consuming_rule or "FIRV-O1"
-            what = "moved" if cur == OwnState.MOVED else "possibly moved (on some paths)"
+            what = "moved" if cur is OwnState.MOVED else "possibly moved (on some paths)"
             self.emit(rule, f"use of '{_ident_text(ident)}', which is {what}", block, index, inst)
+
+    def _use(self, value: Value, state: dict[Identifier, OwnState], block: BasicBlock, index: int, inst: Instruction, consuming_rule: Optional[str] = None) -> None:
+        ident = self._identifier_of(value)
+        if ident is not None:
+            self._use_ident(ident, state, block, index, inst, consuming_rule)
 
     def _consume(self, value: Value, state: dict[Identifier, OwnState], block: BasicBlock, index: int, inst: Instruction, drop_or_move: bool = False) -> None:
         ident = self._identifier_of(value)
         if ident is None:
             return
-        self._use(value, state, block, index, inst, consuming_rule="FIRV-O2" if drop_or_move else None)
+        self._use_ident(ident, state, block, index, inst, "FIRV-O2" if drop_or_move else None)
         state[ident] = OwnState.MOVED
 
     def _process_instruction(self, block: BasicBlock, index: int, inst: Instruction, state: dict[Identifier, OwnState]) -> None:
-        if isinstance(inst, DeclareLocalInst):
-            if inst.operands:
-                self._consume(inst.operands[0], state, block, index, inst)
-            if (
-                inst.var_type.is_owned()
-                and not self._is_generic(inst.var_type)
-                and not inst.metadata.get("borrowed_view")
-            ):
-                state[inst.name] = OwnState.OWNED
-            return
+        _process_handler_for(type(inst))(self, inst, state, block, index)
 
-        if isinstance(inst, StoreVarInst):
+    def _process_declare_local(self, inst, state, block, index) -> None:
+        if inst.operands:
             self._consume(inst.operands[0], state, block, index, inst)
-            if inst.name in self.owned_local_names or inst.name in self.own_params:
-                state[inst.name] = OwnState.OWNED
-            return
+        if (
+            inst.var_type.is_owned()
+            and not self._is_generic(inst.var_type)
+            and not inst.metadata.get("borrowed_view")
+        ):
+            state[inst.name] = OwnState.OWNED
 
-        if isinstance(inst, DropInst):
-            operand = inst.operands[0]
-            if operand.result_type is not None and not operand.result_type.is_owned():
-                self.emit("FIRV-O5", f"Drop operand has non-owned type '{operand.result_type.render()}'", block, index, inst)
-            self._consume(operand, state, block, index, inst, drop_or_move=True)
-            return
+    def _process_store_var(self, inst, state, block, index) -> None:
+        self._consume(inst.operands[0], state, block, index, inst)
+        if inst.name in self.tracked_names:
+            state[inst.name] = OwnState.OWNED
 
-        if isinstance(inst, MoveInst):
-            operand = inst.operands[0]
-            if operand.result_type is not None and not operand.result_type.is_owned():
-                self.emit("FIRV-O6", f"Move operand has non-owned type '{operand.result_type.render()}'", block, index, inst)
-            self._consume(operand, state, block, index, inst, drop_or_move=True)
-            return
+    def _process_drop(self, inst, state, block, index) -> None:
+        operand = inst.operands[0]
+        if operand.result_type is not None and not operand.result_type.is_owned():
+            self.emit("FIRV-O5", f"Drop operand has non-owned type '{operand.result_type.render()}'", block, index, inst)
+        self._consume(operand, state, block, index, inst, drop_or_move=True)
 
-        if isinstance(inst, CopyInst):
-            # A copy only reads its source (of any type that can be copied, owned or not).
-            for operand in inst.operands:
-                self._use(operand, state, block, index, inst)
-            return
+    def _process_move(self, inst, state, block, index) -> None:
+        operand = inst.operands[0]
+        if operand.result_type is not None and not operand.result_type.is_owned():
+            self.emit("FIRV-O6", f"Move operand has non-owned type '{operand.result_type.render()}'", block, index, inst)
+        self._consume(operand, state, block, index, inst, drop_or_move=True)
 
-        if isinstance(inst, ReturnInst):
-            for operand in inst.operands:
-                self._consume(operand, state, block, index, inst)
-            self._check_leaks_at_return(block, index, inst, state)
-            return
-
-        if isinstance(inst, StoreFieldInst):
-            self._use(inst.operands[0], state, block, index, inst)
-            self._consume(inst.operands[1], state, block, index, inst)
-            return
-
-        if isinstance(inst, StoreArrayInst):
-            self._use(inst.operands[0], state, block, index, inst)
-            self._use(inst.operands[1], state, block, index, inst)
-            self._consume(inst.operands[2], state, block, index, inst)
-            return
-
-        if isinstance(inst, (CallInst, MethodCallInst)):
-            self._process_call(inst, state, block, index)
-            return
-
-        if isinstance(inst, (AllocateInst, ConstructVariantInst)):
-            for operand in inst.operands:
-                self._consume(operand, state, block, index, inst)
-            return
-
-        if isinstance(inst, (GenNextInst, GenValueInst, ExtractTagInst, ExtractPayloadFieldInst)):
-            self._use(inst.operands[0], state, block, index, inst)
-            return
-
-        # Default: every other instruction's operands are non-consuming
-        # uses (BinaryOp, UnaryOp, Cast, LoadField, IndexArray, Branch
-        # condition, LoadVar, Yield's value counts as a borrow-out since
-        # the generator retains no ownership record here, ArrayLiteral
-        # elements, ...). Still subject to O1 (use-after-move).
+    def _process_return(self, inst, state, block, index) -> None:
         for operand in inst.operands:
-            self._use(operand, state, block, index, inst)
+            self._consume(operand, state, block, index, inst)
+        self._check_leaks_at_return(block, index, inst, state)
+
+    def _process_store_field(self, inst, state, block, index) -> None:
+        self._use(inst.operands[0], state, block, index, inst)
+        self._consume(inst.operands[1], state, block, index, inst)
+
+    def _process_store_array(self, inst, state, block, index) -> None:
+        self._use(inst.operands[0], state, block, index, inst)
+        self._use(inst.operands[1], state, block, index, inst)
+        self._consume(inst.operands[2], state, block, index, inst)
+
+    def _process_call_inst(self, inst, state, block, index) -> None:
+        self._process_call(inst, state, block, index)
+
+    def _process_consuming(self, inst, state, block, index) -> None:
+        for operand in inst.operands:
+            self._consume(operand, state, block, index, inst)
+
+    def _process_first_operand_use(self, inst, state, block, index) -> None:
+        self._use(inst.operands[0], state, block, index, inst)
+
+    def _process_default(self, inst, state, block, index) -> None:
+        # Every other instruction's operands are non-consuming uses
+        # (BinaryOp, UnaryOp, Cast, LoadField, IndexArray, Branch condition,
+        # LoadVar, Yield's value counts as a borrow-out since the generator
+        # retains no ownership record here, ArrayLiteral elements, a Copy's
+        # source -- a copy only reads it, of any type that can be copied --
+        # ...). Still subject to O1 (use-after-move).
+        for operand in inst.operands:
+            ident = self._identifier_of(operand)
+            if ident is not None:
+                self._use_ident(ident, state, block, index, inst)
 
     def _process_call(self, inst: Instruction, state: dict[Identifier, OwnState], block: BasicBlock, index: int) -> None:
         is_method = isinstance(inst, MethodCallInst)
@@ -338,39 +342,65 @@ class _OwnershipChecker:
         if len(modes) != len(arg_operands):
             return  # already flagged by Tier 1 (FIRV-T5/T6); don't cascade here.
 
-        seen_modes: dict[Identifier, list[str]] = {}
+        seen_modes: Optional[dict[Identifier, list[str]]] = None
         for operand, mode in zip(arg_operands, modes):
             ident = self._identifier_of(operand)
-            if ident is not None:
-                seen_modes.setdefault(ident, []).append(mode)
+            if ident is None:
+                continue
+            if seen_modes is None:
+                seen_modes = {}
+            seen_modes.setdefault(ident, []).append(mode)
+            self._use_ident(ident, state, block, index, inst)
             if mode == "own":
-                self._consume(operand, state, block, index, inst)
-            else:
-                self._use(operand, state, block, index, inst)
+                state[ident] = OwnState.MOVED
 
-        for ident, mode_list in seen_modes.items():
-            if "own" in mode_list and len(mode_list) > 1:
-                self.emit("FIRV-O4", f"'{_ident_text(ident)}' is passed both as 'own' and as a borrow in the same call", block, index, inst)
-            elif mode_list.count("borrow_mut") > 1:
-                self.emit("FIRV-O4", f"'{_ident_text(ident)}' is passed as 'borrow_mut' more than once in the same call", block, index, inst)
+        if seen_modes:
+            for ident, mode_list in seen_modes.items():
+                if len(mode_list) < 2:
+                    continue
+                if "own" in mode_list:
+                    self.emit("FIRV-O4", f"'{_ident_text(ident)}' is passed both as 'own' and as a borrow in the same call", block, index, inst)
+                elif mode_list.count("borrow_mut") > 1:
+                    self.emit("FIRV-O4", f"'{_ident_text(ident)}' is passed as 'borrow_mut' more than once in the same call", block, index, inst)
 
     def _check_leaks_at_return(self, block: BasicBlock, index: int, inst: Instruction, state: dict[Identifier, OwnState]) -> None:
         for ident, own_state in state.items():
-            if own_state in (OwnState.OWNED, OwnState.MAYBE_MOVED):
+            if own_state is OwnState.OWNED or own_state is OwnState.MAYBE_MOVED:
                 if isinstance(ident, str) and ident in self.borrow_params:
                     continue  # borrow params are never owned by the callee; nothing to leak.
-                label = "on some paths" if own_state == OwnState.MAYBE_MOVED else "not consumed"
+                label = "on some paths" if own_state is OwnState.MAYBE_MOVED else "not consumed"
                 self.emit("FIRV-O3", f"'{_ident_text(ident)}' is not consumed on every path to this Return ({label})", block, index, inst)
 
     def _check_borrow_params_never_consumed(self) -> None:
         """FIRV-O7 (borrow half): a borrow/borrow_mut parameter must never
         be consumed. Checked structurally (independent of dataflow state)
         since it must hold unconditionally, not just 'on some path'."""
+        if not self.borrow_params:
+            return  # a violation needs an operand naming a borrow parameter
         for block in self.function.blocks:
-            for idx, inst in enumerate(block.instructions):
+            instructions = block.instructions
+            for idx, inst in enumerate(instructions):
+                if not isinstance(inst, _CONSUMING_TYPES):
+                    continue  # no operand of any other instruction is consumed
+                if isinstance(inst, DropInst) and self._replaces_mut_borrow(inst, instructions[idx + 1:idx + 2]):
+                    continue
                 self._check_no_borrow_consume(inst, block, idx)
             if block.terminator is not None:
-                self._check_no_borrow_consume(block.terminator, block, len(block.instructions))
+                self._check_no_borrow_consume(block.terminator, block, len(instructions))
+
+    def _replaces_mut_borrow(self, inst: Instruction, following: list) -> bool:
+        """`drop p` immediately followed by `storevar p`, p a `&mut` parameter: the old value
+        is released because a new one replaces it through the reference."""
+        if not (isinstance(inst, DropInst) and following and isinstance(following[0], StoreVarInst)):
+            return False
+        operand = inst.operands[0]
+        if not (isinstance(operand, FIRValue) and isinstance(operand.instruction, LoadVarInst)):
+            return False
+        name = operand.instruction.name
+        return name == following[0].name and any(
+            pname == name and mode == "borrow_mut"
+            for (pname, _type), mode in zip(self.function.params, self.function.param_modes)
+        )
 
     def _check_no_borrow_consume(self, inst: Instruction, block: BasicBlock, index: int) -> None:
         consuming_operands: list[Value] = []
@@ -401,6 +431,39 @@ class _OwnershipChecker:
                 self.emit("FIRV-O7", f"borrow parameter '{operand.instruction.name}' is consumed (must never be moved out, dropped, or passed as 'own')", block, index, inst)
 
 
+# Instruction classes that consume an operand (see _check_no_borrow_consume).
+_CONSUMING_TYPES = (
+    DropInst, MoveInst, ReturnInst, StoreFieldInst, StoreArrayInst, StoreVarInst,
+    DeclareLocalInst, AllocateInst, ConstructVariantInst, CallInst, MethodCallInst,
+)
+
+# Ownership transfer function per instruction class, in the order the
+# classes are tried for an instruction (the last entry is the default).
+_PROCESS_HANDLERS: tuple = (
+    (DeclareLocalInst, _OwnershipChecker._process_declare_local),
+    (StoreVarInst, _OwnershipChecker._process_store_var),
+    (DropInst, _OwnershipChecker._process_drop),
+    (MoveInst, _OwnershipChecker._process_move),
+    (CopyInst, _OwnershipChecker._process_default),
+    (ReturnInst, _OwnershipChecker._process_return),
+    (StoreFieldInst, _OwnershipChecker._process_store_field),
+    (StoreArrayInst, _OwnershipChecker._process_store_array),
+    ((CallInst, MethodCallInst), _OwnershipChecker._process_call_inst),
+    ((AllocateInst, ConstructVariantInst), _OwnershipChecker._process_consuming),
+    ((GenNextInst, GenValueInst, ExtractTagInst, ExtractPayloadFieldInst), _OwnershipChecker._process_first_operand_use),
+)
+_process_handler_cache: dict[type, Callable] = {}
+
+
+def _process_handler_for(cls: type) -> Callable:
+    try:
+        return _process_handler_cache[cls]
+    except KeyError:
+        handler = next((h for bases, h in _PROCESS_HANDLERS if issubclass(cls, bases)), _OwnershipChecker._process_default)
+        _process_handler_cache[cls] = handler
+        return handler
+
+
 def _ident_text(ident: Identifier) -> str:
     if isinstance(ident, tuple):
         pos = ident[1]
@@ -423,6 +486,8 @@ def verify_no_shadowing(function: FIRFunction, idom: dict[str, str], cfg: CFG, v
     param_names = {name for name, _ in function.params}
     decls_by_name: dict[str, list[tuple[str, int, Instruction]]] = {}
     for block in function.blocks:
+        if DeclareLocalInst not in map(type, block.instructions):
+            continue
         for idx, inst in enumerate(block.instructions):
             if isinstance(inst, DeclareLocalInst):
                 if inst.name in param_names:
@@ -464,31 +529,35 @@ def _generator_identity(value: Value) -> Optional[Identifier]:
     return None
 
 
+_GENERATOR_STEPS = frozenset({GenNextInst, GenValueInst})
+
+
 def verify_generator_dominance(function: FIRFunction, idom: dict[str, str], cfg: CFG, def_positions: dict[int, tuple[str, int]], violations: list[Violation]) -> None:
     gen_nexts: list[tuple[Identifier, str, int]] = []
+    gen_values: list[tuple[Identifier, BasicBlock, int, Instruction]] = []
     for block in function.blocks:
+        if _GENERATOR_STEPS.isdisjoint(map(type, block.instructions)):
+            continue
         for idx, inst in enumerate(block.instructions):
             if isinstance(inst, GenNextInst):
                 ident = _generator_identity(inst.operands[0])
                 if ident is not None:
                     gen_nexts.append((ident, block.id, idx))
+            elif isinstance(inst, GenValueInst):
+                ident = _generator_identity(inst.operands[0])
+                if ident is not None:
+                    gen_values.append((ident, block, idx, inst))
 
-    for block in function.blocks:
-        for idx, inst in enumerate(block.instructions):
-            if not isinstance(inst, GenValueInst):
-                continue
-            ident = _generator_identity(inst.operands[0])
-            if ident is None:
-                continue
-            dominated = any(
-                gid == ident and gblock in cfg.reachable and block.id in cfg.reachable
-                and _instruction_dominates(idom, gblock, gidx, block.id, idx)
-                for gid, gblock, gidx in gen_nexts
+    for ident, block, idx, inst in gen_values:
+        dominated = any(
+            gid == ident and gblock in cfg.reachable and block.id in cfg.reachable
+            and _instruction_dominates(idom, gblock, gidx, block.id, idx)
+            for gid, gblock, gidx in gen_nexts
+        )
+        if not dominated:
+            violations.append(
+                Violation("FIRV-G4", "FIR", function.name, "GenValue is not dominated by a GenNext on the same generator value", block.id, idx, inst.format(lambda v: "?"))
             )
-            if not dominated:
-                violations.append(
-                    Violation("FIRV-G4", "FIR", function.name, "GenValue is not dominated by a GenNext on the same generator value", block.id, idx, inst.format(lambda v: "?"))
-                )
 
 
 def _instruction_dominates(idom: dict[str, str], def_block: str, def_index: int, use_block: str, use_index: int) -> bool:
@@ -506,11 +575,6 @@ def verify_enum_payload_guards(
     module: FIRModule, function: FIRFunction, idom: dict[str, str], cfg: CFG, violations: list[Violation]
 ) -> None:
     from fir.ir_node import BinaryOpInst, BranchInst
-
-    variant_tag_index: dict[str, dict[str, int]] = {}
-    for type_def in module.types:
-        if type_def.kind == "enum":
-            variant_tag_index[type_def.name] = {v.name: i for i, v in enumerate(type_def.variants)}
 
     # Collect guard branches: Branch(BinaryOp("==", ExtractTag(v), IntLiteral(k)), true_block, _)
     guards: list[tuple[Identifier, int, str]] = []  # (enum identity, tag index, true_block id)
@@ -543,10 +607,18 @@ def verify_enum_payload_guards(
             continue
         guards.append((enum_ident, tag_value, term.true_block))
 
+    variant_tag_index: Optional[dict[str, dict[str, int]]] = None
     for block in function.blocks:
+        if ExtractPayloadFieldInst not in map(type, block.instructions):
+            continue
         for idx, inst in enumerate(block.instructions):
             if not isinstance(inst, ExtractPayloadFieldInst):
                 continue
+            if variant_tag_index is None:
+                variant_tag_index = {}
+                for type_def in module.types:
+                    if type_def.kind == "enum":
+                        variant_tag_index[type_def.name] = {v.name: i for i, v in enumerate(type_def.variants)}
             enum_ident = _generator_identity(inst.operands[0])
             variant_indices = variant_tag_index.get(_enum_type_name(inst.operands[0]), {})
             expected_tag = variant_indices.get(inst.variant_name)

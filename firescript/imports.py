@@ -2,7 +2,6 @@ import os
 import re
 import logging
 from typing import Dict, List, Optional, Tuple, Iterable
-from dataclasses import dataclass, field
 
 from lexer import Lexer
 from parser import Parser, ASTNode
@@ -30,13 +29,30 @@ class ImportNotFoundException(FileNotFoundError):
         self.error = error
 
 
-@dataclass
 class ImportSpec:
-    module_path: str
-    kind: str  # "module" | "symbols" | "wildcard" | "external"
-    symbols: List[dict]
-    alias: Optional[str]
-    span: Tuple[int, int]
+    def __init__(self, module_path: str, kind: str, symbols: List[dict], alias: Optional[str],
+                 span: Tuple[int, int]):
+        self.module_path = module_path
+        self.kind = kind  # "module" | "symbols" | "wildcard" | "external"
+        self.symbols = symbols
+        self.alias = alias
+        self.span = span
+
+    def _astuple(self) -> tuple:
+        return (self.module_path, self.kind, self.symbols, self.alias, self.span)
+
+    def __eq__(self, other):
+        if other.__class__ is self.__class__:
+            return self._astuple() == other._astuple()
+        return NotImplemented
+
+    __hash__ = None
+
+    def __repr__(self) -> str:
+        return (
+            f"ImportSpec(module_path={self.module_path!r}, kind={self.kind!r}, "
+            f"symbols={self.symbols!r}, alias={self.alias!r}, span={self.span!r})"
+        )
 
 
 def iter_imports(ast: ASTNode) -> Iterable[ImportSpec]:
@@ -93,19 +109,17 @@ def apply_symbol_aliases(mod: "Module") -> None:
         _rewrite_symbol_aliases(mod.ast, alias_map)
 
 
-@dataclass
 class Module:
-    dotted: str
-    path: str
-    ast: ASTNode
-    source_text: str = ""
-    imports: List[ImportSpec] = field(init=False)
-    exports: Dict[str, ASTNode] = field(default_factory=dict)
-    # The parser that produced `ast`; its registries seed importing files.
-    parser: Optional[Parser] = None
-
-    def __post_init__(self) -> None:
-        self.imports = list(iter_imports(self.ast))
+    def __init__(self, dotted: str, path: str, ast: ASTNode, source_text: str = "",
+                 exports: Optional[Dict[str, ASTNode]] = None, parser: Optional[Parser] = None):
+        self.dotted = dotted
+        self.path = path
+        self.ast = ast
+        self.source_text = source_text
+        self.imports: List[ImportSpec] = list(iter_imports(self.ast))
+        self.exports: Dict[str, ASTNode] = {} if exports is None else exports
+        # The parser that produced `ast`; its registries seed importing files.
+        self.parser = parser
 
 
 def scan_imports(tokens: list, source_text: str, filename: str) -> List[Tuple[ImportSpec, int, int]]:
@@ -224,10 +238,10 @@ def _mark_origin(node: ASTNode, path: str) -> None:
     that inherits from an imported one gets copies of its methods, which keep
     belonging to the base's file."""
     node.origin_file = path
-    for child in getattr(node, "children", []) or []:
+    for child in node.children:
         if child is not None:
             _mark_origin(child, path)
-    for proto in getattr(node, "prototypes", []) or []:
+    for proto in node.__dict__.get("prototypes") or ():
         _mark_origin(proto, path)
 
 
@@ -420,6 +434,7 @@ _REFERENCE_DEFINITIONS = (
     NodeTypes.VARIABLE_DECLARATION,
 )
 _TYPE_NAME = re.compile(r"[A-Za-z_]\w*")
+_REFERENCED_TYPE_ATTRS = ("var_type", "return_type", "base_class", "class_name", "enum_name")
 
 
 def import_statement_for(dotted_module: str, symbol: str) -> str:
@@ -679,13 +694,17 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
     setattr(root, "_import_conflicts", conflicts)
 
     def annotate_source_file(node: ASTNode, source_file: str):
-        """Recursively annotate all nodes in a tree with their source file"""
-        setattr(node, "source_file", getattr(node, "origin_file", source_file))
-        for child in getattr(node, "children", []) or []:
-            annotate_source_file(child, source_file)
-        # Interface prototypes live beside `children`, not in it.
-        for proto in getattr(node, "prototypes", []) or []:
-            annotate_source_file(proto, source_file)
+        """Annotate a node and all of its descendants with their source file"""
+        stack = [node]
+        while stack:
+            n = stack.pop()
+            attrs = n.__dict__
+            attrs["source_file"] = attrs.get("origin_file", source_file)
+            stack.extend(n.children)
+            # Interface prototypes live beside `children`, not in it.
+            prototypes = attrs.get("prototypes")
+            if prototypes:
+                stack.extend(prototypes)
 
     def append_export(node: ASTNode, source_file: str):
         name = getattr(node, "name", None)
@@ -715,27 +734,38 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
         calls: dict[str, None] = {}
         types: dict[str, None] = {}
 
+        names_of: dict[str, list] = {}
+
         def note_types(text) -> None:
             if isinstance(text, str):
-                types.update(dict.fromkeys(_TYPE_NAME.findall(text)))
+                names = names_of.get(text)
+                if names is None:
+                    names = names_of[text] = _TYPE_NAME.findall(text)
+                for name in names:
+                    types.setdefault(name)
 
         def walk(n: ASTNode):
-            nt = getattr(n, "node_type", None)
+            attrs = n.__dict__
+            nt = n.node_type
             if nt == NodeTypes.FUNCTION_CALL:
-                fn = getattr(n, "name", None)
+                fn = n.name
                 if isinstance(fn, str) and fn:
                     calls.setdefault(fn)
                     # `Point(1)` and `Box<int32>(1)` construct a class.
                     note_types(fn)
             elif nt == NodeTypes.CONSTRUCTOR_CALL:
                 note_types(n.name)
-            for attr in ("var_type", "return_type", "base_class", "class_name", "enum_name"):
-                note_types(getattr(n, attr, None))
-            for type_arg in getattr(n, "type_args", None) or []:
+            for attr in _REFERENCED_TYPE_ATTRS:
+                text = attrs.get(attr)
+                if text:
+                    note_types(text)
+            for type_arg in n.type_args:
                 note_types(type_arg)
-            for _field, payload_type in getattr(n, "payload_fields", None) or []:
-                note_types(payload_type)
-            for ch in getattr(n, "children", []) or []:
+            payload_fields = attrs.get("payload_fields")
+            if payload_fields:
+                for _field, payload_type in payload_fields:
+                    note_types(payload_type)
+            for ch in n.children:
                 if ch is not None:
                     walk(ch)
 
@@ -848,22 +878,24 @@ def build_merged_ast(entry: Module, ordered: List[Module]) -> ASTNode:
                 var_types[vname] = vt
                 symbol_table[vname] = (vt, is_arr)
 
-    def annotate(n: ASTNode):
-        # annotate function calls
-        if n.node_type == NodeTypes.FUNCTION_CALL:
-            fname = getattr(n, "name", None)
-            if fname and fname in func_types:
-                setattr(n, "return_type", func_types[fname])
-        elif n.node_type == NodeTypes.IDENTIFIER:
-            vname = getattr(n, "name", None)
-            if vname and vname in var_types:
-                setattr(n, "var_type", var_types[vname])
-            if vname and vname in symbol_table:
-                vt, is_arr = symbol_table[vname]
-                setattr(n, "var_type", vt)
-                setattr(n, "is_array", is_arr)
-        for ch in getattr(n, "children", []) or []:
-            annotate(ch)
+    def annotate(root_node: ASTNode):
+        stack = [root_node]
+        while stack:
+            n = stack.pop()
+            nt = n.node_type
+            if nt == NodeTypes.FUNCTION_CALL:
+                fname = n.name
+                if fname and fname in func_types:
+                    n.return_type = func_types[fname]
+            elif nt == NodeTypes.IDENTIFIER:
+                vname = n.name
+                if vname and vname in var_types:
+                    n.var_type = var_types[vname]
+                if vname and vname in symbol_table:
+                    vt, is_arr = symbol_table[vname]
+                    n.var_type = vt
+                    n.is_array = is_arr
+            stack.extend(n.children)
 
     for ch in root.children:
         annotate(ch)

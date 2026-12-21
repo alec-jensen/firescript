@@ -142,6 +142,17 @@ INTRINSIC_RETURN_TYPES: dict[str, str] = {
     "win_exit_process": "void",
 }
 
+# Argument counts of the intrinsics whose callers are checked nowhere else.
+INTRINSIC_ARITY: dict[str, int] = {
+    "stdout": 1, "process_argc": 0, "process_argv_at": 1, "str_length": 1, "str_char_at": 2,
+    "str_index_of": 2, "str_slice": 3, "syscall_open": 2, "syscall_read": 2, "syscall_write": 2,
+    "syscall_close": 1, "syscall_remove": 1, "syscall_rename": 2, "syscall_move": 2,
+    "syscall_exit": 1, "f64_bits": 1, "f128_lo": 1, "f128_hi": 1, "f128_from_halves": 2,
+    "mem_load_u8": 1, "mem_store_u8": 2, "mem_load_u64": 1, "mem_store_u64": 2, "mem_copy": 3,
+    "addr_to_str": 1, "runtime_state_get": 0, "runtime_state_set": 1, "fs_rt_array_new": 1,
+    "fs_rt_array_copy": 3,
+}
+
 COMPOUND_OP_MAP = {
     "ADD_ASSIGN": "+",
     "SUBTRACT_ASSIGN": "-",
@@ -184,6 +195,17 @@ DIRECTIVE_GATED_INTRINSICS: dict[str, str] = {
     "syscall_move": "enable_syscalls",
     "syscall_exit": "enable_syscalls",
     **{name: "enable_lowlevel_runtime" for name in _LOWLEVEL_RUNTIME_INTRINSICS},
+}
+
+
+_LITERAL_DEFAULT_TYPES = {
+    "INTEGER_LITERAL": "int32",
+    "FLOAT_LITERAL": "float32",
+    "DOUBLE_LITERAL": "float64",
+    "BOOLEAN_LITERAL": "bool",
+    "STRING_LITERAL": "string",
+    "CHAR_LITERAL": "char",
+    "NULL_LITERAL": "null",
 }
 
 
@@ -276,6 +298,11 @@ class ASTToFIRConverter:
         self._used_local_names: set[str] = set()
         self._sc_counter = 0
         self._match_counter = 0
+        # `match` scrutinee temporaries that own their value (innermost last): a `return`
+        # inside an arm leaves the match without reaching its join, so it drops them.
+        self._match_temps: list[tuple[str, FIRType]] = []
+        # Unique names of `match` payload bindings (read-only borrows of the scrutinee).
+        self._match_bindings: set[str] = set()
         # (continue_target, break_target, cleanup) -- cleanup is
         # (unique_name, FIRType, source_name) for the current iteration's
         # owned loop-element binding (currently only for-in over a string
@@ -317,12 +344,14 @@ class ASTToFIRConverter:
         # compiles leave it unset, so both directives and calls share the
         # None ("entry") bucket.
         self.file_directives: dict[Optional[str], set[str]] = {}
+        # source path -> normalized path (see _norm_source); constant for one conversion.
+        self._norm_source_cache: dict[str, str] = {}
         has_imports = any(
             c.node_type == NodeTypes.IMPORT_STATEMENT for c in (ast.children or [])
         )
         for child in ast.children or []:
             if child.node_type == NodeTypes.DIRECTIVE:
-                src = self._norm_source(getattr(child, "source_file", None))
+                src = self._node_source(child)
                 self.file_directives.setdefault(src, set()).add(child.name)
                 if not has_imports:
                     # Single-file compile: call nodes are never import-merge
@@ -953,7 +982,8 @@ class ASTToFIRConverter:
 
     def _expr_type(self, node: ASTNode) -> str:
         """Best-effort firescript type string of an expression node."""
-        if node.node_type == NodeTypes.LITERAL:
+        node_type = node.node_type
+        if node_type == NodeTypes.LITERAL:
             token_type = node.token.type if node.token else None
             if token_type == "NULL_LITERAL":
                 # The parser unconditionally stamps return_type = "null" on
@@ -969,25 +999,16 @@ class ASTToFIRConverter:
                 # previously exercised: every prior nullable use was
                 # string/a class, where the fallback's guess happened to
                 # still be pointer-shaped like the real answer).
-                expected = getattr(self, "_expected_type_str", None)
+                expected = self._expected_type_str
                 if expected:
                     return self._strip_nullable_str(expected)
                 return "string"
             annotated = getattr(node, "return_type", None)
             if annotated:
                 return annotated
-            defaults = {
-                "INTEGER_LITERAL": "int32",
-                "FLOAT_LITERAL": "float32",
-                "DOUBLE_LITERAL": "float64",
-                "BOOLEAN_LITERAL": "bool",
-                "STRING_LITERAL": "string",
-                "CHAR_LITERAL": "char",
-                "NULL_LITERAL": "null",
-            }
-            return defaults.get(token_type or "", "int32")
+            return _LITERAL_DEFAULT_TYPES.get(token_type or "", "int32")
 
-        if node.node_type == NodeTypes.IDENTIFIER:
+        if node_type == NodeTypes.IDENTIFIER:
             symbol = self._lookup(node.name)
             if symbol is not None:
                 type_str, is_array = symbol[0], symbol[1]
@@ -995,27 +1016,27 @@ class ASTToFIRConverter:
             base = node.var_type or "int32"
             return f"{base}[]" if node.is_array else base
 
-        if node.node_type == NodeTypes.ARRAY_LITERAL:
+        if node_type == NodeTypes.ARRAY_LITERAL:
             if node.children:
                 return f"{self._expr_type(node.children[0])}[]"
             return "int32[]"
 
-        if node.node_type == NodeTypes.ARRAY_ACCESS:
+        if node_type == NodeTypes.ARRAY_ACCESS:
             array_type = self._expr_type(node.children[0])
             if array_type == "string":
                 return "char"
             return array_type[:-2] if array_type.endswith("[]") else array_type
 
-        if node.node_type == NodeTypes.CAST_EXPRESSION:
+        if node_type == NodeTypes.CAST_EXPRESSION:
             return node.name or node.var_type or "int32"
 
-        if node.node_type in (
+        if node_type in (
             NodeTypes.EQUALITY_EXPRESSION,
             NodeTypes.RELATIONAL_EXPRESSION,
         ):
             return "bool"
 
-        if node.node_type == NodeTypes.BINARY_EXPRESSION:
+        if node_type == NodeTypes.BINARY_EXPRESSION:
             if node.name in ("&&", "||"):
                 return "bool"
             annotated = getattr(node, "return_type", None)
@@ -1025,7 +1046,7 @@ class ASTToFIRConverter:
             right = self._expr_type(node.children[1])
             return right if left in ("null",) else left
 
-        if node.node_type == NodeTypes.UNARY_EXPRESSION:
+        if node_type == NodeTypes.UNARY_EXPRESSION:
             if node.name == "!":
                 return "bool"
             if node.name in ("++", "--"):
@@ -1034,7 +1055,7 @@ class ASTToFIRConverter:
                 return symbol[0] if symbol else "int32"
             return self._expr_type(node.children[0]) if node.children else "int32"
 
-        if node.node_type == NodeTypes.FUNCTION_CALL:
+        if node_type == NodeTypes.FUNCTION_CALL:
             if node.name in self.class_categories:
                 return node.name
             if node.name in self.generator_defs:
@@ -1066,7 +1087,7 @@ class ASTToFIRConverter:
                 return func_def.return_type or "void"
             return "void"
 
-        if node.node_type == NodeTypes.METHOD_CALL:
+        if node_type == NodeTypes.METHOD_CALL:
             annotated = getattr(node, "return_type", None)
             if annotated:
                 return annotated
@@ -1111,7 +1132,7 @@ class ASTToFIRConverter:
                 return elem_type
             return spec.return_type
 
-        if node.node_type == NodeTypes.TYPE_METHOD_CALL:
+        if node_type == NodeTypes.TYPE_METHOD_CALL:
             class_name = getattr(node, "class_name", "")
             # class_name is "Box" (Box.make(5)) or "Box<int32>"
             # (Box<int32>.make(5), explicit type arguments already
@@ -1145,13 +1166,13 @@ class ASTToFIRConverter:
                 return method_def.return_type or "void"
             return "void"
 
-        if node.node_type == NodeTypes.SUPER_CALL:
+        if node_type == NodeTypes.SUPER_CALL:
             return getattr(node, "return_type", None) or "void"
 
-        if node.node_type == NodeTypes.CONSTRUCTOR_CALL:
+        if node_type == NodeTypes.CONSTRUCTOR_CALL:
             return node.name
 
-        if node.node_type == NodeTypes.FIELD_ACCESS:
+        if node_type == NodeTypes.FIELD_ACCESS:
             obj_type = self._expr_type(node.children[0])
             base = obj_type.split("<")[0]
             # The type-checking pass (parser/type_system.py) already stamps
@@ -1181,7 +1202,7 @@ class ASTToFIRConverter:
                 result = f"{result}?"
             return result
 
-        if node.node_type == NodeTypes.MATCH_EXPRESSION:
+        if node_type == NodeTypes.MATCH_EXPRESSION:
             annotated = getattr(node, "return_type", None)
             if annotated:
                 return annotated
@@ -1306,9 +1327,13 @@ class ASTToFIRConverter:
         token_type = token.type if token is not None else ""
         if token_type == "INTEGER_LITERAL":
             cleaned = text.replace("_", "")
+            lowered = cleaned.lower()
             for suffix in ("i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"):
-                if cleaned.lower().endswith(suffix):
-                    return cleaned[: -len(suffix)]
+                if lowered.endswith(suffix):
+                    cleaned = cleaned[: -len(suffix)]
+                    break
+            if cleaned[:2].lower() not in ("0x", "0b", "0o"):
+                cleaned = cleaned.lstrip("0") or "0"  # `007` is seven
             return cleaned
         if token_type in ("FLOAT_LITERAL", "DOUBLE_LITERAL"):
             cleaned = text.replace("_", "")
@@ -1739,6 +1764,7 @@ class ASTToFIRConverter:
                     unique = self._declare(assign.name, base_type, is_array, None)
                     self.builder.declare_local(unique, self._fir_type(base_type, is_array), value)
                 else:
+                    self._check_array_assignment(assign, self._lookup(assign.name), value)
                     self.builder.store_var(self._local_name(assign.name), value)
                 return
             self._push_scope()
@@ -1834,6 +1860,9 @@ class ASTToFIRConverter:
                     if symbol is not None and symbol is self.global_symbols.get(return_expr.name):
                         # `return g;` of a module-level variable copies it (value.move.7).
                         value = self._implicit_copy(return_expr, value)
+                    elif symbol is not None and symbol[3] in self._match_bindings:
+                        # A match binding only borrows the scrutinee's payload.
+                        value = self._implicit_copy(return_expr, value)
                 elif return_expr.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS):
                     # `return this.f;` / `return a[i];` copies: the container keeps its own.
                     value = self._implicit_copy(return_expr, value)
@@ -1851,6 +1880,7 @@ class ASTToFIRConverter:
                     drop_type = self._fir_type(type_str, is_array, size)
                     drop_ref = self.builder.load_var(unique, drop_type)
                     self.builder.drop(drop_ref)
+                self._drop_match_temps()
                 if func is not None and func.return_type is None:
                     # Void function (e.g. script-style top-level `return
                     # N;`): evaluate for side effects, but a void Return
@@ -1864,6 +1894,7 @@ class ASTToFIRConverter:
                 else:
                     self.builder.ret(value)
             elif func is not None and func.return_type is not None and not func.is_generator:
+                self._drop_match_temps()
                 if (
                     is_nullable_scalar_return
                     and isinstance(func.return_type, GenericInstanceType)
@@ -1878,6 +1909,7 @@ class ASTToFIRConverter:
                 else:
                     self.builder.ret(self._synthesize_zero(func.return_type))
             else:
+                self._drop_match_temps()
                 self.builder.ret()
             return
 
@@ -1972,6 +2004,18 @@ class ASTToFIRConverter:
         if is_nullable_scalar and has_value is not None:
             self._declare_hasval_companion(node.name, has_value, global_decl=node is self._global_decl_node)
 
+    def _check_array_assignment(self, node: ASTNode, target, value: Value) -> None:
+        """A whole array can only be replaced by one of the same static size."""
+        if target is None or not target[1] or not isinstance(value.result_type, ArrayType):
+            return
+        declared = self._fir_type(target[0], True, target[2])
+        if declared.render() != value.result_type.render():
+            raise FIRConversionError(
+                f"Cannot assign an array of type {value.result_type.render()} to '{node.name}' of "
+                f"type {declared.render()}; arrays are fixed-size",
+                node,
+            )
+
     def _convert_variable_assignment(self, node: ASTNode) -> None:
         rhs = node.children[0] if node.children else None
         existing = self._lookup(node.name)
@@ -1990,6 +2034,7 @@ class ASTToFIRConverter:
         if value is None:
             raise FIRConversionError("Assignment without value", node)
         value = self._implicit_copy(rhs, value)
+        self._check_array_assignment(node, existing, value)
         if existing is None:
             # Implicit declaration (class-typed RHS assignments allow this).
             rhs_type = self._expr_type(node.children[0])
@@ -2079,7 +2124,15 @@ class ASTToFIRConverter:
         type_str = symbol[0] if symbol else "int32"
         local = self._local_name(node.name)
         var_type = self._fir_type(type_str)
-        current = self.builder.load_var(local, var_type)
+        base = self._nullable_scalar_base(type_str)
+        if base is None:
+            current = self.builder.load_var(local, var_type)
+        else:
+            # Proven non-null here (nullability.py): operate on the plain value.
+            current = self.builder.load_var(local, self._fir_type(base, nullable=True))
+            var_type = self._fir_type(base)
+            current = self.builder.cast(current, var_type)
+            current.instruction.metadata["source_type"] = base
         rhs = self._convert_expression(node.children[0])
         result = self.builder.binary_op(op, current, rhs, var_type)
         self._mark_wrapping(result, node)
@@ -2091,7 +2144,15 @@ class ASTToFIRConverter:
         type_str = symbol[0] if symbol else "int32"
         local = self._local_name(var_name)
         var_type = self._fir_type(type_str)
-        current = self.builder.load_var(local, var_type)
+        base = self._nullable_scalar_base(type_str)
+        if base is None:
+            current = self.builder.load_var(local, var_type)
+        else:
+            # Proven non-null here (nullability.py): operate on the plain value.
+            current = self.builder.load_var(local, self._fir_type(base, nullable=True))
+            var_type = self._fir_type(base)
+            current = self.builder.cast(current, var_type)
+            current.instruction.metadata["source_type"] = base
         one = self.builder.int_literal("1", var_type)
         op = "+" if node.name == "++" else "-"
         result = self.builder.binary_op(op, current, one, var_type)
@@ -2240,6 +2301,9 @@ class ASTToFIRConverter:
         ):
             self._convert_for_in_generator(node, loop_var, loop_var_type_str, collection, body)
             return
+        if collection_type.startswith("generator<") and collection.node_type == NodeTypes.IDENTIFIER:
+            self._convert_for_in_generator(node, loop_var, loop_var_type_str, collection, body, stored=True)
+            return
         if collection_type == "string":
             self._convert_for_in_string(node, loop_var, loop_var_type_str, collection, body)
             return
@@ -2252,22 +2316,30 @@ class ASTToFIRConverter:
         loop_var_type_str: str,
         collection: ASTNode,
         body: ASTNode,
+        stored: bool = False,
     ) -> None:
-        gen_def = self.generator_defs[collection.name]
-        yield_type_str = getattr(gen_def, "yield_type", gen_def.return_type or "int32")
+        if stored:
+            # A generator held in a variable: the variable owns it and drops it.
+            yield_type_str = self._expr_type(collection)[len("generator<"):-1]
+        else:
+            gen_def = self.generator_defs[collection.name]
+            yield_type_str = getattr(gen_def, "yield_type", gen_def.return_type or "int32")
         elem_type = self._fir_type(yield_type_str)
         gen_type = GeneratorType(elem_type)
         bool_type = make_simple("bool")
 
-        args = self._generator_call_args(gen_def, collection.children or [])
-        gen_value = self.builder.gen_new(collection.name, args, gen_type)
-        type_params = list(getattr(gen_def, "type_params", []) or [])
-        if type_params and gen_value is not None:
-            type_args = self._infer_generator_type_args(gen_def, type_params, collection)
-            if type_args:
-                gen_value.instruction.metadata["type_args"] = type_args
-        gen_local = self._declare(f"__gen_{loop_var}", f"generator<{yield_type_str}>", False, None)
-        self.builder.declare_local(gen_local, gen_type, gen_value)
+        if stored:
+            gen_local = self._local_name(collection.name)
+        else:
+            args = self._generator_call_args(gen_def, collection.children or [])
+            gen_value = self.builder.gen_new(collection.name, args, gen_type)
+            type_params = list(getattr(gen_def, "type_params", []) or [])
+            if type_params and gen_value is not None:
+                type_args = self._infer_generator_type_args(gen_def, type_params, collection)
+                if type_args:
+                    gen_value.instruction.metadata["type_args"] = type_args
+            gen_local = self._declare(f"__gen_{loop_var}", f"generator<{yield_type_str}>", False, None)
+            self.builder.declare_local(gen_local, gen_type, gen_value)
 
         header = self.builder.new_block()
         body_block = self.builder.new_block()
@@ -2296,7 +2368,8 @@ class ASTToFIRConverter:
         # (_convert_for_in_string_body; its target block here is the header).
         loop_cleanup = (loop_local, loop_local_type, loop_var) if loop_local_type.is_owned() else None
         self.loop_stack.append((header.id, exit_block.id, loop_cleanup))
-        self._active_generators.append((gen_local, gen_type))
+        if not stored:
+            self._active_generators.append((gen_local, gen_type))
         if loop_cleanup is not None:
             body_stmts = list(body.children) if body.node_type == NodeTypes.SCOPE else [body]
             self._convert_for_in_string_body(body_stmts, 0, loop_var, loop_local, loop_local_type, header.id)
@@ -2307,11 +2380,14 @@ class ASTToFIRConverter:
                 self._convert_statement(body)
             if not self.builder.current_block.is_terminated():
                 self.builder.jump(header.id)
-        self._active_generators.pop()
+        if not stored:
+            self._active_generators.pop()
         self.loop_stack.pop()
         self._pop_scope()
 
         self.builder.position_at(exit_block)
+        if stored:
+            return
         # __gen_<var> is always a fresh generator object (the collection
         # expression driving this loop is always a generator-function call,
         # never a bare identifier -- see _convert_for_in's dispatch above),
@@ -2754,7 +2830,11 @@ class ASTToFIRConverter:
 
         if node_type == NodeTypes.ARRAY_LITERAL:
             elements = [self._array_element(child) for child in (node.children or [])]
-            elem_type_str = self._expr_type(node.children[0]) if node.children else "int32"
+            elem_type_str = (
+                self._expr_type(node.children[0]) if node.children
+                # An empty literal passed to a parameter takes its element type (semantic analyzer).
+                else getattr(node, "element_type", None) or "int32"
+            )
             array_type = self._fir_type(elem_type_str, True, len(elements))
             return self.builder.array_literal(elements, array_type)
 
@@ -2923,6 +3003,18 @@ class ASTToFIRConverter:
         enum_type = self._fir_type(enum_name)
         return self.builder.construct_variant(enum_type, node.name, args)
 
+    @staticmethod
+    def _is_rooted_at_variable(node: ASTNode) -> bool:
+        """True for a field/element path that starts at a variable (or `this`), rather than
+        at a temporary such as a call result."""
+        while node.node_type in (NodeTypes.FIELD_ACCESS, NodeTypes.ARRAY_ACCESS) and node.children:
+            node = node.children[0]
+        return node.node_type == NodeTypes.IDENTIFIER
+
+    def _drop_match_temps(self) -> None:
+        for name, temp_type in reversed(self._match_temps):
+            self.builder.drop(self.builder.load_var(name, temp_type))
+
     def _convert_match(self, node: ASTNode, as_statement: bool) -> Optional[Value]:
         """Lower `match` to a chain of tag-compare branches.
 
@@ -2959,14 +3051,16 @@ class ASTToFIRConverter:
         # same function (FIRV-L3); a dedicated monotonic counter is.
         self._match_counter += 1
         marker = str(self._match_counter)
-        if scrutinee_node.node_type == NodeTypes.IDENTIFIER:
+        # The scrutinee is either borrowed (a variable, or a field or element reached from
+        # one: its owner drops it) or a temporary the match owns and drops.
+        owns_scrutinee = False
+        if scrutinee_node.node_type == NodeTypes.IDENTIFIER and not getattr(
+            scrutinee_node, "is_explicit_move", False
+        ):
             # Borrow the existing binding directly, same as
-            # _convert_for_in_array: `match e {...}` is borrow-style (e
-            # remains valid and is dropped exactly once, by the
-            # preprocessor's normal scope-exit tracking, after the
-            # match); declaring+consuming a second owned local for it
-            # here would double-free once the original binding is also
-            # dropped (FIRV-O2).
+            # _convert_for_in_array: declaring+consuming a second owned
+            # local for it would double-free once the original binding is
+            # also dropped (FIRV-O2).
             scrutinee_temp = self._local_name(scrutinee_node.name)
             scrutinee_type = self._convert_expression(scrutinee_node).result_type
         else:
@@ -2974,7 +3068,11 @@ class ASTToFIRConverter:
             scrutinee_type = scrutinee_value.result_type
             scrutinee_temp = f"__match_scrutinee_{marker}"
             self._used_local_names.add(scrutinee_temp)
-            self.builder.declare_local(scrutinee_temp, scrutinee_type, scrutinee_value)
+            borrowed = self._is_place_read(scrutinee_value) and self._is_rooted_at_variable(scrutinee_node)
+            owns_scrutinee = not borrowed and scrutinee_type.is_owned()
+            self.builder.declare_local(scrutinee_temp, scrutinee_type, scrutinee_value, borrowed_view=borrowed)
+        if owns_scrutinee:
+            self._match_temps.append((scrutinee_temp, scrutinee_type))
 
         result_temp: Optional[str] = None
         result_type: Optional[FIRType] = None
@@ -3024,14 +3122,11 @@ class ASTToFIRConverter:
             self.builder.unreachable()
 
         self.builder.position_at(join_block)
-        if scrutinee_type.is_owned() and scrutinee_node.node_type != NodeTypes.IDENTIFIER:
+        if owns_scrutinee:
             # The scrutinee temp is the sole owner of the matched value
-            # (ExtractTag/ExtractPayloadField are non-consuming reads);
-            # nothing else drops it, so every arm leaked it (FIRV-O3) --
-            # except when scrutinee_node is a bare identifier, in which
-            # case the original binding remains the owner (see above).
-            scrut_final = self.builder.load_var(scrutinee_temp, scrutinee_type)
-            self.builder.drop(scrut_final)
+            # (ExtractTag/ExtractPayloadField are non-consuming reads).
+            self._match_temps.pop()
+            self.builder.drop(self.builder.load_var(scrutinee_temp, scrutinee_type))
         if result_temp is not None:
             return self.builder.load_var(result_temp, result_type)
         return None
@@ -3058,6 +3153,7 @@ class ASTToFIRConverter:
             scrut_ref = self.builder.load_var(scrutinee_temp, scrutinee_type)
             extracted = self.builder.extract_payload_field(scrut_ref, variant_name, field_index, field_type)
             unique_name = self._declare(local_name, field_type.render(), False)
+            self._match_bindings.add(unique_name)
             self.builder.declare_local(unique_name, field_type, extracted, borrowed_view=True)
 
         body = arm.children[0] if arm.children else None
@@ -3067,7 +3163,8 @@ class ASTToFIRConverter:
             else:
                 value = self._convert_expression(body)
                 if result_temp is not None:
-                    self.builder.store_var(result_temp, value)
+                    # The result outlives the arm, so a place (a binding, field, ...) is copied.
+                    self.builder.store_var(result_temp, self._implicit_copy(body, value))
         self._pop_scope()
 
     def _convert_short_circuit(self, node: ASTNode) -> Value:
@@ -3137,13 +3234,23 @@ class ASTToFIRConverter:
         except Exception:
             return source
 
+    def _node_source(self, node: ASTNode) -> Optional[str]:
+        """Normalized source file of `node` (memoized per conversion)."""
+        source = getattr(node, "source_file", None)
+        if not source:
+            return None
+        cached = self._norm_source_cache.get(source)
+        if cached is None:
+            cached = self._norm_source_cache[source] = self._norm_source(source)
+        return cached
+
     def _mark_wrapping(self, value: Optional[Value], node: ASTNode) -> None:
         """Tag an arithmetic instruction as wrapping (no overflow trap) when
         its source file enables `directive enable_wrapping_arithmetic;`
         (std/internal and the explicit wrapping_* operations only)."""
         if value is None or not hasattr(value, "instruction"):
             return
-        src = self._norm_source(getattr(node, "source_file", None))
+        src = self._node_source(node)
         if "enable_wrapping_arithmetic" in self.file_directives.get(src, set()):
             value.instruction.metadata["wrapping"] = True
 
@@ -3153,7 +3260,7 @@ class ASTToFIRConverter:
         required = DIRECTIVE_GATED_INTRINSICS.get(node.name)
         if required is None:
             return
-        src = self._norm_source(getattr(node, "source_file", None))
+        src = self._node_source(node)
         if required in self.file_directives.get(src, set()):
             return
         raise FIRConversionError(
@@ -3165,6 +3272,9 @@ class ASTToFIRConverter:
     def _convert_function_call(self, node: ASTNode, as_statement: bool) -> Optional[Value]:
         name = node.name
         self._check_directive(node)
+        arity = INTRINSIC_ARITY.get(name)
+        if arity is not None and name not in self.function_defs and len(node.children) != arity:
+            raise FIRConversionError(f"{name}() expects {arity} argument(s), got {len(node.children)}", node)
 
         if name == "__drop":
             target = node.children[0]
@@ -3300,6 +3410,18 @@ class ASTToFIRConverter:
             if expected and expected.split("<")[0] == base_name and "<" in expected:
                 full_name = expected
                 type_args = self._split_type_args(expected.split("<", 1)[1][:-1])
+        generics = self.class_generic_params.get(base_name) or []
+        ctor_def = self.class_method_defs.get((base_name, base_name))
+        if not type_args and generics and ctor_def is not None:
+            # No declared type to take them from: infer them from the arguments (`Option(true)`).
+            params = [c for c in ctor_def.children if c.node_type == NodeTypes.PARAMETER and c.name != "this"]
+            found: dict[str, str] = {}
+            for param, arg_node in zip(params, node.children):
+                if param.var_type in generics and not param.is_array and not self._is_null_literal(arg_node):
+                    found.setdefault(param.var_type, self._expr_type(arg_node).rstrip("?"))
+            if all(g in found for g in generics):
+                type_args = [found[g] for g in generics]
+                full_name = f"{base_name}<{', '.join(type_args)}>"
         result_type = self._fir_type(full_name)
 
         has_constructor = base_name in self.class_method_names and base_name in self.class_method_names.get(
@@ -3386,7 +3508,17 @@ class ASTToFIRConverter:
             if type_args:
                 call.instruction.metadata["type_args"] = type_args
             return call
-        # No explicit constructor: positional field initialization.
+        # No explicit constructor: positional field initialization. A nullable scalar field
+        # also takes its has-value companion.
+        names = [f[0] for f in self._all_class_fields(base_name)]
+        if any(n.endswith("__hasval") for n in names):
+            plain = [n for n in names if not n.endswith("__hasval")]
+            by_field = dict(zip(plain, zip(args, node.children)))
+            args = [
+                self._nullable_scalar_has_value(by_field[n.removesuffix("__hasval")][1])
+                if n.endswith("__hasval") else by_field[n][0]
+                for n in names
+            ]
         return self.builder.allocate(result_type, args)
 
     def _generator_call_args(self, gen_def: ASTNode, arg_nodes: list[ASTNode]) -> list[Optional[Value]]:

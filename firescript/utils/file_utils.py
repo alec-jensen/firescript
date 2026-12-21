@@ -1,3 +1,5 @@
+import bisect
+import functools
 import os
 
 
@@ -11,22 +13,23 @@ def safe_relpath(path: str, start: str | None = None) -> str:
         return path
 
 
+@functools.lru_cache(maxsize=32)
+def _line_starts(file: str) -> list[int]:
+    return [0] + [i + 1 for i, char in enumerate(file) if char == "\n"]
+
+
+@functools.lru_cache(maxsize=32)
+def _lines(file: str) -> list[str]:
+    return file.splitlines()
+
+
 def get_line_and_coumn_from_index(file: str, index: int) -> tuple[int, int]:
-    line = 1
-    column = 1
-
-    for i, char in enumerate(file):
-        if i == index:
-            break
-
-        if char == "\n":
-            line += 1
-            column = 1
-        else:
-            column += 1
-
-    return line, column
+    # An index past the end reads as the end of the file.
+    index = max(0, min(index, len(file)))
+    starts = _line_starts(file)
+    line = bisect.bisect_right(starts, index)
+    return line, index - starts[line - 1] + 1
 
 
 def get_line(file: str, line: int) -> str:
-    return file.splitlines()[line - 1]
+    return _lines(file)[line - 1]

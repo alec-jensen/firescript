@@ -14,7 +14,8 @@ See CLAUDE.md's determinism rule and ir_verifier_spec.md section 3.4.
 
 from __future__ import annotations
 
-from typing import Callable, Generic, Optional, TypeVar
+from collections import deque
+from typing import Callable, Generic, Iterator, Optional, TypeVar
 
 State = TypeVar("State")
 
@@ -57,19 +58,18 @@ def _reverse_postorder(
     postorder: list[str] = []
 
     if entry in all_id_set:
-        # (node, next-child-index-to-visit) explicit stack -- avoids Python
-        # recursion-depth limits on large generated functions.
-        stack: list[tuple[str, int]] = [(entry, 0)]
+        # (node, iterator over the successors still to visit) explicit
+        # stack -- avoids Python recursion-depth limits on large generated
+        # functions.
+        stack: list[tuple[str, Iterator[str]]] = [(entry, iter(successors.get(entry, ())))]
         visited.add(entry)
         while stack:
-            node, idx = stack[-1]
-            succs = successors.get(node, [])
-            if idx < len(succs):
-                stack[-1] = (node, idx + 1)
-                nxt = succs[idx]
+            node, remaining = stack[-1]
+            for nxt in remaining:
                 if nxt not in visited:
                     visited.add(nxt)
-                    stack.append((nxt, 0))
+                    stack.append((nxt, iter(successors.get(nxt, ()))))
+                    break
             else:
                 postorder.append(node)
                 stack.pop()
@@ -96,17 +96,18 @@ def compute_dominators(cfg: CFG) -> dict[str, str]:
     """
     # cfg.rpo lists reachable blocks first, in RPO order, followed by
     # unreachable ones appended in declaration order; take the prefix.
-    reachable_rpo = [b for b in cfg.rpo if b in cfg.reachable]
+    reachable_rpo = cfg.rpo[: len(cfg.reachable)]
     order_index = {b: i for i, b in enumerate(reachable_rpo)}
-    idom: dict[str, str] = {cfg.entry: cfg.entry}
+    entry = cfg.entry
+    predecessors = cfg.predecessors
+    idom: dict[str, str] = {entry: entry}
     changed = True
     while changed:
         changed = False
         for b in reachable_rpo:
-            if b == cfg.entry:
+            if b == entry:
                 continue
-            preds = cfg.predecessors.get(b, [])
-            processed_preds = [p for p in preds if p in idom]
+            processed_preds = [p for p in predecessors.get(b, ()) if p in idom]
             if not processed_preds:
                 continue
             new_idom = processed_preds[0]
@@ -125,14 +126,15 @@ def dominates(idom: dict[str, str], a: str, b: str) -> bool:
     if b not in idom or a not in idom:
         return False
     node = b
-    seen: set[str] = set()
-    while node != idom[node]:
-        node = idom[node]
+    # A well-formed idom chain reaches the entry (its own idom) within
+    # len(idom) hops; a longer walk means a cycle, which ends the search.
+    for _ in range(len(idom)):
+        parent = idom[node]
+        if parent == node:
+            return False
+        node = parent
         if node == a:
             return True
-        if node in seen:
-            break
-        seen.add(node)
     return False
 
 
@@ -166,26 +168,29 @@ def forward_dataflow(
     (in_states, out_states) keyed by block id, only for blocks reachable
     from cfg.entry. States must support `==` for fixpoint detection.
     """
-    out_states: dict[str, State] = {b: bottom for b in cfg.reachable}
+    reachable = cfg.reachable
+    entry = cfg.entry
+    predecessors = cfg.predecessors
+    successors = cfg.successors
+    out_states: dict[str, State] = {b: bottom for b in reachable}
     in_states: dict[str, State] = {}
 
-    worklist: list[str] = [b for b in cfg.rpo if b in cfg.reachable]
+    worklist: deque[str] = deque(cfg.rpo[: len(reachable)])
     in_worklist: set[str] = set(worklist)
     while worklist:
-        b = worklist.pop(0)
+        b = worklist.popleft()
         in_worklist.discard(b)
-        if b == cfg.entry:
+        if b == entry:
             in_state = entry_state
         else:
-            preds = [p for p in cfg.predecessors.get(b, []) if p in cfg.reachable]
-            pred_outs = [out_states[p] for p in preds]
+            pred_outs = [out_states[p] for p in predecessors.get(b, ()) if p in reachable]
             in_state = meet(pred_outs) if pred_outs else bottom
         in_states[b] = in_state
         new_out = transfer(b, in_state)
         if new_out != out_states[b]:
             out_states[b] = new_out
-            for succ in cfg.successors.get(b, []):
-                if succ in cfg.reachable and succ not in in_worklist:
+            for succ in successors.get(b, ()):
+                if succ in reachable and succ not in in_worklist:
                     worklist.append(succ)
                     in_worklist.add(succ)
     return in_states, out_states

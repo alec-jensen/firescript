@@ -2,8 +2,6 @@ import argparse
 import logging
 import os
 import sys
-import shutil
-import glob
 import time
 
 from log_formatter import LogFormatter
@@ -91,16 +89,11 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
 
     base_name = os.path.splitext(os.path.basename(file_path))[0]
     os.makedirs("build/temp", exist_ok=True)
-    if emit == "asm":
-        # A user-facing deliverable at a stable default path (tests and
-        # docs depend on this exact name when -o isn't given).
-        asm_path = os.path.join("build", "temp", f"{base_name}.s")
-    else:
-        # Pure scratch file consumed only by the assembler below and never
-        # exposed to the user -- PID-suffixed so concurrent compiler
-        # invocations of the same source file (or files sharing a
-        # basename) never write it to the same path at once.
-        asm_path = os.path.join("build", "temp", f"{base_name}.{os.getpid()}.s")
+    # A user-facing deliverable at a stable default path (tests and
+    # docs depend on this exact name when -o isn't given). Only written
+    # for --emit asm: otherwise the assembler below consumes the text
+    # straight from memory and no file is needed.
+    asm_path = os.path.join("build", "temp", f"{base_name}.s")
 
     try:
         asm_text = FLIRToAsmBackend(flir_module).generate()
@@ -109,15 +102,16 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
         import traceback
         traceback.print_exc()
         return False
-    # Locale-default encoding on purpose: source files are read with the
-    # locale encoding, so the .s round-trips string literal bytes exactly.
-    with open(asm_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(asm_text)
     stage_start = _log_stage_duration("Code generation", stage_start)
 
     if emit == "asm":
+        # Locale-default encoding on purpose: source files are read with the
+        # locale encoding, so the .s round-trips string literal bytes exactly.
+        with open(asm_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(asm_text)
         final_asm = out_path if out_path else asm_path
         if out_path:
+            import shutil
             shutil.copy(asm_path, out_path)  # deepcode ignore PathTraversal: user-selected local output path.
         logging.info(f"Assembly written to {final_asm}")
         return final_asm
@@ -157,7 +151,7 @@ def _compile_asm(flir_module, file_path, out_path, start_time, stage_start,
     return final_out
 
 
-_RUNTIME_FIR_CACHE = None
+_RUNTIME_FIR_CACHE = {}  # memcheck flag -> runtime FIR module (runtime_module.RuntimeFIRModule)
 
 
 def _collect_internal_signatures(files: list) -> dict:
@@ -252,7 +246,7 @@ def _compile_runtime_file(path: str, seed: dict = None) -> "ASTNode":
     return ast
 
 
-def _runtime_fir_module():
+def _runtime_fir_module(memcheck: bool = False):
     """Compile every std/internal/*.fire file (the firescript-implemented
     runtime, float128 stubs, and @builtin_method-backed dispatch modules)
     to a single FIR module, cached per process. Lowering routes fs_rt_*
@@ -268,30 +262,63 @@ def _runtime_fir_module():
     converting each file separately would silently default any cross-file
     call's argument modes to "own" instead of resolving the callee's real
     signature -- wrongly moving a borrowed argument.
+
+    With `memcheck`, std/internal/memcheck/*.fire is merged in too, and its
+    functions replace the std/internal/ ones of the same name.
     """
-    global _RUNTIME_FIR_CACHE
-    if _RUNTIME_FIR_CACHE is None:
+    if memcheck not in _RUNTIME_FIR_CACHE:
+        import build_cache
+
+        cache_name = "runtime_fir_memcheck" if memcheck else "runtime_fir"
+        cached = build_cache.load(cache_name)
+        if cached is not None:
+            _RUNTIME_FIR_CACHE[memcheck] = cached
+            return cached
+
         from ast_to_fir import ASTToFIRConverter
+        from enums import NodeTypes
 
         internal_dir = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "std", "internal"
         )
         # sorted() for deterministic compile/merge order (CLAUDE.md
         # determinism rule).
+        import glob
         files = sorted(glob.glob(os.path.join(internal_dir, "*.fire")))
-        seed = _collect_internal_signatures(files)
+        overrides = (
+            sorted(glob.glob(os.path.join(internal_dir, "memcheck", "*.fire"))) if memcheck else []
+        )
+        seed = _collect_internal_signatures(files + overrides)
         asts = [_compile_runtime_file(path, seed) for path in files]
+        override_asts = [_compile_runtime_file(path, seed) for path in overrides]
+        replaced = {
+            child.name
+            for ast in override_asts
+            for child in ast.children
+            if child.node_type == NodeTypes.FUNCTION_DEFINITION
+        }
+        for ast in asts:
+            ast.children = [
+                child for child in ast.children
+                if not (child.node_type == NodeTypes.FUNCTION_DEFINITION and child.name in replaced)
+            ]
+        asts += override_asts
         combined_ast = asts[0]
         for extra_ast in asts[1:]:
             for child in extra_ast.children:
                 child.parent = combined_ast
                 combined_ast.children.append(child)
         converter = ASTToFIRConverter(combined_ast, module_name="fs_runtime", is_runtime_module=True)
-        _RUNTIME_FIR_CACHE = converter.convert()
-    return _RUNTIME_FIR_CACHE
+        from runtime_module import RuntimeFIRModule
+
+        # Handed to lowering as a RuntimeFIRModule (functions materialize on
+        # first use) both here and when loaded from the build cache above.
+        _RUNTIME_FIR_CACHE[memcheck] = RuntimeFIRModule.from_fir_module(converter.convert())
+        build_cache.store(cache_name, _RUNTIME_FIR_CACHE[memcheck])
+    return _RUNTIME_FIR_CACHE[memcheck]
 
 
-def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit_deps=False, no_link=False, link_args=None, emit_fir=False, emit_flir=False):
+def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit_deps=False, no_link=False, link_args=None, emit_fir=False, emit_flir=False, memcheck=False):
     """Compile a single firescript file for the given `targets.Target`."""
     if link_args is None:
         link_args = []
@@ -328,8 +355,11 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
     )
     ast = pipeline.parse()
     tokens = pipeline.tokens
-    logging.debug(f"tokens:\n{'\n'.join([str(token) for token in tokens])}")
-    logging.debug(f"ast:\n{ast}")
+    if logging.getLogger().isEnabledFor(logging.DEBUG):
+        # Guarded: rendering every token and the whole AST is far too
+        # expensive to do just to have logging discard the text.
+        logging.debug(f"tokens:\n{'\n'.join([str(token) for token in tokens])}")
+        logging.debug(f"ast:\n{ast}")
     stage_start = _log_stage_duration("Lex/parse", stage_start)
 
     # Resolve imports if present
@@ -442,7 +472,9 @@ def compile_file(file_path, target, out_path=None, emit="bin", check=False, emit
             return fir_out
 
     try:
-        flir_module = FIRToFLIRLowering(fir_module, runtime_module=_runtime_fir_module()).lower()
+        flir_module = FIRToFLIRLowering(
+            fir_module, runtime_module=_runtime_fir_module(memcheck), memcheck=memcheck
+        ).lower()
     except Exception as e:
         _report_conversion_failure("FIR->FLIR lowering", e, file_content, file_path)
         return False
@@ -525,9 +557,33 @@ def lint_text(source_text: str, file_path: str = "<stdin>"):
     return errors
 
 
+class _HelpFormatter(argparse.HelpFormatter):
+    """argparse's formatter with the terminal width found without `shutil`.
+
+    argparse builds a formatter for every add_argument() call, and the stock
+    one imports shutil (and with it bz2, lzma, ...) just to ask for the
+    terminal width. This computes the same width shutil.get_terminal_size()
+    would report.
+    """
+
+    def __init__(self, prog, indent_increment=2, max_help_position=24, width=None):
+        if width is None:
+            try:
+                columns = int(os.environ["COLUMNS"])
+            except (KeyError, ValueError):
+                columns = 0
+            if columns <= 0:
+                try:
+                    columns = os.get_terminal_size(sys.__stdout__.fileno()).columns
+                except (AttributeError, ValueError, OSError):
+                    columns = 0
+            width = (columns or 80) - 2
+        super().__init__(prog, indent_increment, max_help_position, width)
+
+
 def main():
     """Main entry point for the firescript compiler."""
-    parser = argparse.ArgumentParser(description="firescript compiler")
+    parser = argparse.ArgumentParser(description="firescript compiler", formatter_class=_HelpFormatter)
 
     parser.add_argument("-d", "--debug", action="store_true", help="Debug mode")
     parser.add_argument("-o", "--output", help="Output file")
@@ -551,6 +607,11 @@ def main():
     parser.add_argument("--emit-deps", action="store_true", help="Emit dependency information (.d file)")
     parser.add_argument("--no-link", action="store_true", help="Compile only, do not link")
     parser.add_argument("--link-arg", action="append", default=[], help="Additional argument to pass to the linker")
+    parser.add_argument(
+        "--memcheck",
+        action="store_true",
+        help="Build with memory checking: freed memory is poisoned and never reused, and a double free exits with status 99",
+    )
 
     # Make the file argument optional and add a directory argument
     parser.add_argument("file", nargs="?", help="Input file")
@@ -614,6 +675,7 @@ def main():
             link_args=args.link_arg,
             emit_fir=args.emit_fir,
             emit_flir=args.emit_flir,
+            memcheck=args.memcheck,
         )
 
         if not output_path:
@@ -624,6 +686,7 @@ def main():
         # --check returns a bare True, not a path, and writes nothing)
         if isinstance(output_path, str) and args.output and output_path != args.output:
             try:
+                import shutil
                 shutil.move(output_path, args.output)  # deepcode ignore PathTraversal: user-selected local output path.
                 logging.info(f"Output moved to {args.output}")
             except Exception as e:
@@ -643,6 +706,7 @@ def main():
             sys.exit(1)
 
         logging.info(f"Compiling all .fire files in {args.dir}")
+        import glob
         fire_files = glob.glob(os.path.join(args.dir, "*.fire"))
 
         if not fire_files:
@@ -652,6 +716,8 @@ def main():
         failed = 0
 
         for file_path in fire_files:
+            import gc
+            gc.collect()  # the CLI runs with automatic collection off (see _run_cli)
             if compile_file(  # deepcode ignore PathTraversal: directory mode compiles user-selected local files.
                 file_path,
                 resolved_target,
@@ -662,6 +728,7 @@ def main():
                 link_args=args.link_arg,
                 emit_fir=args.emit_fir,
                 emit_flir=args.emit_flir,
+                memcheck=args.memcheck,
             ):
                 successful += 1
             else:
@@ -674,5 +741,44 @@ def main():
             sys.exit(1)
 
 
+def _run_cli() -> None:
+    """Run main() as a short-lived command-line process.
+
+    Two process-level speedups that are only safe because the process ends
+    as soon as the compile does (the LSP server and in-process callers use
+    main()/compile_file() directly and get neither):
+
+    - The cyclic garbage collector is turned off: a compile only ever grows
+      its AST/IR graphs, so collection passes over them find nothing to
+      free and just cost time.
+    - Interpreter teardown is skipped: freeing every AST/IR object one by
+      one at exit takes longer than some whole compiler stages. Exit
+      handlers still run and the standard streams are still flushed.
+    """
+    import gc
+
+    gc.disable()
+    try:
+        main()
+        code = 0
+    except SystemExit as e:
+        code = e.code
+    if code is None:
+        code = 0
+    elif not isinstance(code, int):
+        # sys.exit("message"): print it and fail, as the interpreter would.
+        print(code, file=sys.stderr)
+        code = 1
+    import atexit
+
+    atexit._run_exitfuncs()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except Exception:  # noqa: BLE001 - e.g. a closed pipe
+            pass
+    os._exit(code)
+
+
 if __name__ == "__main__":
-    main()
+    _run_cli()

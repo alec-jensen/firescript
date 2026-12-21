@@ -1,4 +1,6 @@
+import functools
 import logging
+import sys
 from typing import Optional
 
 from lexer import Token
@@ -24,6 +26,7 @@ from errors import (
     InvalidArrayAccessError,
     InvalidFieldAccessError,
     InvalidTypeError,
+    NestingLimitError,
     FieldNotFoundError,
     MethodNotFoundError,
     ConstructorNotFoundError,
@@ -61,7 +64,58 @@ class ParsedType:
         self.token = token
 
 
+# Deepest nesting accepted. The parser and every later pass walk the syntax tree
+# recursively, so deeper input is reported instead of exhausting the Python stack.
+MAX_PARSE_NESTING = 256  # parentheses, blocks, unary operators, type arguments
+MAX_AST_DEPTH = 1000  # also bounds long operator chains, which nest one level per operator
+
+if sys.getrecursionlimit() < 20000:
+    sys.setrecursionlimit(20000)
+
+
+class NestingLimitExceeded(Exception):
+    """The nesting limit was reported; parsing stops."""
+
+
+def nesting_limited(method):
+    """Counts the recursion depth of a parse method against MAX_PARSE_NESTING."""
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        self._nesting += 1
+        try:
+            if self._nesting > MAX_PARSE_NESTING:
+                self._report_nesting_limit(self.current_token)
+            return method(self, *args, **kwargs)
+        finally:
+            self._nesting -= 1
+
+    return wrapper
+
+
 class ParserBase:
+    _nesting = 0
+
+    def _exceeds_ast_depth(self, root) -> bool:
+        """Report (once) a syntax tree deeper than MAX_AST_DEPTH. Iterative: the tree may be
+        too deep to walk recursively."""
+        stack = [(root, 0)]
+        while stack:
+            node, depth = stack.pop()
+            if depth > MAX_AST_DEPTH:
+                self.report_error(
+                    NestingLimitError(limit=MAX_AST_DEPTH, source_file=self.filename), token=node.token
+                )
+                return True
+            stack.extend((child, depth + 1) for child in reversed(node.children or []))
+        return False
+
+    def _report_nesting_limit(self, token) -> None:
+        self.report_error(
+            NestingLimitError(limit=MAX_PARSE_NESTING, source_file=self.filename), token=token
+        )
+        raise NestingLimitExceeded()
+
     # Recognized type token names emitted by the lexer
     TYPE_TOKEN_NAMES = {
         "INT8", "INT16", "INT32", "INT64",
@@ -147,6 +201,11 @@ class ParserBase:
         defer_undefined_identifiers: Optional[bool] = None,
     ):
         self.tokens: list[Token] = tokens
+        # The lexer never emits whitespace-only IDENTIFIER tokens; advance/peek only
+        # have to skip them when a caller hands in a token list that has some.
+        self._has_blank_tokens: bool = any(
+            t.type == "IDENTIFIER" and t.value.strip() == "" for t in tokens
+        )
         self._token_idx: int = 0
         self.current_token: Optional[Token] = self.tokens[0] if tokens else None
         self.ast = ASTNode(NodeTypes.ROOT, None, "program", [], 0)
@@ -294,6 +353,7 @@ class ParserBase:
         val = tok.value
         return self.LEGACY_TYPE_ALIASES.get(val, val)
 
+    @nesting_limited
     def _parse_generic_instantiation(self, base_tok: Token) -> Optional[str]:
         """Parse '<' TypeArg (',' TypeArg)* '>' after a generic class/template name has
         already been consumed. Assumes current_token is '<' on entry. Type arguments may
@@ -343,6 +403,7 @@ class ParserBase:
         self.advance()  # consume '>'
         return self._register_generic_class_instance(base_tok.value, type_args, base_tok)
 
+    @nesting_limited
     def _parse_type_expression(self) -> Optional["ParsedType"]:
         """Parse a postfix type expression: BaseType [ArraySuffix] ['?']
 
@@ -474,25 +535,29 @@ class ParserBase:
         if self.current_token is None:
             return
 
+        tokens = self.tokens
         new_index = self._token_idx + 1
-        while (
-            new_index < len(self.tokens)
-            and self.tokens[new_index].type == "IDENTIFIER"
-            and self.tokens[new_index].value.strip() == ""
-        ):
-            new_index += 1
+        if self._has_blank_tokens:
+            while (
+                new_index < len(tokens)
+                and tokens[new_index].type == "IDENTIFIER"
+                and tokens[new_index].value.strip() == ""
+            ):
+                new_index += 1
         self._token_idx = new_index
-        self.current_token = (
-            self.tokens[new_index] if new_index < len(self.tokens) else None
-        )
+        self.current_token = tokens[new_index] if new_index < len(tokens) else None
 
     def peek(self, offset: int = 1) -> Optional[Token]:
         """Peek at the non-whitespace token at the given offset."""
         if self.current_token is None:
             return None
 
+        if not self._has_blank_tokens:
+            i = self._token_idx + offset
+            return self.tokens[i] if offset >= 1 and i < len(self.tokens) else None
         count = 0
-        for token in self.tokens[self._token_idx + 1:]:
+        for i in range(self._token_idx + 1, len(self.tokens)):
+            token = self.tokens[i]
             if token.type == "IDENTIFIER" and token.value.strip() == "":
                 continue
             count += 1

@@ -13,7 +13,8 @@ the current pipeline emits, the fix belongs in flir/lowering.py, not here.
 
 from __future__ import annotations
 
-from typing import Optional
+from itertools import repeat
+from typing import Callable, Optional
 
 from errors import IRVerificationError
 from flir.ir import (
@@ -49,8 +50,10 @@ from flir.ir import (
     VOID,
 )
 from flir.runtime_abi import runtime_signature
-from ir_analysis import CFG, Violation, build_cfg, compute_dominators, instruction_dominates
+from ir_analysis import CFG, Violation, build_cfg, compute_dominators, dominates, instruction_dominates
 
+_TERMINATOR_SET = frozenset(TERMINATOR_OPS)
+_CVT_SCALAR_KINDS = frozenset({"i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "ptr"})
 _ARITH_OPS = frozenset({"add", "sub", "mul", "div", "mod", "pow"})
 _CMP_OPS = frozenset({"eq", "ne", "lt", "le", "gt", "ge"})
 # Overflow predicates: bool = "the exact result of the arithmetic op does not fit".
@@ -206,6 +209,9 @@ class _FunctionVerifier:
         self.slot_decls: dict[str, list[tuple[str, int]]] = {}
         self.slot_types: dict[str, FLIRType] = {}
         self.block_ids: list[str] = []
+        self.block_id_set: set[str] = set()
+        # block id -> first block declared with that id
+        self.block_by_id: dict[str, FLIRBlock] = {}
         self.cfg: Optional[CFG] = None
         self.idom: dict[str, str] = {}
 
@@ -225,28 +231,31 @@ class _FunctionVerifier:
             self.emit("FLIRV-S1", f"function '{function.name}' has no blocks")
             return
 
-        seen_ids: set[str] = set()
-        for block in function.blocks:
-            if block.id in seen_ids:
-                self.emit("FLIRV-S1", f"duplicate block id '{block.id}'", block)
-            seen_ids.add(block.id)
-            if not block.instructions:
-                self.emit("FLIRV-S1", f"block '{block.id}' is empty (no terminator)", block)
-                continue
-            for idx, inst in enumerate(block.instructions[:-1]):
-                if inst.opcode in TERMINATOR_OPS:
-                    self.emit("FLIRV-S1", f"terminator opcode '{inst.opcode}' found mid-block", block, idx, inst)
-            last = block.instructions[-1]
-            if last.opcode not in TERMINATOR_OPS:
-                self.emit("FLIRV-S1", f"block '{block.id}' does not end with a terminator", block, len(block.instructions) - 1, last)
-
-        ordered_ids: list[str] = []
+        block_by_id = self.block_by_id
         seen_order: set[str] = set()
+        ordered_ids: list[str] = []
         for block in function.blocks:
-            if block.id not in seen_order:
-                ordered_ids.append(block.id)
-                seen_order.add(block.id)
+            block_id = block.id
+            if block_id in seen_order:
+                self.emit("FLIRV-S1", f"duplicate block id '{block_id}'", block)
+            else:
+                ordered_ids.append(block_id)
+                seen_order.add(block_id)
+                block_by_id[block_id] = block
+            instructions = block.instructions
+            if not instructions:
+                self.emit("FLIRV-S1", f"block '{block_id}' is empty (no terminator)", block)
+                continue
+            last_index = len(instructions) - 1
+            opcodes = [inst.opcode for inst in instructions]
+            if not _TERMINATOR_SET.isdisjoint(opcodes[:last_index]):
+                for idx in range(last_index):
+                    if opcodes[idx] in _TERMINATOR_SET:
+                        self.emit("FLIRV-S1", f"terminator opcode '{opcodes[idx]}' found mid-block", block, idx, instructions[idx])
+            if opcodes[last_index] not in _TERMINATOR_SET:
+                self.emit("FLIRV-S1", f"block '{block_id}' does not end with a terminator", block, last_index, instructions[last_index])
         self.block_ids = ordered_ids
+        self.block_id_set = seen_order
 
         for block in function.blocks:
             if not block.instructions:
@@ -255,9 +264,19 @@ class _FunctionVerifier:
                 if target not in seen_order:
                     self.emit("FLIRV-S1", f"branch target '{target}' does not exist", block, len(block.instructions) - 1, block.instructions[-1])
 
+        # Instruction positions, and slot declarations (name -> positions).
+        def_positions = self.def_positions
+        slot_decls = self.slot_decls
+        slot_types = self.slot_types
         for block in function.blocks:
-            for idx, inst in enumerate(block.instructions):
-                self.def_positions[id(inst)] = (block.id, idx)
+            block_id = block.id
+            instructions = block.instructions
+            def_positions.update(zip(map(id, instructions), zip(repeat(block_id), range(len(instructions)))))
+            if SlotDecl in map(type, instructions):
+                for idx, inst in enumerate(instructions):
+                    if isinstance(inst, SlotDecl):
+                        slot_decls.setdefault(inst.name, []).append((block_id, idx))
+                        slot_types[inst.name] = inst.slot_type
 
         entry = function.blocks[0].id
         self.cfg = build_cfg(ordered_ids, entry, self._successors_of_id)
@@ -268,26 +287,22 @@ class _FunctionVerifier:
 
         self.idom = compute_dominators(self.cfg)
 
-        for block in function.blocks:
-            for idx, inst in enumerate(block.instructions):
-                if isinstance(inst, SlotDecl):
-                    self.slot_decls.setdefault(inst.name, []).append((block.id, idx))
-                    self.slot_types[inst.name] = inst.slot_type
-
         for name, positions in self.slot_decls.items():
             if len(positions) > 1:
                 b, i = positions[1]
                 self.emit("FLIRV-T5", f"slot '{name}' is declared more than once", next(bl for bl in function.blocks if bl.id == b), i)
 
+        check_instruction = self._check_instruction
         for block in function.blocks:
             for idx, inst in enumerate(block.instructions):
-                self._check_instruction(block, idx, inst)
+                check_instruction(block, idx, inst)
 
     def _successors_of_id(self, block_id: str) -> list[str]:
-        block = next((b for b in self.function.blocks if b.id == block_id), None)
+        block = self.block_by_id.get(block_id)
         if block is None or not block.instructions:
             return []
-        return [t for t in self._targets_of(block.instructions[-1]) if t in self.block_ids]
+        block_id_set = self.block_id_set
+        return [t for t in self._targets_of(block.instructions[-1]) if t in block_id_set]
 
     @staticmethod
     def _targets_of(inst: FInst) -> list[str]:
@@ -300,61 +315,62 @@ class _FunctionVerifier:
     # -- operand resolution (FLIRV-T1) -----------------------------------
 
     def _use_operand(self, value: FValue, block: FLIRBlock, index: int, inst: FInst) -> Optional[FLIRType]:
-        def_pos = self.def_positions.get(id(value.instruction))
+        producer = value.instruction
+        def_pos = self.def_positions.get(id(producer))
         if def_pos is None:
-            self.emit("FLIRV-T1", f"operand produced by '{value.instruction.opcode}' does not belong to function '{self.function.name}'", block, index, inst)
+            self.emit("FLIRV-T1", f"operand produced by '{producer.opcode}' does not belong to function '{self.function.name}'", block, index, inst)
             return None
         def_block, def_index = def_pos
+        rtype = producer.result_type
         if def_block not in self.cfg.reachable:
             self.emit("FLIRV-T1", f"operand produced by unreachable instruction in block '{def_block}'", block, index, inst)
-            return value.instruction.result_type
-        if not instruction_dominates(self.idom, def_block, def_index, block.id, index):
+            return rtype
+        if def_block == block.id:
+            if def_index >= index:
+                self.emit("FLIRV-T1", f"definition in block '{def_block}' does not dominate this use", block, index, inst)
+        elif not dominates(self.idom, def_block, block.id):
             self.emit("FLIRV-T1", f"definition in block '{def_block}' does not dominate this use", block, index, inst)
-        rtype = value.instruction.result_type
         if rtype is None or rtype.kind == "void":
-            self.emit("FLIRV-T1", f"operand '{value.instruction.opcode}' does not produce a value", block, index, inst)
+            self.emit("FLIRV-T1", f"operand '{producer.opcode}' does not produce a value", block, index, inst)
             return None
         return rtype
 
     # -- per-instruction dispatch -----------------------------------------
 
     def _check_instruction(self, block: FLIRBlock, index: int, inst: FInst) -> None:
-        operand_types: list[Optional[FLIRType]] = [self._use_operand(op, block, index, inst) for op in inst.operands]
+        operand_types: list[Optional[FLIRType]] = []
+        operands = inst.operands
+        if operands:
+            def_positions = self.def_positions
+            reachable = self.cfg.reachable
+            idom = self.idom
+            block_id = block.id
+            for op in operands:
+                # Fast path for a well-formed use (T1 holds); anything else
+                # goes through _use_operand, which reports what is wrong.
+                producer = op.instruction
+                def_pos = def_positions.get(id(producer))
+                if def_pos is not None:
+                    def_block, def_index = def_pos
+                    rtype = producer.result_type
+                    if (
+                        def_block in reachable
+                        and rtype is not None
+                        and rtype.kind != "void"
+                        and (def_index < index if def_block == block_id else dominates(idom, def_block, block_id))
+                    ):
+                        operand_types.append(rtype)
+                        continue
+                operand_types.append(self._use_operand(op, block, index, inst))
 
-        if isinstance(inst, BinOp):
-            self._check_binop(inst, operand_types, block, index)
-        elif isinstance(inst, Not):
-            self._check_not(inst, operand_types, block, index)
-        elif isinstance(inst, Neg):
-            self._check_neg(inst, operand_types, block, index)
-        elif isinstance(inst, Cvt):
-            self._check_cvt(inst, operand_types, block, index)
-        elif isinstance(inst, Br):
-            cond_t = operand_types[0] if operand_types else None
-            if cond_t is not None and cond_t != BOOL:
-                self.emit("FLIRV-T3", f"br condition has type '{cond_t.render()}', expected bool", block, index, inst)
-        elif isinstance(inst, Ret):
-            self._check_ret(inst, operand_types, block, index)
-        elif isinstance(inst, Call):
-            self._check_call(inst, operand_types, block, index)
-        elif isinstance(inst, SlotLoad):
-            self._check_slot_load(inst, block, index)
-        elif isinstance(inst, SlotStore):
-            self._check_slot_store(inst, operand_types, block, index)
-        elif isinstance(inst, SlotAddr):
-            self._check_slot_addr(inst, block, index)
-        elif isinstance(inst, GlobalAddr):
-            self._check_global_addr(inst, block, index)
-        elif isinstance(inst, GlobalLoad):
-            self._check_global_load(inst, block, index)
-        elif isinstance(inst, GlobalStore):
-            self._check_global_store(inst, operand_types, block, index)
-        elif isinstance(inst, Load):
-            self._check_load(inst, operand_types, block, index)
-        elif isinstance(inst, Store):
-            self._check_store(inst, operand_types, block, index)
-        elif isinstance(inst, PtrAdd):
-            self._check_ptradd(inst, operand_types, block, index)
+        handler = _handler_for(type(inst))
+        if handler is not None:
+            handler(self, inst, operand_types, block, index)
+
+    def _check_br(self, inst, operand_types, block, index) -> None:
+        cond_t = operand_types[0] if operand_types else None
+        if cond_t is not None and not _same_type(cond_t, BOOL):
+            self.emit("FLIRV-T3", f"br condition has type '{cond_t.render()}', expected bool", block, index, inst)
 
     def _check_binop(self, inst, operand_types, block, index) -> None:
         lhs_t, rhs_t = operand_types
@@ -370,40 +386,40 @@ class _FunctionVerifier:
         )
         if is_null_check:
             return
-        if lhs_t is not None and not _binop_operand_ok(lhs_t, inst.operand_type):
+        operand_type = inst.operand_type
+        if lhs_t is not None and not _binop_operand_ok(lhs_t, operand_type):
             self.emit("FLIRV-T2", f"binop '{inst.op}' lhs type '{lhs_t.render()}' does not match operand_type '{inst.operand_type.render()}'", block, index, inst)
-        if rhs_t is not None and not _binop_operand_ok(rhs_t, inst.operand_type):
+        if rhs_t is not None and not _binop_operand_ok(rhs_t, operand_type):
             self.emit("FLIRV-T2", f"binop '{inst.op}' rhs type '{rhs_t.render()}' does not match operand_type '{inst.operand_type.render()}'", block, index, inst)
         if inst.op in _ARITH_OPS or inst.op in ("and", "or"):
-            if inst.result_type != inst.operand_type:
+            if not _same_type(inst.result_type, operand_type):
                 self.emit("FLIRV-T2", f"binop '{inst.op}' result type '{inst.result_type.render()}' does not match operand_type '{inst.operand_type.render()}'", block, index, inst)
         elif inst.op in _CMP_OPS or inst.op in _OVF_OPS:
-            if inst.result_type != BOOL:
+            if not _same_type(inst.result_type, BOOL):
                 self.emit("FLIRV-T2", f"comparison '{inst.op}' must produce bool", block, index, inst)
         else:
             self.emit("FLIRV-T2", f"unknown binop '{inst.op}'", block, index, inst)
 
     def _check_not(self, inst, operand_types, block, index) -> None:
         (t,) = operand_types
-        if t is not None and t != BOOL:
+        if t is not None and not _same_type(t, BOOL):
             self.emit("FLIRV-T2", f"'not' requires bool, got '{t.render()}'", block, index, inst)
 
     def _check_neg(self, inst, operand_types, block, index) -> None:
         (t,) = operand_types
-        if t is not None and t != inst.result_type:
+        if t is not None and not _same_type(t, inst.result_type):
             self.emit("FLIRV-T2", f"'neg' operand type '{t.render()}' does not match result type '{inst.result_type.render()}'", block, index, inst)
 
     def _check_cvt(self, inst, operand_types, block, index) -> None:
         (t,) = operand_types
-        if t is not None and t != inst.from_type:
+        if t is not None and not _same_type(t, inst.from_type):
             self.emit("FLIRV-T2", f"cvt from_type '{inst.from_type.render()}' does not match operand's actual type '{t.render()}'", block, index, inst)
         # "ptr" is included: lowering uses Cvt for u64<->ptr reinterpretation
         # (e.g. mem_* intrinsics, str_to_addr/addr_to_str) even though the
         # class's own docstring says "scalar types".
-        scalar_kinds = {"i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "ptr"}
-        if inst.from_type.kind not in scalar_kinds:
+        if inst.from_type.kind not in _CVT_SCALAR_KINDS:
             self.emit("FLIRV-T2", f"cvt from_type '{inst.from_type.render()}' is not scalar", block, index, inst)
-        if inst.result_type.kind not in scalar_kinds:
+        if inst.result_type.kind not in _CVT_SCALAR_KINDS:
             self.emit("FLIRV-T2", f"cvt to_type '{inst.result_type.render()}' is not scalar", block, index, inst)
 
     def _check_ret(self, inst, operand_types, block, index) -> None:
@@ -446,7 +462,7 @@ class _FunctionVerifier:
         if not _ptr_lenient_eq(inst.result_type, ret_type):
             self.emit("FLIRV-T4", f"call to {kind} '{inst.callee}' result type '{inst.result_type.render()}' does not match its return type '{ret_type.render()}'", block, index, inst)
 
-    def _check_slot_load(self, inst, block, index) -> None:
+    def _check_slot_load(self, inst, operand_types, block, index) -> None:
         self._check_slot_name(inst.name, block, index, inst, "FLIRV-T5", "slotload")
         declared = self._slot_or_param_type(inst.name)
         if declared is not None and not _ptr_lenient_eq(inst.result_type, declared):
@@ -459,26 +475,24 @@ class _FunctionVerifier:
         if declared is not None and value_t is not None and not _ptr_lenient_eq(value_t, declared):
             self.emit("FLIRV-T5", f"slotstore('{inst.name}') value type '{value_t.render()}' does not match declared type '{declared.render()}'", block, index, inst)
 
-    def _check_slot_addr(self, inst, block, index) -> None:
+    def _check_slot_addr(self, inst, operand_types, block, index) -> None:
         self._check_slot_name(inst.name, block, index, inst, "FLIRV-T5", "slotaddr")
 
     def _check_slot_name(self, name, block, index, inst, rule_id, opname) -> None:
         if name in self.param_types:
             return
-        decls = self.slot_decls.get(name, [])
-        dominating = [
-            (b, i) for (b, i) in decls
-            if b in self.cfg.reachable and instruction_dominates(self.idom, b, i, block.id, index)
-        ]
-        if not dominating:
-            self.emit(rule_id, f"{opname}('{name}') has no dominating parameter or slot declaration", block, index, inst)
+        reachable = self.cfg.reachable
+        for b, i in self.slot_decls.get(name, ()):
+            if b in reachable and instruction_dominates(self.idom, b, i, block.id, index):
+                return
+        self.emit(rule_id, f"{opname}('{name}') has no dominating parameter or slot declaration", block, index, inst)
 
     def _slot_or_param_type(self, name: str) -> Optional[FLIRType]:
         if name in self.param_types:
             return self.param_types[name]
         return self.slot_types.get(name)
 
-    def _check_global_load(self, inst, block, index) -> None:
+    def _check_global_load(self, inst, operand_types, block, index) -> None:
         if inst.name not in self.global_names and inst.name not in self.mutable_names:
             self.emit("FLIRV-T6", f"gload references undeclared global '@{inst.name}'", block, index, inst)
             return
@@ -486,7 +500,7 @@ class _FunctionVerifier:
         if declared is not None and inst.result_type != declared:
             self.emit("FLIRV-T6", f"gload('@{inst.name}') result type '{inst.result_type.render()}' does not match declared type '{declared.render()}'", block, index, inst)
 
-    def _check_global_addr(self, inst, block, index) -> None:
+    def _check_global_addr(self, inst, operand_types, block, index) -> None:
         if inst.name not in self.mutable_names:
             what = "read-only global" if inst.name in self.global_names else "undeclared global"
             self.emit("FLIRV-T6", f"gaddr references {what} '@{inst.name}' (only a mutable global has an address)", block, index, inst)
@@ -579,14 +593,65 @@ def _binop_operand_ok(actual: FLIRType, declared: FLIRType) -> bool:
     return False
 
 
+def _same_type(a: FLIRType, b: FLIRType) -> bool:
+    """`a == b` (equal renderings) without building the rendered strings."""
+    if a is b:
+        return True
+    if a is None or b is None:
+        return False
+    kind = a.kind
+    if kind != b.kind:
+        return False
+    if kind == "struct":
+        return a.struct_name == b.struct_name
+    if kind == "ptr":
+        # render(): "ptr<pointee>", or plain "ptr" for an empty pointee
+        return a.pointee == b.pointee or (not a.pointee and not b.pointee)
+    return True
+
+
 def _ptr_lenient_eq(a: Optional[FLIRType], b: Optional[FLIRType]) -> bool:
     """Pointer pointee is informational, not a machine-level distinction:
     any two pointer-kind types are considered equal for signature/return
     matching purposes (extern/runtime-ABI calls, generic allocators, raw
     pointer plumbing all rely on this). Non-pointer types still compare
     exactly."""
-    if a is None or b is None:
+    if a is None or b is None or a is b:
         return True
     if a.kind == "ptr" and b.kind == "ptr":
         return True
-    return a == b
+    return _same_type(a, b)
+
+
+# Per-instruction check, in the order the opcodes are tried for an instruction
+# class (no FLIR instruction class derives from another one listed here).
+_HANDLERS: tuple = (
+    (BinOp, _FunctionVerifier._check_binop),
+    (Not, _FunctionVerifier._check_not),
+    (Neg, _FunctionVerifier._check_neg),
+    (Cvt, _FunctionVerifier._check_cvt),
+    (Br, _FunctionVerifier._check_br),
+    (Ret, _FunctionVerifier._check_ret),
+    (Call, _FunctionVerifier._check_call),
+    (SlotLoad, _FunctionVerifier._check_slot_load),
+    (SlotStore, _FunctionVerifier._check_slot_store),
+    (SlotAddr, _FunctionVerifier._check_slot_addr),
+    (GlobalAddr, _FunctionVerifier._check_global_addr),
+    (GlobalLoad, _FunctionVerifier._check_global_load),
+    (GlobalStore, _FunctionVerifier._check_global_store),
+    (Load, _FunctionVerifier._check_load),
+    (Store, _FunctionVerifier._check_store),
+    (PtrAdd, _FunctionVerifier._check_ptradd),
+)
+_handler_cache: dict[type, Optional[Callable]] = {}
+
+
+def _handler_for(cls: type) -> Optional[Callable]:
+    """The check for instructions of class `cls` (None when it has none); the
+    first matching entry of _HANDLERS wins, and the result is kept per class."""
+    try:
+        return _handler_cache[cls]
+    except KeyError:
+        handler = next((h for base, h in _HANDLERS if issubclass(cls, base)), None)
+        _handler_cache[cls] = handler
+        return handler

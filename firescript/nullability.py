@@ -40,6 +40,14 @@ _FUNCTION_NODES = (
 )
 
 
+_CALL_NODES = (
+    NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL, NodeTypes.CONSTRUCTOR_CALL, NodeTypes.TYPE_METHOD_CALL,
+)
+
+# Shared result of `_writes` for a subtree that writes nothing.
+_NO_KILLS: Set[_Kill] = frozenset()  # type: ignore[assignment]
+
+
 def _is_null_literal(node: Optional[ASTNode]) -> bool:
     return (
         node is not None
@@ -80,6 +88,8 @@ class NullabilityChecker:
         self.narrowed: Set[str] = set()
         self.class_name: Optional[str] = None
         self.fn: Optional[ASTNode] = None
+        self._writes_cache: Dict[int, Set[_Kill]] = {}
+        self._handlers: Dict[NodeTypes, object] = {}
 
     # -- entry ------------------------------------------------------------
 
@@ -112,9 +122,17 @@ class NullabilityChecker:
             }
 
     def _writes(self, node: Optional[ASTNode]) -> Set[_Kill]:
-        out: Set[_Kill] = set()
+        """Every write / possible write below `node`, computed once per node (loops and scopes
+        ask for their enclosing node's writes again at each nesting level). The result is shared:
+        callers must not modify it."""
         if node is None:
-            return out
+            return _NO_KILLS
+        cache = self._writes_cache
+        key = id(node)
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+        out: Set[_Kill] = set()
         nt = node.node_type
         if nt in (NodeTypes.VARIABLE_ASSIGNMENT, NodeTypes.COMPOUND_ASSIGNMENT, NodeTypes.VARIABLE_DECLARATION):
             out.add((node.name, True))
@@ -126,15 +144,19 @@ class NullabilityChecker:
             p = _path_of(node.children[0])
             if p is not None:
                 out.add((p, False))
-        if nt in (NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL, NodeTypes.CONSTRUCTOR_CALL, NodeTypes.TYPE_METHOD_CALL):
+        if nt in _CALL_NODES:
             args = node.children[1:] if nt == NodeTypes.METHOD_CALL else node.children
             for arg in args:
                 p = _path_of(arg)
                 if p is not None:
                     out.add((p, False))
         for child in node.children:
-            out |= self._writes(child)
-        return out
+            child_writes = self._writes(child)
+            if child_writes:
+                out |= child_writes
+        result = out if out else _NO_KILLS
+        cache[key] = result
+        return result
 
     def _true_set(self, c: Optional[ASTNode]) -> Set[str]:
         """Paths known non-null when `c` evaluates to true."""
@@ -342,7 +364,11 @@ class NullabilityChecker:
         if node is None:
             return
         nt = node.node_type
-        handler = getattr(self, f"_w_{nt.name.lower()}", None)
+        handlers = self._handlers
+        if nt in handlers:
+            handler = handlers[nt]
+        else:
+            handler = handlers[nt] = getattr(self, f"_w_{nt.name.lower()}", None)
         if handler is not None:
             handler(node)
         else:
@@ -408,7 +434,11 @@ class NullabilityChecker:
 
     def _w_compound_assignment(self, node: ASTNode) -> None:
         self._walk_all(node.children)
-        self._kill({(node.name, True)})
+        info = self._lookup(node.name)
+        if info is not None and info[2] and info[0] in self._SCALARS and node.name not in self.narrowed:
+            self._report(node, f"'{node.name}'", f"apply '{node.token.value}' to it")
+        self._check_scalar_flow(node, 0, f"use it as an operand of '{node.token.value}'")
+        # A non-null value combined with a non-null value stays non-null: narrowing holds.
 
     def _w_assignment(self, node: ASTNode) -> None:
         self._walk_all(node.children)
@@ -447,9 +477,53 @@ class NullabilityChecker:
             saved = set(self.narrowed)
             self.narrowed |= self._true_set(left) if node.name == "&&" else self._false_set(left)
             self._walk(right)
+            self._check_scalar_flow(node, 1, f"use it as an operand of '{node.name}'")
             self.narrowed = saved
+            self._check_scalar_flow(node, 0, f"use it as an operand of '{node.name}'")
             return
         self._walk_all(node.children)
+        self._check_operands(node)
+
+    def _check_operands(self, node: ASTNode) -> None:
+        """An operator works on values, so a scalar `T?` operand must be proven non-null."""
+        for i in range(len(node.children)):
+            self._check_scalar_flow(node, i, f"use it as an operand of '{node.name}'")
+
+    def _check_scalar_flow(self, parent: ASTNode, idx: int, what: str) -> None:
+        """_check_flow_into for a use that only a nullable *scalar* cannot take: it is lowered
+        as a value plus a flag. (A null `string?` or object is left as it was.)"""
+        expr = parent.children[idx]
+        scalar = self._declared_nullable_scalar(expr)
+        if scalar is None and expr.node_type in (NodeTypes.FUNCTION_CALL, NodeTypes.METHOD_CALL):
+            d = self._callee_def(expr)
+            rt = getattr(d, "return_type", None) if d is not None else None
+            scalar = rt[:-1] if isinstance(rt, str) and rt[:-1] in self._SCALARS else None
+        if scalar is not None:
+            self._check_flow_into(parent, idx, False, what)
+
+    def _w_relational_expression(self, node: ASTNode) -> None:
+        self._walk_all(node.children)
+        self._check_operands(node)
+
+    def _w_unary_expression(self, node: ASTNode) -> None:
+        self._walk_all(node.children)
+        if node.name in ("++", "--"):
+            # The operand is the node's token, not a child.
+            name = getattr(node.token, "value", None)
+            info = self._lookup(name) if name else None
+            if info is not None and info[2] and info[0] in self._SCALARS and name not in self.narrowed:
+                self._report(node, f"'{name}'", f"apply '{node.name}' to it")
+            return
+        self._check_operands(node)
+
+    def _w_yield_statement(self, node: ASTNode) -> None:
+        self._walk_all(node.children)
+        fn = self.fn
+        if fn is None or not node.children:
+            return
+        declared = getattr(fn, "yield_type", None)
+        if declared in self._SCALARS:
+            self._check_scalar_flow(node, 0, f"yield it from '{fn.name}', which returns generator<{declared}>")
 
     def _check_args(self, node: ASTNode, args: List[ASTNode], offset: int = 0) -> None:
         d = self._callee_def(node)

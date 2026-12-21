@@ -4,6 +4,7 @@ from enums import NodeTypes
 from errors import InvalidMoveOperandError
 from lexer import Token
 from .ast_node import ASTNode
+from .base import nesting_limited
 from .base import ParserBase
 
 
@@ -221,6 +222,7 @@ class ExpressionsMixin(ParserBase):
             )
         return node
 
+    @nesting_limited
     def parse_unary(self):
         """Parse unary expressions (handles unary -, +, and !)."""
         if self.current_token and self.current_token.type in ("SUBTRACT", "ADD", "NOT"):

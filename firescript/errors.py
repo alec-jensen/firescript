@@ -138,6 +138,12 @@ class SymbolNotImportedError(CompileTimeError):
     message_template = "'{symbol}' is defined in module '{module}' but not imported; add '{suggestion}'"
 
 
+class NestingLimitError(CompileTimeError):
+    code = "FS-PARSE-0017"
+    category = ErrorCategory.PARSER
+    message_template = "Code is nested too deeply (the limit is {limit} levels); split it into smaller parts"
+
+
 # Additional Parser Errors for specific syntax issues
 class ExpectedTokenError(CompileTimeError):
     code = "FS-PARSE-0010"

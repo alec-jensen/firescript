@@ -14,7 +14,8 @@ current pipeline emits, the fix belongs in ast_to_fir.py, not here.
 
 from __future__ import annotations
 
-from typing import Optional
+from itertools import repeat
+from typing import Callable, Optional
 
 from errors import IRVerificationError
 from fir.ir_module import FIRFunction, FIRModule, TypeDef
@@ -60,7 +61,7 @@ from fir.ir_node import (
 )
 from fir.ir_types import ArrayType, FIRType, FunctionType, GeneratorType, GenericInstanceType, SimpleType
 from fir.textual import dump_module
-from ir_analysis import CFG, Violation, build_cfg, compute_dominators, instruction_dominates
+from ir_analysis import CFG, Violation, build_cfg, compute_dominators, dominates, instruction_dominates
 
 _NUMERIC_TYPES = frozenset(
     {
@@ -319,6 +320,8 @@ class _FunctionVerifier:
         self.local_decls: dict[str, list[tuple[str, int]]] = {}
         self.local_types: dict[str, FIRType] = {}
         self.block_ids: set[str] = set()
+        # block id -> first block declared with that id
+        self.block_by_id: dict[str, BasicBlock] = {}
         self.cfg: Optional[CFG] = None
         self.idom: dict[str, str] = {}
 
@@ -348,9 +351,12 @@ class _FunctionVerifier:
 
         # -- S2: unique block ids ---------------------------------------
         seen_ids: set[str] = set()
+        block_by_id = self.block_by_id
         for block in function.blocks:
             if block.id in seen_ids:
                 self.emit("FIRV-S2", f"duplicate block id '{block.id}'", block)
+            else:
+                block_by_id[block.id] = block
             seen_ids.add(block.id)
         self.block_ids = seen_ids
 
@@ -371,12 +377,24 @@ class _FunctionVerifier:
                 if target not in self.block_ids:
                     self.emit("FIRV-S4", f"branch target '{target}' does not exist", block, len(block.instructions), term)
 
-        # def positions (needed even if CFG/dominance can't be trusted yet)
+        # def positions (needed even if CFG/dominance can't be trusted yet),
+        # and local declarations (name -> positions): unreachable
+        # DeclareLocals still get indexed so D1 dominance checks against
+        # them fail closed rather than crashing.
+        def_positions = self.def_positions
+        local_decls = self.local_decls
+        local_types = self.local_types
         for block in function.blocks:
-            for idx, inst in enumerate(block.instructions):
-                self.def_positions[id(inst)] = (block.id, idx)
+            block_id = block.id
+            instructions = block.instructions
+            def_positions.update(zip(map(id, instructions), zip(repeat(block_id), range(len(instructions)))))
+            if DeclareLocalInst in map(type, instructions):
+                for idx, inst in enumerate(instructions):
+                    if isinstance(inst, DeclareLocalInst):
+                        local_decls.setdefault(inst.name, []).append((block_id, idx))
+                        local_types[inst.name] = inst.var_type
             if block.terminator is not None:
-                self.def_positions[id(block.terminator)] = (block.id, len(block.instructions))
+                def_positions[id(block.terminator)] = (block_id, len(block.instructions))
 
         entry = function.blocks[0].id
         # Deterministic order (declaration order), not self.block_ids
@@ -398,24 +416,16 @@ class _FunctionVerifier:
 
         self.idom = compute_dominators(self.cfg)
 
-        # local declarations (name -> positions), only for reachable code;
-        # unreachable DeclareLocals still get indexed so D1 dominance
-        # checks against them fail closed rather than crashing.
-        for block in function.blocks:
-            for idx, inst in enumerate(block.instructions):
-                if isinstance(inst, DeclareLocalInst):
-                    self.local_decls.setdefault(inst.name, []).append((block.id, idx))
-                    self.local_types[inst.name] = inst.var_type
-
         # -- per-instruction checks ---------------------------------------
+        check_instruction = self._check_instruction
         for block in function.blocks:
             for idx, inst in enumerate(block.instructions):
-                self._check_instruction(block, idx, inst)
+                check_instruction(block, idx, inst)
             if block.terminator is not None:
-                self._check_instruction(block, len(block.instructions), block.terminator)
+                check_instruction(block, len(block.instructions), block.terminator)
 
     def _successors_of_id(self, block_id: str) -> list[str]:
-        block = next((b for b in self.function.blocks if b.id == block_id), None)
+        block = self.block_by_id.get(block_id)
         if block is None or block.terminator is None:
             return []
         return [t for t in self._targets_of(block.terminator) if t in self.block_ids]
@@ -434,85 +444,76 @@ class _FunctionVerifier:
         """Check D1-D3 for one operand use; returns its type, or None if
         the operand itself is invalid (callers should skip further
         type-checking against a None result)."""
+        if isinstance(value, FIRValue):
+            producer = value.instruction
+            def_pos = self.def_positions.get(id(producer))
+            if def_pos is None:
+                self.emit("FIRV-D1", f"operand produced by '{producer.opcode}' does not belong to function '{self.function.name}'", block, index, inst)
+                return None
+            def_block, def_index = def_pos
+            rtype = producer.result_type
+            if def_block not in self.cfg.reachable:
+                self.emit("FIRV-D1", f"operand produced by unreachable instruction in block '{def_block}'", block, index, inst)
+                return rtype
+            if def_block == block.id:
+                if def_index >= index:
+                    self.emit("FIRV-D1", f"definition in block '{def_block}' does not dominate this use", block, index, inst)
+            elif not dominates(self.idom, def_block, block.id):
+                self.emit("FIRV-D1", f"definition in block '{def_block}' does not dominate this use", block, index, inst)
+            if rtype is None or (isinstance(rtype, SimpleType) and rtype.name == "void"):
+                self.emit("FIRV-D3", f"operand '{producer.opcode}' does not produce a value", block, index, inst)
+                return None
+            return rtype
         if isinstance(value, ParamValue):
             if value.name not in self.param_types:
                 self.emit("FIRV-D2", f"ParamValue '{value.name}' does not name a parameter of '{self.function.name}'", block, index, inst)
                 return None
             return self.param_types[value.name]
-        if isinstance(value, FIRValue):
-            def_pos = self.def_positions.get(id(value.instruction))
-            if def_pos is None:
-                self.emit("FIRV-D1", f"operand produced by '{value.instruction.opcode}' does not belong to function '{self.function.name}'", block, index, inst)
-                return None
-            def_block, def_index = def_pos
-            if def_block not in self.cfg.reachable:
-                self.emit("FIRV-D1", f"operand produced by unreachable instruction in block '{def_block}'", block, index, inst)
-                return value.instruction.result_type
-            if not instruction_dominates(self.idom, def_block, def_index, block.id, index):
-                self.emit("FIRV-D1", f"definition in block '{def_block}' does not dominate this use", block, index, inst)
-            if _is_void(value.instruction.result_type):
-                self.emit("FIRV-D3", f"operand '{value.instruction.opcode}' does not produce a value", block, index, inst)
-                return None
-            return value.instruction.result_type
         self.emit("FIRV-D1", f"unsupported operand kind '{type(value).__name__}'", block, index, inst)
         return None
 
     # -- per-instruction dispatch ---------------------------------------
 
     def _check_instruction(self, block: BasicBlock, index: int, inst: Instruction) -> None:
-        operand_types: list[Optional[FIRType]] = [self._use_operand(op, block, index, inst) for op in inst.operands]
+        operand_types: list[Optional[FIRType]] = []
+        operands = inst.operands
+        if operands:
+            def_positions = self.def_positions
+            reachable = self.cfg.reachable
+            idom = self.idom
+            block_id = block.id
+            for op in operands:
+                # Fast path for a well-formed use of an instruction result
+                # (D1 and D3 hold); anything else goes through _use_operand,
+                # which reports what is wrong.
+                if type(op) is FIRValue:
+                    producer = op.instruction
+                    def_pos = def_positions.get(id(producer))
+                    if def_pos is not None:
+                        def_block, def_index = def_pos
+                        rtype = producer.result_type
+                        if (
+                            def_block in reachable
+                            and rtype is not None
+                            and not (isinstance(rtype, SimpleType) and rtype.name == "void")
+                            and (def_index < index if def_block == block_id else dominates(idom, def_block, block_id))
+                        ):
+                            operand_types.append(rtype)
+                            continue
+                operand_types.append(self._use_operand(op, block, index, inst))
 
-        if isinstance(inst, BinaryOpInst):
-            self._check_binary_op(inst, operand_types, block, index)
-        elif isinstance(inst, UnaryOpInst):
-            self._check_unary_op(inst, operand_types, block, index)
-        elif isinstance(inst, CastInst):
-            pass  # T3: cast legality is enforced by semantic analysis; FIR trusts it.
-        elif isinstance(inst, BranchInst):
-            cond_t = operand_types[0] if operand_types else None
-            if cond_t is not None and not _is_bool(cond_t):
-                self.emit("FIRV-T4", f"Branch condition has type '{cond_t.render()}', expected bool", block, index, inst)
-        elif isinstance(inst, ReturnInst):
-            self._check_return(inst, operand_types, block, index)
-        elif isinstance(inst, CallInst):
-            self._check_call(inst, operand_types, block, index)
-        elif isinstance(inst, MethodCallInst):
-            self._check_method_call(inst, operand_types, block, index)
-        elif isinstance(inst, LoadFieldInst):
-            self._check_load_field(inst, operand_types, block, index)
-        elif isinstance(inst, StoreFieldInst):
-            self._check_store_field(inst, operand_types, block, index)
-        elif isinstance(inst, IndexArrayInst):
-            self._check_index_array(inst, operand_types, block, index)
-        elif isinstance(inst, StoreArrayInst):
-            self._check_store_array(inst, operand_types, block, index)
-        elif isinstance(inst, ArrayAllocInst):
-            self._check_array_alloc(inst, operand_types, block, index)
-        elif isinstance(inst, ArrayCopyInst):
-            self._check_array_copy(inst, operand_types, block, index)
-        elif isinstance(inst, AllocateInst):
-            self._check_allocate(inst, operand_types, block, index)
-        elif isinstance(inst, ConstructVariantInst):
-            self._check_construct_variant(inst, operand_types, block, index)
-        elif isinstance(inst, ExtractTagInst):
-            self._check_extract_tag(inst, operand_types, block, index)
-        elif isinstance(inst, ExtractPayloadFieldInst):
-            self._check_extract_payload_field(inst, operand_types, block, index)
-        elif isinstance(inst, (LoadVarInst, StoreVarInst)):
-            self._check_var_access(inst, operand_types, block, index)
-        elif isinstance(inst, IntLiteralInst):
-            self._check_int_literal(inst, block, index)
-        elif isinstance(inst, NullLiteralInst):
-            if not _is_nullable(inst.result_type):
-                self.emit("FIRV-T12", f"NullLiteral has non-nullable type '{inst.result_type.render()}'", block, index, inst)
-        elif isinstance(inst, YieldInst):
-            self._check_yield(inst, operand_types, block, index)
-        elif isinstance(inst, (GenNewInst, GenNextInst, GenValueInst)):
-            self._check_generator_inst(inst, operand_types, block, index)
-        elif isinstance(inst, (MoveInst, CopyInst, BorrowInst)):
-            pass  # ownership legality is a Tier-2 (FIRV-O) concern.
-        elif isinstance(inst, DropInst):
-            pass  # FIRV-O5 is Tier-2.
+        handler = _handler_for(type(inst))
+        if handler is not None:
+            handler(self, inst, operand_types, block, index)
+
+    def _check_branch(self, inst: BranchInst, operand_types, block, index) -> None:
+        cond_t = operand_types[0] if operand_types else None
+        if cond_t is not None and not _is_bool(cond_t):
+            self.emit("FIRV-T4", f"Branch condition has type '{cond_t.render()}', expected bool", block, index, inst)
+
+    def _check_null_literal(self, inst: NullLiteralInst, operand_types, block, index) -> None:
+        if not _is_nullable(inst.result_type):
+            self.emit("FIRV-T12", f"NullLiteral has non-nullable type '{inst.result_type.render()}'", block, index, inst)
 
     def _check_binary_op(self, inst: BinaryOpInst, operand_types, block, index) -> None:
         lhs_t, rhs_t = operand_types
@@ -861,26 +862,25 @@ class _FunctionVerifier:
             # redirects these to a FLIR global load rather than a slot.
             declared_type = self.const_types[name]
         else:
-            decls = self.local_decls.get(name, [])
-            dominating = [
-                (b, i) for (b, i) in decls
-                if b in self.cfg.reachable and instruction_dominates(self.idom, b, i, block.id, index)
-            ]
-            if not dominating:
+            reachable = self.cfg.reachable
+            for b, i in self.local_decls.get(name, ()):
+                if b in reachable and instruction_dominates(self.idom, b, i, block.id, index):
+                    break
+            else:
                 self.emit("FIRV-L1", f"'{name}' has no dominating parameter, DeclareLocal, or global constant", block, index, inst)
                 return
             declared_type = self.local_types.get(name)
         if declared_type is None:
             return
         if isinstance(inst, LoadVarInst):
-            if inst.result_type != declared_type:
+            if inst.result_type is not declared_type and inst.result_type != declared_type:
                 self.emit("FIRV-L2", f"LoadVar('{name}') result type '{inst.result_type.render()}' does not match declared type '{declared_type.render()}'", block, index, inst)
         elif isinstance(inst, StoreVarInst):
             value_t = operand_types[0]
             if value_t is not None and not _nullable_assignable(value_t, declared_type):
                 self.emit("FIRV-L2", f"StoreVar('{name}') value type '{value_t.render()}' does not match declared type '{declared_type.render()}'", block, index, inst)
 
-    def _check_int_literal(self, inst: IntLiteralInst, block, index) -> None:
+    def _check_int_literal(self, inst: IntLiteralInst, operand_types, block, index) -> None:
         text = inst.text
         try:
             value = int(text, 0) if text.lower().startswith(("0x", "0o", "0b")) else int(text)
@@ -1018,3 +1018,47 @@ def _class_name_of(fir_type: Optional[FIRType]) -> Optional[str]:
     if isinstance(fir_type, GenericInstanceType):
         return fir_type.base_name
     return None
+
+
+# Per-instruction check, in the order the classes are tried for an
+# instruction (None: the class needs no Tier-1 check -- cast legality is
+# enforced by semantic analysis, ownership legality is Tier-2/FIRV-O, FIRV-O5
+# is Tier-2). No FIR instruction class listed here derives from another.
+_HANDLERS: tuple = (
+    (BinaryOpInst, _FunctionVerifier._check_binary_op),
+    (UnaryOpInst, _FunctionVerifier._check_unary_op),
+    (CastInst, None),
+    (BranchInst, _FunctionVerifier._check_branch),
+    (ReturnInst, _FunctionVerifier._check_return),
+    (CallInst, _FunctionVerifier._check_call),
+    (MethodCallInst, _FunctionVerifier._check_method_call),
+    (LoadFieldInst, _FunctionVerifier._check_load_field),
+    (StoreFieldInst, _FunctionVerifier._check_store_field),
+    (IndexArrayInst, _FunctionVerifier._check_index_array),
+    (StoreArrayInst, _FunctionVerifier._check_store_array),
+    (ArrayAllocInst, _FunctionVerifier._check_array_alloc),
+    (ArrayCopyInst, _FunctionVerifier._check_array_copy),
+    (AllocateInst, _FunctionVerifier._check_allocate),
+    (ConstructVariantInst, _FunctionVerifier._check_construct_variant),
+    (ExtractTagInst, _FunctionVerifier._check_extract_tag),
+    (ExtractPayloadFieldInst, _FunctionVerifier._check_extract_payload_field),
+    ((LoadVarInst, StoreVarInst), _FunctionVerifier._check_var_access),
+    (IntLiteralInst, _FunctionVerifier._check_int_literal),
+    (NullLiteralInst, _FunctionVerifier._check_null_literal),
+    (YieldInst, _FunctionVerifier._check_yield),
+    ((GenNewInst, GenNextInst, GenValueInst), _FunctionVerifier._check_generator_inst),
+    ((MoveInst, CopyInst, BorrowInst), None),
+    (DropInst, None),
+)
+_handler_cache: dict[type, Optional[Callable]] = {}
+
+
+def _handler_for(cls: type) -> Optional[Callable]:
+    """The check for instructions of class `cls` (None when it has none); the
+    first matching entry of _HANDLERS wins, and the result is kept per class."""
+    try:
+        return _handler_cache[cls]
+    except KeyError:
+        handler = next((h for bases, h in _HANDLERS if issubclass(cls, bases)), None)
+        _handler_cache[cls] = handler
+        return handler

@@ -36,7 +36,6 @@ semantic analyzer's `enum_variants` table), so it works for imported classes too
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from enums import NodeTypes
@@ -55,11 +54,41 @@ _PRIMITIVES = frozenset(
 INTERNAL_INLINE_CLASSES = frozenset({"SyscallResult"})
 
 
-@dataclass(frozen=True)
 class OwnershipKind:
-    trivially_copyable: bool
-    needs_destructor: bool
-    copyable: bool
+    """Immutable; compared and hashed by value."""
+
+    __slots__ = ("trivially_copyable", "needs_destructor", "copyable")
+
+    def __init__(self, trivially_copyable: bool, needs_destructor: bool, copyable: bool):
+        object.__setattr__(self, "trivially_copyable", trivially_copyable)
+        object.__setattr__(self, "needs_destructor", needs_destructor)
+        object.__setattr__(self, "copyable", copyable)
+
+    def __setattr__(self, name, value):
+        raise AttributeError(f"cannot assign to field {name!r}")
+
+    def __delattr__(self, name):
+        raise AttributeError(f"cannot delete field {name!r}")
+
+    def _astuple(self) -> tuple:
+        return (self.trivially_copyable, self.needs_destructor, self.copyable)
+
+    def __eq__(self, other):
+        if other.__class__ is self.__class__:
+            return self._astuple() == other._astuple()
+        return NotImplemented
+
+    def __hash__(self):
+        return hash(self._astuple())
+
+    def __repr__(self) -> str:
+        return (
+            f"OwnershipKind(trivially_copyable={self.trivially_copyable!r}, "
+            f"needs_destructor={self.needs_destructor!r}, copyable={self.copyable!r})"
+        )
+
+    def __reduce__(self):
+        return (OwnershipKind, self._astuple())
 
     @property
     def move_only(self) -> bool:
@@ -379,10 +408,21 @@ def _nullable_classes(ast, class_defs) -> Set[str]:
                 nullable_params.setdefault(name, set()).add(vt)
             if isinstance(rt, str) and rt.endswith("?") and rt[:-1].strip() in params:
                 nullable_params.setdefault(name, set()).add(rt[:-1].strip())
-    for n in _walk(ast):
-        vt = getattr(n, "var_type", None)
-        rt = getattr(n, "return_type", None)
-        if vt and getattr(n, "is_nullable", False) and not getattr(n, "is_array", False):
+    templates = [
+        (tmpl, params, re.compile(r"\b" + re.escape(tmpl) + r"<"))
+        for tmpl, params in nullable_params.items()
+    ]
+    stack = [ast]
+    while stack:
+        n = stack.pop()
+        if n is None:
+            continue
+        stack.extend(n.children)
+        vt = n.var_type
+        rt = n.return_type
+        if vt is None and rt is None:
+            continue
+        if vt and n.is_nullable and not n.is_array:
             base = vt.split("<", 1)[0].strip()
             if base in class_defs:
                 result.add(base)
@@ -390,11 +430,13 @@ def _nullable_classes(ast, class_defs) -> Set[str]:
             base = rt[:-1].split("<", 1)[0].strip()
             if base in class_defs:
                 result.add(base)
+        if not templates:
+            continue
         for text in (vt, rt):
             if not isinstance(text, str) or "<" not in text:
                 continue
-            for tmpl, params in nullable_params.items():
-                m = re.search(r"\b" + re.escape(tmpl) + r"<", text)
+            for tmpl, params, pattern in templates:
+                m = pattern.search(text)
                 if m is None:
                     continue
                 args = split_type_args(_inner(text, m.end()))

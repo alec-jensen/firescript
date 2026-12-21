@@ -1,0 +1,99 @@
+// `--memcheck` runtime. Not part of normal builds: this directory is outside the
+// std/internal/*.fire glob and is only merged into the runtime when the flag is
+// given (see main.py's _runtime_fir_module). In that mode:
+//
+// - a function defined here replaces the std/internal/ function of the same
+//   name (fs_rt_free);
+// - lowering routes every win_heap_alloc / win_heap_free call, in the runtime
+//   and in user code, to rt_mc_heap_alloc / rt_mc_heap_free below (except the
+//   calls inside those two functions).
+//
+// Freed blocks are filled with 0xDD and never returned to the Windows heap, so
+// an address is never reused. A second free of a block exits with status 99.
+//
+// Block layout: [size u64][state u64][payload]. The payload is what callers
+// see; the 16-byte header keeps HeapAlloc's 16-byte alignment.
+//
+// The std/internal/ authoring rules apply (see alloc.fire).
+
+directive enable_lowlevel_runtime;
+
+fn rt_mc_live() -> uint64 {
+    return 5578721009178340001u64;
+}
+
+fn rt_mc_freed() -> uint64 {
+    return 5578721009178340002u64;
+}
+
+fn rt_mc_fail(&message: string) -> void {
+    rt_trap_write_stderr(str_to_addr("firescript memcheck error: "));
+    rt_trap_write_stderr(str_to_addr(message));
+    rt_trap_write_stderr(str_to_addr("\n"));
+    win_exit_process(99u32);
+}
+
+fn rt_mc_heap_alloc(heap: uint64, flags: uint32, n: uint64) -> uint64 {
+    block: uint64 = win_heap_alloc(heap, flags, n + 16u64);
+    if (block == 0u64) {
+        return 0u64;
+    }
+    mem_store_u64(block, n);
+    mem_store_u64(block + 8u64, rt_mc_live());
+    return block + 16u64;
+}
+
+fn rt_mc_heap_free(heap: uint64, flags: uint32, p: uint64) -> uint32 {
+    if (p == 0u64) {
+        return 1u32;
+    }
+    state: uint64 = mem_load_u64(p - 8u64);
+    if (state == rt_mc_freed()) {
+        rt_mc_fail("double free");
+    }
+    if (state != rt_mc_live()) {
+        rt_mc_fail("free of a pointer that is not the start of a heap block");
+    }
+    n: uint64 = mem_load_u64(p - 16u64);
+    i: uint64 = 0u64;
+    while (i < n) {
+        mem_store_u8(p + i, 221u8); // 0xDD
+        i = i + 1u64;
+    }
+    mem_store_u64(p - 8u64, rt_mc_freed());
+    return 1u32;
+}
+
+// Replaces alloc.fire's fs_rt_free. A registry entry is never removed: a freed
+// block's entry is marked by setting its low bit (block addresses are 16-byte
+// aligned), which hashes to the same slot, so rt_reg_grow and rt_reg_add in
+// alloc.fire keep working and the live count includes freed entries.
+// Untracked pointers (string literals) are ignored, as in normal builds.
+fn fs_rt_free(&p: string) -> void {
+    addr: uint64 = str_to_addr(p);
+    if (addr <= 1u64) {
+        return;
+    }
+    state: uint64 = rt_state();
+    cap: uint64 = mem_load_u64(state + 16u64);
+    if (cap == 0u64) {
+        return;
+    }
+    table: uint64 = mem_load_u64(state + 8u64);
+    slot: uint64 = rt_reg_hash(addr, cap);
+    while (true) {
+        entry: uint64 = mem_load_u64(table + slot * 8u64);
+        if (entry == 0u64) {
+            return;
+        }
+        if (entry == addr) {
+            mem_store_u64(table + slot * 8u64, addr + 1u64);
+            win_heap_free(rt_heap(), 0u32, addr);
+            return;
+        }
+        if (entry == addr + 1u64) {
+            rt_mc_fail("double free");
+        }
+        slot = (slot + 1u64) % cap;
+    }
+}

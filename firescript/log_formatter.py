@@ -35,7 +35,12 @@ class Colors:
                 locals()[_] = ""
     else:
         # set Windows console in VT mode
-        if __import__("platform").system() == "Windows":
+        # (skipped when the console already processes VT sequences, as modern
+        # terminals do: loading ctypes just to set a flag that is already
+        # set costs several milliseconds of every start-up)
+        if __import__("sys").platform == "win32" and not getattr(
+            __import__("sys").modules.get("nt"), "_supports_virtual_terminal", lambda: False
+        )():
             kernel32 = __import__("ctypes").windll.kernel32
             kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), 7)
             del kernel32

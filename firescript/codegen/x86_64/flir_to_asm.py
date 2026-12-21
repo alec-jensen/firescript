@@ -75,6 +75,10 @@ class AsmError(Exception):
     pass
 
 
+def _emit_nothing(inst, ctx) -> None:
+    """Emitter for instructions that produce no code (SlotDecl; its slot is laid out in the frame)."""
+
+
 class Win64Convention:
     """Win64 calling convention facts (isolated for future SysV support)."""
 
@@ -93,6 +97,34 @@ class FLIRToAsmBackend:
         self.f128_labels: dict[tuple[int, int], str] = {}  # (lo, hi) -> label
         self.label_counter = 0
         self.cc = Win64Convention()
+        # FLIR instruction class -> emitter, dispatched on type(inst) in _emit_inst.
+        self._inst_emitters = {
+        SlotDecl: _emit_nothing,
+        ConstInt: self._emit_const_int,
+        ConstFloat: self._emit_const_float,
+        ConstF128: self._emit_const_f128,
+        ConstBool: self._emit_const_bool,
+        ConstStr: self._emit_const_str,
+        ConstNull: self._emit_const_null,
+        GlobalLoad: self._emit_global_load,
+        GlobalAddr: self._emit_global_addr,
+        GlobalStore: self._emit_global_store,
+        BinOp: self._emit_binop,
+        Not: self._emit_not,
+        Neg: self._emit_neg,
+        Cvt: self._emit_cvt,
+        Load: self._emit_load,
+        Store: self._emit_store,
+        PtrAdd: self._emit_ptr_add,
+        SlotLoad: self._emit_slot_load,
+        SlotStore: self._emit_slot_store,
+        SlotAddr: self._emit_slot_addr,
+        Call: self._emit_call,
+        Ret: self._emit_ret,
+        Br: self._emit_br,
+        Jmp: self._emit_jmp,
+        Unreachable: self._emit_unreachable,
+        }
 
     def _f128_label(self, lo_bits: int, hi_bits: int) -> str:
         """Emit a 16-byte float128 constant to .rdata and return its label."""
@@ -305,26 +337,27 @@ class FLIRToAsmBackend:
             frame = align_up(frame + size, 8)
             offsets[pname] = -frame
 
+        # Every slot is a multiple of 8 bytes (_value_size), so `frame` stays 8-aligned.
+        value_size = self._value_size
         max_call_args = 0
         for block in func.blocks:
             for inst in block.instructions:
-                if isinstance(inst, SlotDecl) and inst.name not in offsets:
-                    size = self._value_size(inst.slot_type)
-                    frame = align_up(frame + size, 8)
+                if type(inst) is SlotDecl and inst.name not in offsets:
+                    frame += value_size(inst.slot_type)
                     offsets[inst.name] = -frame
-                if inst.has_result():
-                    size = self._value_size(inst.result_type)
-                    frame = align_up(frame + size, 8)
+                result_type = inst.result_type
+                if result_type is not None and result_type.kind != "void":
+                    frame += value_size(result_type)
                     value_offsets[id(inst)] = -frame
                 if isinstance(inst, Call):
                     n_args = len(inst.operands)
-                    if inst.result_type.kind == "struct":
+                    if result_type.kind == "struct":
                         n_args += 1
                     # struct args need a copy temp
                     for op in inst.operands:
-                        if op.value_type is not None and op.value_type.kind == "struct":
-                            size = self._value_size(op.value_type)
-                            frame = align_up(frame + size, 8)
+                        op_type = op.instruction.result_type
+                        if op_type is not None and op_type.kind == "struct":
+                            frame += value_size(op_type)
                     max_call_args = max(max_call_args, n_args)
 
         # struct-arg copy temps are assigned at emission time from a bump
@@ -388,10 +421,11 @@ class FLIRToAsmBackend:
             arg_index += 1
 
         ctx = _EmitCtx(func, offsets, value_offsets, struct_ret)
+        emit_inst = self._emit_inst
         for block in func.blocks:
             self.out.append(f".L{func.name}_{block.id}:")
             for inst in block.instructions:
-                self._emit_inst(inst, ctx)
+                emit_inst(inst, ctx)
 
         self.out.append("")
 
@@ -424,23 +458,26 @@ class FLIRToAsmBackend:
 
     def _load_int(self, value: FValue, reg_map: dict[int, str], ctx: "_EmitCtx") -> str:
         """Load an integer/pointer value into the given register family."""
-        t = value.value_type
+        instruction = value.instruction
+        t = instruction.result_type
         size = _SIZES.get(t.kind, 8)
-        off = self._val_off(value, ctx)
+        off = ctx.value_offsets.get(id(instruction))
+        if off is None:
+            raise AsmError(f"value of {instruction.opcode} has no slot")
+        out = self.out
         reg64 = reg_map[8]
         if size == 8:
-            self.out.append(f"    mov {reg64}, qword ptr [rbp{off:+d}]")
+            out.append(f"    mov {reg64}, qword ptr [rbp{off:+d}]")
         elif t.kind in ("i8", "i16", "i32"):
-            mov = "movsx" if size < 4 else "movsxd"
             if size == 4:
-                self.out.append(f"    movsxd {reg64}, dword ptr [rbp{off:+d}]")
+                out.append(f"    movsxd {reg64}, dword ptr [rbp{off:+d}]")
             else:
-                self.out.append(f"    movsx {reg64}, {_WORD[size]} [rbp{off:+d}]")
+                out.append(f"    movsx {reg64}, {_WORD[size]} [rbp{off:+d}]")
         else:
             if size == 4:
-                self.out.append(f"    mov {reg_map[4]}, dword ptr [rbp{off:+d}]")
+                out.append(f"    mov {reg_map[4]}, dword ptr [rbp{off:+d}]")
             else:
-                self.out.append(f"    movzx {reg_map[4]}, {_WORD[size]} [rbp{off:+d}]")
+                out.append(f"    movzx {reg_map[4]}, {_WORD[size]} [rbp{off:+d}]")
         return reg64
 
     def _store_result(self, inst, reg64: str, ctx: "_EmitCtx") -> None:
@@ -450,215 +487,194 @@ class FLIRToAsmBackend:
     # -- instruction emission ----------------------------------------------
 
     def _emit_inst(self, inst, ctx: "_EmitCtx") -> None:
+        handler = self._inst_emitters.get(type(inst))
+        if handler is None:
+            raise AsmError(f"asm backend cannot emit {inst.opcode}")
+        handler(inst, ctx)
+
+    def _emit_const_int(self, inst, ctx: "_EmitCtx") -> None:
         out = self.out
-        func = ctx.func
-
-        if isinstance(inst, SlotDecl):
-            return
-
-        if isinstance(inst, ConstInt):
-            value = int(inst.text, 0)
-            # Two's-complement wrap for the target width happens naturally.
-            off = ctx.value_offsets[id(inst)]
-            if -(2**31) <= value < 2**31:
-                out.append(f"    mov qword ptr [rbp{off:+d}], {value}")
-            else:
-                out.append(f"    mov rax, {value & 0xFFFFFFFFFFFFFFFF}")
-                out.append(f"    mov qword ptr [rbp{off:+d}], rax")
-            return
-
-        if isinstance(inst, ConstFloat):
-            if inst.result_type.kind == "f32":
-                bits = _struct.unpack("<I", _struct.pack("<f", float(inst.text)))[0]
-            else:
-                bits = _struct.unpack("<Q", _struct.pack("<d", float(inst.text)))[0]
-            off = ctx.value_offsets[id(inst)]
-            out.append(f"    mov rax, {bits}")
+        value = int(inst.text, 0)
+        # Two's-complement wrap for the target width happens naturally.
+        off = ctx.value_offsets[id(inst)]
+        if -(2**31) <= value < 2**31:
+            out.append(f"    mov qword ptr [rbp{off:+d}], {value}")
+        else:
+            out.append(f"    mov rax, {value & 0xFFFFFFFFFFFFFFFF}")
             out.append(f"    mov qword ptr [rbp{off:+d}], rax")
-            return
 
-        if isinstance(inst, ConstF128):
-            # Load 16-byte float128 constant from .rdata into the struct slot.
-            label = self._f128_label(inst.lo_bits, inst.hi_bits)
-            off = ctx.value_offsets[id(inst)]
+    def _emit_const_float(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        if inst.result_type.kind == "f32":
+            bits = _struct.unpack("<I", _struct.pack("<f", float(inst.text)))[0]
+        else:
+            bits = _struct.unpack("<Q", _struct.pack("<d", float(inst.text)))[0]
+        off = ctx.value_offsets[id(inst)]
+        out.append(f"    mov rax, {bits}")
+        out.append(f"    mov qword ptr [rbp{off:+d}], rax")
+
+    def _emit_const_f128(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        # Load 16-byte float128 constant from .rdata into the struct slot.
+        label = self._f128_label(inst.lo_bits, inst.hi_bits)
+        off = ctx.value_offsets[id(inst)]
+        out.append(f"    lea r10, [rip + {label}]")
+        out.append(f"    lea r11, [rbp{off:+d}]")
+        self._emit_copy_regs(16)
+
+    def _emit_const_bool(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.value_offsets[id(inst)]
+        out.append(f"    mov qword ptr [rbp{off:+d}], {1 if inst.value else 0}")
+
+    def _emit_const_str(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        label = self._str_label(inst.text)
+        off = ctx.value_offsets[id(inst)]
+        out.append(f"    lea rax, [rip + {label}]")
+        out.append(f"    mov qword ptr [rbp{off:+d}], rax")
+
+    def _emit_const_null(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.value_offsets[id(inst)]
+        out.append(f"    mov qword ptr [rbp{off:+d}], 0")
+
+    def _emit_global_load(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.value_offsets[id(inst)]
+        mutable = any(n == inst.name for n, _ in self.module.mutable_globals)
+        label = f"fsg_mut_{inst.name}" if mutable else f"fsg_{inst.name}"
+        if inst.result_type.kind == "struct":
             out.append(f"    lea r10, [rip + {label}]")
             out.append(f"    lea r11, [rbp{off:+d}]")
-            self._emit_copy_regs(16)
+            self._emit_copy_regs(self._struct_size(inst.result_type))
             return
+        out.append(f"    mov rax, qword ptr [rip + {label}]")
+        out.append(f"    mov qword ptr [rbp{off:+d}], rax")
 
-        if isinstance(inst, ConstBool):
-            off = ctx.value_offsets[id(inst)]
-            out.append(f"    mov qword ptr [rbp{off:+d}], {1 if inst.value else 0}")
+    def _emit_global_addr(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.value_offsets[id(inst)]
+        out.append(f"    lea rax, [rip + fsg_mut_{inst.name}]")
+        out.append(f"    mov qword ptr [rbp{off:+d}], rax")
+
+    def _emit_global_store(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        value = inst.operands[0]
+        if value.value_type is not None and value.value_type.kind == "struct":
+            voff = self._val_off(value, ctx)
+            out.append(f"    lea r10, [rbp{voff:+d}]")
+            out.append(f"    lea r11, [rip + fsg_mut_{inst.name}]")
+            self._emit_copy_regs(self._struct_size(value.value_type))
             return
+        self._load_int(inst.operands[0], _RAX, ctx)
+        out.append(f"    mov qword ptr [rip + fsg_mut_{inst.name}], rax")
 
-        if isinstance(inst, ConstStr):
-            label = self._str_label(inst.text)
-            off = ctx.value_offsets[id(inst)]
-            out.append(f"    lea rax, [rip + {label}]")
+    def _emit_not(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        self._load_int(inst.operands[0], _RAX, ctx)
+        out.append("    test rax, rax")
+        out.append("    sete al")
+        out.append("    movzx eax, al")
+        self._store_result(inst, "rax", ctx)
+
+    def _emit_neg(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        if inst.result_type.is_float():
+            self._load_float(inst.operands[0], "xmm0", ctx)
+            if inst.result_type.kind == "f32":
+                out.append("    mov eax, 2147483648")
+                out.append("    movd xmm1, eax")
+                out.append("    xorps xmm0, xmm1")
+            else:
+                out.append("    mov rax, -9223372036854775808")
+                out.append("    movq xmm1, rax")
+                out.append("    xorpd xmm0, xmm1")
+            self._store_float_result(inst, "xmm0", ctx)
+        else:
+            self._load_int(inst.operands[0], _RAX, ctx)
+            out.append("    neg rax")
+            self._store_result(inst, "rax", ctx)
+
+    def _emit_ptr_add(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        self._load_int(inst.operands[0], _RAX, ctx)
+        self._load_int(inst.operands[1], _RCX, ctx)
+        if inst.scale != 1:
+            out.append(f"    imul rcx, rcx, {inst.scale}")
+        out.append("    add rax, rcx")
+        self._store_result(inst, "rax", ctx)
+
+    def _emit_slot_load(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.offsets[inst.name]
+        roff = ctx.value_offsets[id(inst)]
+        if inst.result_type.kind == "struct":
+            size = self._struct_size(inst.result_type)
+            out.append(f"    lea r10, [rbp{off:+d}]")
+            out.append(f"    lea r11, [rbp{roff:+d}]")
+            self._emit_copy_regs(size)
+        else:
+            out.append(f"    mov rax, qword ptr [rbp{off:+d}]")
+            out.append(f"    mov qword ptr [rbp{roff:+d}], rax")
+
+    def _emit_slot_store(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.offsets[inst.name]
+        value = inst.operands[0]
+        if value.value_type is not None and value.value_type.kind == "struct":
+            size = self._struct_size(value.value_type)
+            voff = self._val_off(value, ctx)
+            out.append(f"    lea r10, [rbp{voff:+d}]")
+            out.append(f"    lea r11, [rbp{off:+d}]")
+            self._emit_copy_regs(size)
+        else:
+            self._load_int(value, _RAX, ctx) if not value.value_type.is_float() else self._load_float_as_int(value, ctx)
             out.append(f"    mov qword ptr [rbp{off:+d}], rax")
-            return
 
-        if isinstance(inst, ConstNull):
-            off = ctx.value_offsets[id(inst)]
-            out.append(f"    mov qword ptr [rbp{off:+d}], 0")
-            return
+    def _emit_slot_addr(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        off = ctx.offsets[inst.name]
+        roff = ctx.value_offsets[id(inst)]
+        out.append(f"    lea rax, [rbp{off:+d}]")
+        out.append(f"    mov qword ptr [rbp{roff:+d}], rax")
 
-        if isinstance(inst, GlobalLoad):
-            off = ctx.value_offsets[id(inst)]
-            mutable = any(n == inst.name for n, _ in self.module.mutable_globals)
-            label = f"fsg_mut_{inst.name}" if mutable else f"fsg_{inst.name}"
-            if inst.result_type.kind == "struct":
-                out.append(f"    lea r10, [rip + {label}]")
-                out.append(f"    lea r11, [rbp{off:+d}]")
-                self._emit_copy_regs(self._struct_size(inst.result_type))
-                return
-            out.append(f"    mov rax, qword ptr [rip + {label}]")
-            out.append(f"    mov qword ptr [rbp{off:+d}], rax")
-            return
-
-        if isinstance(inst, GlobalAddr):
-            off = ctx.value_offsets[id(inst)]
-            out.append(f"    lea rax, [rip + fsg_mut_{inst.name}]")
-            out.append(f"    mov qword ptr [rbp{off:+d}], rax")
-            return
-
-        if isinstance(inst, GlobalStore):
+    def _emit_ret(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        if inst.operands:
             value = inst.operands[0]
             if value.value_type is not None and value.value_type.kind == "struct":
-                voff = self._val_off(value, ctx)
-                out.append(f"    lea r10, [rbp{voff:+d}]")
-                out.append(f"    lea r11, [rip + fsg_mut_{inst.name}]")
-                self._emit_copy_regs(self._struct_size(value.value_type))
-                return
-            self._load_int(inst.operands[0], _RAX, ctx)
-            out.append(f"    mov qword ptr [rip + fsg_mut_{inst.name}], rax")
-            return
-
-        if isinstance(inst, BinOp):
-            self._emit_binop(inst, ctx)
-            return
-
-        if isinstance(inst, Not):
-            self._load_int(inst.operands[0], _RAX, ctx)
-            out.append("    test rax, rax")
-            out.append("    sete al")
-            out.append("    movzx eax, al")
-            self._store_result(inst, "rax", ctx)
-            return
-
-        if isinstance(inst, Neg):
-            if inst.result_type.is_float():
-                self._load_float(inst.operands[0], "xmm0", ctx)
-                if inst.result_type.kind == "f32":
-                    out.append("    mov eax, 2147483648")
-                    out.append("    movd xmm1, eax")
-                    out.append("    xorps xmm0, xmm1")
-                else:
-                    out.append("    mov rax, -9223372036854775808")
-                    out.append("    movq xmm1, rax")
-                    out.append("    xorpd xmm0, xmm1")
-                self._store_float_result(inst, "xmm0", ctx)
-            else:
-                self._load_int(inst.operands[0], _RAX, ctx)
-                out.append("    neg rax")
-                self._store_result(inst, "rax", ctx)
-            return
-
-        if isinstance(inst, Cvt):
-            self._emit_cvt(inst, ctx)
-            return
-
-        if isinstance(inst, Load):
-            self._emit_load(inst, ctx)
-            return
-
-        if isinstance(inst, Store):
-            self._emit_store(inst, ctx)
-            return
-
-        if isinstance(inst, PtrAdd):
-            self._load_int(inst.operands[0], _RAX, ctx)
-            self._load_int(inst.operands[1], _RCX, ctx)
-            if inst.scale != 1:
-                out.append(f"    imul rcx, rcx, {inst.scale}")
-            out.append("    add rax, rcx")
-            self._store_result(inst, "rax", ctx)
-            return
-
-        if isinstance(inst, SlotLoad):
-            off = ctx.offsets[inst.name]
-            roff = ctx.value_offsets[id(inst)]
-            if inst.result_type.kind == "struct":
-                size = self._struct_size(inst.result_type)
-                out.append(f"    lea r10, [rbp{off:+d}]")
-                out.append(f"    lea r11, [rbp{roff:+d}]")
-                self._emit_copy_regs(size)
-            else:
-                out.append(f"    mov rax, qword ptr [rbp{off:+d}]")
-                out.append(f"    mov qword ptr [rbp{roff:+d}], rax")
-            return
-
-        if isinstance(inst, SlotStore):
-            off = ctx.offsets[inst.name]
-            value = inst.operands[0]
-            if value.value_type is not None and value.value_type.kind == "struct":
+                # Copy into the hidden return pointer; return that pointer.
                 size = self._struct_size(value.value_type)
                 voff = self._val_off(value, ctx)
+                out.append(f"    mov r11, qword ptr [rbp{ctx.offsets['__retptr']:+d}]")
                 out.append(f"    lea r10, [rbp{voff:+d}]")
-                out.append(f"    lea r11, [rbp{off:+d}]")
-                self._emit_copy_regs(size)
+                self._emit_copy_regs(size, dst_reg="r11", src_reg="r10")
+                out.append("    mov rax, r11")
+            elif value.value_type is not None and value.value_type.is_float():
+                self._load_float(value, "xmm0", ctx)
             else:
-                self._load_int(value, _RAX, ctx) if not value.value_type.is_float() else self._load_float_as_int(value, ctx)
-                out.append(f"    mov qword ptr [rbp{off:+d}], rax")
-            return
+                self._load_int(value, _RAX, ctx)
+        out.append("    mov rsp, rbp")
+        out.append("    pop rbp")
+        out.append("    ret")
 
-        if isinstance(inst, SlotAddr):
-            off = ctx.offsets[inst.name]
-            roff = ctx.value_offsets[id(inst)]
-            out.append(f"    lea rax, [rbp{off:+d}]")
-            out.append(f"    mov qword ptr [rbp{roff:+d}], rax")
-            return
+    def _emit_br(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        func = ctx.func
+        self._load_int(inst.operands[0], _RAX, ctx)
+        out.append("    test rax, rax")
+        out.append(f"    jnz .L{func.name}_{inst.true_block}")
+        out.append(f"    jmp .L{func.name}_{inst.false_block}")
 
-        if isinstance(inst, Call):
-            self._emit_call(inst, ctx)
-            return
+    def _emit_jmp(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        func = ctx.func
+        out.append(f"    jmp .L{func.name}_{inst.target}")
 
-        if isinstance(inst, Ret):
-            if inst.operands:
-                value = inst.operands[0]
-                if value.value_type is not None and value.value_type.kind == "struct":
-                    # Copy into the hidden return pointer; return that pointer.
-                    size = self._struct_size(value.value_type)
-                    voff = self._val_off(value, ctx)
-                    out.append(f"    mov r11, qword ptr [rbp{ctx.offsets['__retptr']:+d}]")
-                    out.append(f"    lea r10, [rbp{voff:+d}]")
-                    self._emit_copy_regs(size, dst_reg="r11", src_reg="r10")
-                    out.append("    mov rax, r11")
-                elif value.value_type is not None and value.value_type.is_float():
-                    self._load_float(value, "xmm0", ctx)
-                else:
-                    self._load_int(value, _RAX, ctx)
-            out.append("    mov rsp, rbp")
-            out.append("    pop rbp")
-            out.append("    ret")
-            return
-
-        if isinstance(inst, Br):
-            self._load_int(inst.operands[0], _RAX, ctx)
-            out.append("    test rax, rax")
-            out.append(f"    jnz .L{func.name}_{inst.true_block}")
-            out.append(f"    jmp .L{func.name}_{inst.false_block}")
-            return
-
-        if isinstance(inst, Jmp):
-            out.append(f"    jmp .L{func.name}_{inst.target}")
-            return
-
-        if isinstance(inst, Unreachable):
-            out.append("    int3")
-            return
-
-        raise AsmError(f"asm backend cannot emit {inst.opcode}")
+    def _emit_unreachable(self, inst, ctx: "_EmitCtx") -> None:
+        out = self.out
+        out.append("    int3")
 
     def _emit_copy_regs(self, size: int, dst_reg: str = "r11", src_reg: str = "r10") -> None:
         for i in range(0, size - size % 8, 8):
@@ -971,30 +987,28 @@ class FLIRToAsmBackend:
         # We first compute/copy struct temps, then load registers last so
         # nothing clobbers them.
         slot_index = 0
-        staged: list[tuple[int, str]] = []  # (arg index, asm operand source)
+        staged: list[tuple[int, str, int]] = []  # (arg index, source kind, frame offset)
 
         if struct_ret:
             roff = ctx.value_offsets[id(inst)]
-            staged.append((0, f"lea:{roff}"))
+            staged.append((0, "lea", roff))
             slot_index = 1
 
         for op in inst.operands:
             t = op.value_type
             if t is not None and t.kind == "struct":
                 voff = self._val_off(op, ctx)
-                staged.append((slot_index, f"lea:{voff}"))
+                staged.append((slot_index, "lea", voff))
             elif t is not None and t.is_float():
                 voff = self._val_off(op, ctx)
-                staged.append((slot_index, f"fmem:{voff}"))
+                staged.append((slot_index, "fmem", voff))
             else:
                 voff = self._val_off(op, ctx)
-                staged.append((slot_index, f"mem:{voff}"))
+                staged.append((slot_index, "mem", voff))
             slot_index += 1
 
         int_regs = self.cc.int_arg_regs
-        for index, source in staged:
-            kind, off_text = source.split(":")
-            off = int(off_text)
+        for index, kind, off in staged:
             if index < 4:
                 if kind == "lea":
                     out.append(f"    lea {int_regs[index]}, [rbp{off:+d}]")

@@ -12,6 +12,65 @@ from .ast_node import ASTNode
 from .statements import StatementsMixin
 
 
+# Node types that introduce a callable (tracked as the enclosing function) / a callable or a block.
+_CALLABLE_NODE_TYPES = frozenset((
+    NodeTypes.FUNCTION_DEFINITION,
+    NodeTypes.GENERATOR_DEFINITION,
+    NodeTypes.CLASS_METHOD_DEFINITION,
+))
+_CALLABLE_OR_SCOPE_NODE_TYPES = _CALLABLE_NODE_TYPES | {NodeTypes.SCOPE}
+_FOR_NODE_TYPES = frozenset((NodeTypes.FOR_STATEMENT, NodeTypes.FOR_IN_STATEMENT))
+_FUNCTION_NODE_TYPES = frozenset((NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION))
+# Node types resolve_variable_types handles specially; every other node just recurses into its children.
+_RESOLVE_SPECIAL_NODE_TYPES = (
+    _CALLABLE_OR_SCOPE_NODE_TYPES
+    | _FOR_NODE_TYPES
+    | {
+        NodeTypes.VARIABLE_ASSIGNMENT,
+        NodeTypes.COMPOUND_ASSIGNMENT,
+        NodeTypes.UNARY_EXPRESSION,
+        NodeTypes.VARIABLE_DECLARATION,
+        NodeTypes.MATCH_EXPRESSION,
+        NodeTypes.MATCH_ARM,
+        NodeTypes.IDENTIFIER,
+    }
+)
+
+
+# Node types _type_check_node_impl has a dedicated check for.
+_TYPE_CHECKED_NODE_TYPES = frozenset((
+    NodeTypes.ROOT,
+    NodeTypes.SCOPE,
+    NodeTypes.LITERAL,
+    NodeTypes.VARIABLE_DECLARATION,
+    NodeTypes.VARIABLE_ASSIGNMENT,
+    NodeTypes.ARRAY_LITERAL,
+    NodeTypes.MATCH_ARM,
+    NodeTypes.ASSIGNMENT,
+    NodeTypes.RETURN_STATEMENT,
+    NodeTypes.YIELD_STATEMENT,
+    NodeTypes.FOR_IN_STATEMENT,
+    NodeTypes.COMPOUND_ASSIGNMENT,
+    NodeTypes.BINARY_EXPRESSION,
+    NodeTypes.UNARY_EXPRESSION,
+    NodeTypes.EQUALITY_EXPRESSION,
+    NodeTypes.RELATIONAL_EXPRESSION,
+    NodeTypes.CAST_EXPRESSION,
+    NodeTypes.ENUM_VARIANT_CONSTRUCT,
+    NodeTypes.FUNCTION_CALL,
+    NodeTypes.METHOD_CALL,
+    NodeTypes.SUPER_CALL,
+    NodeTypes.TYPE_METHOD_CALL,
+    NodeTypes.CONSTRUCTOR_CALL,
+    NodeTypes.FIELD_ACCESS,
+    NodeTypes.ARRAY_ACCESS,
+    NodeTypes.IF_STATEMENT,
+    NodeTypes.WHILE_STATEMENT,
+    NodeTypes.BREAK_STATEMENT,
+    NodeTypes.CONTINUE_STATEMENT,
+))
+
+
 class TypeSystemMixin(StatementsMixin):
     def resolve_variable_types(self, node: ASTNode, current_scope=None):
         """
@@ -30,10 +89,16 @@ class TypeSystemMixin(StatementsMixin):
                 c.name for c in node.children if c.node_type == NodeTypes.VARIABLE_DECLARATION
             }
 
+        nt = node.node_type
+        if nt not in _RESOLVE_SPECIAL_NODE_TYPES:
+            for child in node.children:
+                self.resolve_variable_types(child, current_scope)
+            return
+
         # New scope node: copy parent scope. Each scope entry is
         # (type, is_array, is_nullable, scope_id); scope_id tells a
         # same-scope redeclaration apart from shadowing an outer name.
-        if node.node_type == NodeTypes.SCOPE:
+        if nt == NodeTypes.SCOPE:
             new_scope = current_scope.copy()
             prev_scope_id = self._resolve_scope_id
             self._scope_counter += 1
@@ -44,11 +109,13 @@ class TypeSystemMixin(StatementsMixin):
             return
 
         # For loops: create new scope for init variables
-        if node.node_type in (NodeTypes.FOR_STATEMENT, NodeTypes.FOR_IN_STATEMENT):
+        if nt in _FOR_NODE_TYPES:
             new_scope = current_scope.copy()
             prev_scope_id = self._resolve_scope_id
             self._scope_counter += 1
             self._resolve_scope_id = self._scope_counter
+            if nt == NodeTypes.FOR_IN_STATEMENT and node.children:
+                node.children[0].is_loop_variable = True
             # Process all children (init, condition, increment, body) in the new scope
             for child in node.children:
                 self.resolve_variable_types(child, new_scope)
@@ -56,7 +123,7 @@ class TypeSystemMixin(StatementsMixin):
             return
 
         # Function/generator definition: parameters introduce a new scope level
-        if node.node_type in (NodeTypes.FUNCTION_DEFINITION, NodeTypes.GENERATOR_DEFINITION):
+        if nt in _FUNCTION_NODE_TYPES:
             # Children layout: [params..., body_scope]
             new_scope = current_scope.copy()
             prev_scope_id = self._resolve_scope_id
@@ -76,7 +143,7 @@ class TypeSystemMixin(StatementsMixin):
             return
 
         # Class method definition: similar to function but includes receiver parameter
-        if node.node_type == NodeTypes.CLASS_METHOD_DEFINITION:
+        if nt == NodeTypes.CLASS_METHOD_DEFINITION:
             new_scope = current_scope.copy()
             prev_scope_id = self._resolve_scope_id
             self._scope_counter += 1
@@ -96,12 +163,12 @@ class TypeSystemMixin(StatementsMixin):
             return
 
         # A `const` binding can never be reassigned: plain, compound, ++ and --.
-        if node.node_type in (
+        if nt in (
             NodeTypes.VARIABLE_ASSIGNMENT,
             NodeTypes.COMPOUND_ASSIGNMENT,
             NodeTypes.UNARY_EXPRESSION,
         ):
-            if node.node_type == NodeTypes.UNARY_EXPRESSION:
+            if nt == NodeTypes.UNARY_EXPRESSION:
                 target = node.token.value if node.name in ("++", "--") and node.token else None
             else:
                 target = node.name
@@ -112,7 +179,7 @@ class TypeSystemMixin(StatementsMixin):
                 )
 
         # Variable declaration: enforce no shadowing
-        if node.node_type == NodeTypes.VARIABLE_DECLARATION:
+        if nt == NodeTypes.VARIABLE_DECLARATION:
             if node.name in current_scope:
                 if current_scope[node.name][3] == self._resolve_scope_id:
                     self.invalid_type_error(
@@ -130,20 +197,26 @@ class TypeSystemMixin(StatementsMixin):
                     f"a variable cannot reuse a class or enum name",
                     node.token,
                 )
+            # The initializer is resolved first: the name does not exist yet inside it.
+            # (A for-in loop variable's child is just its own name.)
+            is_loop_variable = getattr(node, "is_loop_variable", False)
+            if not is_loop_variable:
+                for child in node.children:
+                    self.resolve_variable_types(child, current_scope)
             current_scope[node.name] = (
                 node.var_type, node.is_array, bool(node.is_nullable), self._resolve_scope_id
             )
             if getattr(node, "is_const", False):
                 self._const_decls.add((node.name, self._resolve_scope_id))
-            # Resolve initializer expression
-            for child in node.children:
-                self.resolve_variable_types(child, current_scope)
+            if is_loop_variable:
+                for child in node.children:
+                    self.resolve_variable_types(child, current_scope)
             return
 
         # Variable assignment: the target must already be declared (via a
         # `name: Type = ...` declaration) in an enclosing scope. Bare
         # assignment to an undeclared name is not a declaration.
-        if node.node_type == NodeTypes.VARIABLE_ASSIGNMENT:
+        if nt == NodeTypes.VARIABLE_ASSIGNMENT:
             # Resolve RHS first to allow identifiers inside it to be typed
             for child in node.children:
                 self.resolve_variable_types(child, current_scope)
@@ -156,14 +229,14 @@ class TypeSystemMixin(StatementsMixin):
 
         # Match expression: scrutinee resolves in the outer scope; each arm
         # gets its own scope with pattern bindings registered.
-        if node.node_type == NodeTypes.MATCH_EXPRESSION:
+        if nt == NodeTypes.MATCH_EXPRESSION:
             if node.children:
                 self.resolve_variable_types(node.children[0], current_scope)
                 for arm in node.children[1:]:
                     self.resolve_variable_types(arm, current_scope)
             return
 
-        if node.node_type == NodeTypes.MATCH_ARM:
+        if nt == NodeTypes.MATCH_ARM:
             new_scope = current_scope.copy()
             enum_name = getattr(node, "enum_name", None)
             bindings = getattr(node, "bindings", []) or []
@@ -182,7 +255,7 @@ class TypeSystemMixin(StatementsMixin):
             return
 
         # Identifier usage: ensure variable defined
-        if node.node_type == NodeTypes.IDENTIFIER:
+        if nt == NodeTypes.IDENTIFIER:
             if node.name not in current_scope:
                 if self.defer_undefined_identifiers and node.name not in self._toplevel_var_names:
                     self.deferred_undefined_identifiers.append((node.name, node.token))
@@ -271,6 +344,14 @@ class TypeSystemMixin(StatementsMixin):
                 self._duplicate_class_nodes.add(id(by_name[cls.name]))
                 continue
             by_name[cls.name] = cls
+        # Classes and enums share one namespace of types.
+        seen_types: set[str] = set()
+        for node in self.ast.children:
+            if node.node_type not in (NodeTypes.CLASS_DEFINITION, NodeTypes.ENUM_DEFINITION):
+                continue
+            if node.name in seen_types and id(node) not in self._duplicate_class_nodes:
+                self.invalid_type_error(f"Type '{node.name}' is already defined", node.token)
+            seen_types.add(node.name)
         for cls in classes:
             seen_fields: set[str] = set()
             for member in cls.children:
@@ -281,6 +362,16 @@ class TypeSystemMixin(StatementsMixin):
                         f"Field '{member.name}' is already declared in class '{cls.name}'", member.token
                     )
                 seen_fields.add(member.name)
+            seen_methods: set[str] = set()
+            for member in cls.children:
+                if member.node_type != NodeTypes.CLASS_METHOD_DEFINITION:
+                    continue
+                if member.name in seen_methods:
+                    what = "Constructor" if member.name == cls.name else f"Method '{member.name}'"
+                    self.invalid_type_error(
+                        f"{what} is already declared in class '{cls.name}'", member.token
+                    )
+                seen_methods.add(member.name)
         for cls in classes:
             base = getattr(cls, "base_class", None)
             if not base or base == cls.name:
@@ -854,11 +945,7 @@ class TypeSystemMixin(StatementsMixin):
         # Track the enclosing function/method so `return`/`yield` can be
         # checked against its signature (function bodies are not linked to
         # their definition node by `.parent`).
-        if node.node_type in (
-            NodeTypes.FUNCTION_DEFINITION,
-            NodeTypes.GENERATOR_DEFINITION,
-            NodeTypes.CLASS_METHOD_DEFINITION,
-        ):
+        if node.node_type in _CALLABLE_NODE_TYPES:
             prev_callable = self._current_callable
             self._current_callable = node
             try:
@@ -878,21 +965,17 @@ class TypeSystemMixin(StatementsMixin):
         return self._type_check_node(node, symbol_table)
 
     def _type_check_node_impl(self, node: ASTNode, symbol_table: dict) -> Optional[str]:
+        nt = node.node_type
         node_type_str = None  # The type of the expression this node represents
 
         # Names declared inside a function/method body or a nested block must
         # not outlive it: give each such node its own copy of the table, and
         # seed callables with their parameters so an assignment to a parameter
         # never sees a same-named local of an earlier function.
-        if node.node_type in (
-            NodeTypes.FUNCTION_DEFINITION,
-            NodeTypes.GENERATOR_DEFINITION,
-            NodeTypes.CLASS_METHOD_DEFINITION,
-            NodeTypes.SCOPE,
-        ):
+        if nt in _CALLABLE_OR_SCOPE_NODE_TYPES:
             symbol_table = dict(symbol_table)
             for p in node.children:
-                if node.node_type != NodeTypes.SCOPE and p.node_type == NodeTypes.PARAMETER:
+                if nt != NodeTypes.SCOPE and p.node_type == NodeTypes.PARAMETER:
                     symbol_table[p.name] = (
                         p.var_type,
                         p.is_array,
@@ -903,27 +986,27 @@ class TypeSystemMixin(StatementsMixin):
         # A class defined twice has an ambiguous field/method registry, so
         # its bodies would only produce misleading cascade errors (the
         # duplicate itself is reported by _check_class_declarations).
-        if node.node_type == NodeTypes.CLASS_DEFINITION and id(node) in self._duplicate_class_nodes:
+        if nt == NodeTypes.CLASS_DEFINITION and id(node) in self._duplicate_class_nodes:
             return None
 
         # A literal under a unary minus is range-checked as a negative value
         # (so `-128i8` is valid); make sure it can see that parent.
         if (
-            node.node_type == NodeTypes.UNARY_EXPRESSION
+            nt == NodeTypes.UNARY_EXPRESSION
             and len(node.children) == 1
             and node.children[0].node_type == NodeTypes.LITERAL
         ):
             node.children[0].parent = node
 
         # Special handling for generic function definitions: set type parameter context
-        if node.node_type == NodeTypes.FUNCTION_DEFINITION and hasattr(node, 'type_params') and node.type_params:
+        if nt == NodeTypes.FUNCTION_DEFINITION and hasattr(node, 'type_params') and node.type_params:
             prev_type_params = self._current_type_params
             self._current_type_params = node.type_params.copy()
             child_types = [
                 self._type_check_node(child, symbol_table) for child in node.children
             ]
             self._current_type_params = prev_type_params
-        elif node.node_type == NodeTypes.CLASS_DEFINITION and hasattr(node, 'type_params') and node.type_params:
+        elif nt == NodeTypes.CLASS_DEFINITION and hasattr(node, 'type_params') and node.type_params:
             # A generic class's own type parameters (e.g. ArrayList<T>'s `T`,
             # HashMap<K,V>'s `K`/`V`) must stay visible while type-checking
             # every method body in the class, not just the class's own
@@ -952,12 +1035,16 @@ class TypeSystemMixin(StatementsMixin):
                 self._type_check_node(child, symbol_table) for child in node.children
             ]
 
+        # Node types with no branch below only get their general type.
+        if nt not in _TYPE_CHECKED_NODE_TYPES:
+            return self._get_node_type(node, symbol_table)
+
         # --- Type Checking Logic based on Node Type ---
-        if node.node_type == NodeTypes.ROOT or node.node_type == NodeTypes.SCOPE:
+        if nt == NodeTypes.ROOT or nt == NodeTypes.SCOPE:
             # Scopes don't have a type themselves, just check children
             pass  # Children already checked
 
-        elif node.node_type == NodeTypes.LITERAL:
+        elif nt == NodeTypes.LITERAL:
             if node.token is not None and node.token.type == "INTEGER_LITERAL":
                 if self._unsuffixed_literal_of(node) is not None:
                     # Typed int32 unless a parent coerces it; range-checked
@@ -969,7 +1056,7 @@ class TypeSystemMixin(StatementsMixin):
                     if err:
                         self.invalid_type_error(err, node.token)
 
-        elif node.node_type == NodeTypes.VARIABLE_DECLARATION:
+        elif nt == NodeTypes.VARIABLE_DECLARATION:
             declared_type = f"{node.var_type}[]" if node.is_array else node.var_type
             initializer_type = child_types[0] if child_types else None
             init_node = node.children[0] if node.children else None
@@ -1049,7 +1136,7 @@ class TypeSystemMixin(StatementsMixin):
             # Add variable to symbol table for current scope (if not already done by resolve)
             symbol_table[node.name] = (node.var_type, node.is_array, node.is_nullable, node.array_size)
 
-        elif node.node_type == NodeTypes.VARIABLE_ASSIGNMENT:
+        elif nt == NodeTypes.VARIABLE_ASSIGNMENT:
             var_info = symbol_table.get(node.name)
             assigned_type = child_types[0] if child_types else None
             if not var_info:
@@ -1091,7 +1178,7 @@ class TypeSystemMixin(StatementsMixin):
                                 node.token,
                             )
 
-        elif node.node_type == NodeTypes.ARRAY_LITERAL:
+        elif nt == NodeTypes.ARRAY_LITERAL:
             # All elements must share one type (docs/reference/arrays.md); a
             # later unsuffixed literal may take the first element's type.
             if len(node.children) > 1 and child_types[0] is not None:
@@ -1109,14 +1196,14 @@ class TypeSystemMixin(StatementsMixin):
                         el.token or node.token,
                     )
 
-        elif node.node_type == NodeTypes.MATCH_ARM:
+        elif nt == NodeTypes.MATCH_ARM:
             # A value-producing arm (an expression, not a block) carries the
             # type of its body; `_check_match_value_arms` compares it against
             # the context the whole match is used in.
             if node.children and node.children[0].node_type != NodeTypes.SCOPE:
                 node._value_type = child_types[0]
 
-        elif node.node_type == NodeTypes.ASSIGNMENT:
+        elif nt == NodeTypes.ASSIGNMENT:
             # `lhs = rhs` where lhs is a field access or array element (a
             # plain `name = rhs` is a VARIABLE_ASSIGNMENT above).
             if len(node.children) == 2:
@@ -1166,9 +1253,14 @@ class TypeSystemMixin(StatementsMixin):
                     elif kind == "range":
                         self.invalid_type_error(detail, rhs.token or node.token)
 
-        elif node.node_type == NodeTypes.RETURN_STATEMENT:
+        elif nt == NodeTypes.RETURN_STATEMENT:
             fn = self._enclosing_callable(node)
-            if fn is not None and not getattr(fn, "is_constructor", False):
+            if fn is not None and node.children and (
+                getattr(fn, "is_constructor", False) or fn.node_type == NodeTypes.GENERATOR_DEFINITION
+            ):
+                what = "a constructor" if getattr(fn, "is_constructor", False) else "a generator (use 'yield')"
+                self.invalid_type_error(f"Cannot return a value from {what}", node.token)
+            elif fn is not None and not getattr(fn, "is_constructor", False):
                 declared = fn.return_type
                 expr = node.children[0] if node.children else None
                 if fn.node_type == NodeTypes.GENERATOR_DEFINITION:
@@ -1188,7 +1280,7 @@ class TypeSystemMixin(StatementsMixin):
                 else:
                     self._check_returned_value(fn, declared, expr, child_types[0], node)
 
-        elif node.node_type == NodeTypes.YIELD_STATEMENT:
+        elif nt == NodeTypes.YIELD_STATEMENT:
             fn = self._enclosing_callable(node)
             if fn is not None and fn.node_type != NodeTypes.GENERATOR_DEFINITION:
                 self.invalid_type_error(
@@ -1213,7 +1305,7 @@ class TypeSystemMixin(StatementsMixin):
                 elif kind == "range":
                     self.invalid_type_error(detail, node.children[0].token or node.token)
 
-        elif node.node_type == NodeTypes.FOR_IN_STATEMENT:
+        elif nt == NodeTypes.FOR_IN_STATEMENT:
             if len(node.children) >= 2:
                 coll = node.children[1]
                 coll_t = child_types[1]
@@ -1226,7 +1318,7 @@ class TypeSystemMixin(StatementsMixin):
                         coll.token or node.token,
                     )
 
-        elif node.node_type == NodeTypes.COMPOUND_ASSIGNMENT:
+        elif nt == NodeTypes.COMPOUND_ASSIGNMENT:
             # `x OP= expr` is `x = x OP expr`: the target must exist, and the
             # operator must be valid for (type of x, type of expr) exactly as
             # the equivalent binary expression would be. Without this check a
@@ -1274,7 +1366,7 @@ class TypeSystemMixin(StatementsMixin):
                     f"Division by zero: the right operand of '{op_symbol}=' is the constant 0", node.token
                 )
 
-        elif node.node_type == NodeTypes.BINARY_EXPRESSION:
+        elif nt == NodeTypes.BINARY_EXPRESSION:
             left_type = child_types[0]
             right_type = child_types[1]
             op = node.name
@@ -1358,7 +1450,7 @@ class TypeSystemMixin(StatementsMixin):
             if node_type_str is not None and len(node.children) == 2:
                 self._fold_binary_constant(node, node.children[0], node.children[1], op, node_type_str)
 
-        elif node.node_type == NodeTypes.UNARY_EXPRESSION:
+        elif nt == NodeTypes.UNARY_EXPRESSION:
             op = node.name
             
             # Increment/decrement operators (++/--) have no children - they operate on the identifier stored in node.token
@@ -1425,7 +1517,7 @@ class TypeSystemMixin(StatementsMixin):
                 if cv is not None:
                     self._check_constant_range(node, -cv if op == "-" else cv, node_type_str)
 
-        elif node.node_type == NodeTypes.EQUALITY_EXPRESSION:  # ==, !=
+        elif nt == NodeTypes.EQUALITY_EXPRESSION:  # ==, !=
             left_type = child_types[0]
             right_type = child_types[1]
             op = node.name
@@ -1457,7 +1549,7 @@ class TypeSystemMixin(StatementsMixin):
 
             node.return_type = node_type_str
 
-        elif node.node_type == NodeTypes.RELATIONAL_EXPRESSION:  # >, <, >=, <=
+        elif nt == NodeTypes.RELATIONAL_EXPRESSION:  # >, <, >=, <=
             left_type = child_types[0]
             right_type = child_types[1]
             op = node.name
@@ -1484,7 +1576,7 @@ class TypeSystemMixin(StatementsMixin):
 
             node.return_type = node_type_str
 
-        elif node.node_type == NodeTypes.CAST_EXPRESSION:
+        elif nt == NodeTypes.CAST_EXPRESSION:
             expr_type = child_types[0] if child_types else None
             target_type = getattr(node, "name", None)
 
@@ -1533,10 +1625,10 @@ class TypeSystemMixin(StatementsMixin):
                 node_type_str = target_type
                 node.return_type = target_type
 
-        elif node.node_type == NodeTypes.ENUM_VARIANT_CONSTRUCT:
+        elif nt == NodeTypes.ENUM_VARIANT_CONSTRUCT:
             node_type_str = getattr(node, "class_name", None)
 
-        elif node.node_type == NodeTypes.FUNCTION_CALL:
+        elif nt == NodeTypes.FUNCTION_CALL:
             # Basic check for built-ins
             func_name = node.name
             
@@ -1704,7 +1796,7 @@ class TypeSystemMixin(StatementsMixin):
                     node.return_type = self.user_functions.get(func_name)
                 node_type_str = node.return_type
 
-        elif node.node_type == NodeTypes.METHOD_CALL:
+        elif nt == NodeTypes.METHOD_CALL:
             object_type = child_types[0]
             method_name = node.name
             arg_types = child_types[1:]
@@ -1819,7 +1911,7 @@ class TypeSystemMixin(StatementsMixin):
                             node.children[0].token,
                         )
 
-        elif node.node_type == NodeTypes.SUPER_CALL:
+        elif nt == NodeTypes.SUPER_CALL:
             enclosing_class = getattr(node, "enclosing_class", None)
             super_class = getattr(node, "super_class", None)
             in_ctor = bool(getattr(node, "in_constructor", False))
@@ -1859,7 +1951,7 @@ class TypeSystemMixin(StatementsMixin):
 
             node.return_type = "void"
             node_type_str = "void"
-        elif node.node_type == NodeTypes.TYPE_METHOD_CALL:
+        elif nt == NodeTypes.TYPE_METHOD_CALL:
             class_name = getattr(node, "class_name", None)
             method_name = node.name
             # class_name is either a plain class ("Widget"), a generic
@@ -1962,7 +2054,7 @@ class TypeSystemMixin(StatementsMixin):
                 node_type_str = base_class_name
 
             node_type_str = node.return_type
-        elif node.node_type == NodeTypes.CONSTRUCTOR_CALL:
+        elif nt == NodeTypes.CONSTRUCTOR_CALL:
             class_name = node.name
             # Look up a constructor method whose name equals the class name
             # (for a generic instantiation such as `Box<int32>` the
@@ -1998,7 +2090,7 @@ class TypeSystemMixin(StatementsMixin):
             node.return_type = class_name
             node_type_str = class_name
 
-        elif node.node_type == NodeTypes.FIELD_ACCESS:
+        elif nt == NodeTypes.FIELD_ACCESS:
             # Field access: left child is the object expression
             obj_type = child_types[0]
             field_name = node.name
@@ -2037,13 +2129,19 @@ class TypeSystemMixin(StatementsMixin):
                 # primitive type (never a valid class-field-access target)
                 # is still reported immediately.
                 primitive_types = self.INTEGER_TYPES | {"float32", "float64", "float128", "bool", "char", "string", "void"}
-                if self.defer_undefined_identifiers and obj_type and obj_type not in primitive_types:
+                if (
+                    self.defer_undefined_identifiers
+                    and obj_type
+                    and obj_type not in primitive_types
+                    and not self._is_free_function_type_param(obj_type)
+                    and not self._is_class_type_param(obj_type)
+                ):
                     node_type_str = None
                 else:
                     self.invalid_type_error(f"Field access on non-class type '{obj_type}'", node.token)
                     node_type_str = None
 
-        elif node.node_type == NodeTypes.ARRAY_ACCESS:
+        elif nt == NodeTypes.ARRAY_ACCESS:
             array_type = child_types[0]
             index_type = child_types[1]
 
@@ -2075,8 +2173,8 @@ class TypeSystemMixin(StatementsMixin):
             node.return_type = node_type_str
 
         elif (
-            node.node_type == NodeTypes.IF_STATEMENT
-            or node.node_type == NodeTypes.WHILE_STATEMENT
+            nt == NodeTypes.IF_STATEMENT
+            or nt == NodeTypes.WHILE_STATEMENT
         ):
             condition_type = child_types[0]
             if condition_type is None:
@@ -2089,8 +2187,8 @@ class TypeSystemMixin(StatementsMixin):
             # Body/branches are checked recursively, statement itself has no type
 
         elif (
-            node.node_type == NodeTypes.BREAK_STATEMENT
-            or node.node_type == NodeTypes.CONTINUE_STATEMENT
+            nt == NodeTypes.BREAK_STATEMENT
+            or nt == NodeTypes.CONTINUE_STATEMENT
         ):
             # Validate placement: must be inside a loop (while for now)
             cur = node.parent

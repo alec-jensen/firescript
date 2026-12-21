@@ -12,8 +12,8 @@ matrix, not merely-unimplemented ones).
 
 from __future__ import annotations
 
-import platform as _host_platform_module
-from dataclasses import dataclass
+import os
+import sys
 from enum import Enum
 
 
@@ -37,10 +37,31 @@ PLATFORM_CHOICES = [p.value for p in Platform]
 ARCH_CHOICES = [a.value for a in Arch]
 
 
-@dataclass(frozen=True)
 class Target:
-    platform: Platform
-    arch: Arch
+    """An immutable (platform, arch) pair, hashable and comparable by value."""
+
+    __slots__ = ("platform", "arch")
+
+    def __init__(self, platform: Platform, arch: Arch):
+        object.__setattr__(self, "platform", platform)
+        object.__setattr__(self, "arch", arch)
+
+    def __setattr__(self, name, value):
+        raise AttributeError(f"cannot assign to field {name!r}")
+
+    def __delattr__(self, name):
+        raise AttributeError(f"cannot delete field {name!r}")
+
+    def __eq__(self, other):
+        if other.__class__ is self.__class__:
+            return (self.platform, self.arch) == (other.platform, other.arch)
+        return NotImplemented
+
+    def __hash__(self):
+        return hash((self.platform, self.arch))
+
+    def __repr__(self) -> str:
+        return f"Target(platform={self.platform!r}, arch={self.arch!r})"
 
     def __str__(self) -> str:
         return f"{self.platform.value}/{self.arch.value}"
@@ -78,6 +99,40 @@ _HOST_ARCH_MAP = {
     "riscv64": Arch.RISCV64,
     "riscv32": Arch.RISCV32,
 }
+
+
+# The host is identified without `platform.system()` / `platform.machine()`
+# where possible: on Windows those run WMI queries and a hostname lookup
+# that cost ~100 ms on every compiler start. The values produced here are
+# the same strings the `platform` module reports.
+_SYS_PLATFORM_SYSTEMS = {"win32": "Windows", "linux": "Linux", "darwin": "Darwin"}
+
+
+class _HostPlatform:
+    """Stands in for the `platform` module: the same system()/machine()."""
+
+    @staticmethod
+    def system() -> str:
+        system = _SYS_PLATFORM_SYSTEMS.get(sys.platform)
+        if system is None:
+            import platform
+            system = platform.system()
+        return system
+
+    @staticmethod
+    def machine() -> str:
+        machine = ""
+        if sys.platform == "win32":
+            machine = os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE", "")
+        elif hasattr(os, "uname"):
+            machine = os.uname().machine
+        if machine not in _HOST_ARCH_MAP:
+            import platform
+            machine = platform.machine()
+        return machine
+
+
+_host_platform_module = _HostPlatform()
 
 
 def host_platform() -> Platform:

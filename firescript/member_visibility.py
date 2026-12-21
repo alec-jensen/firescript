@@ -23,6 +23,12 @@ def _strip_generic(type_name: Optional[str]) -> Optional[str]:
     return type_name.split("<", 1)[0]
 
 
+# Node types `_check_member_visibility` can report on; every other node is skipped.
+VISIBILITY_CHECKED_NODES = frozenset({
+    NodeTypes.FIELD_ACCESS, NodeTypes.METHOD_CALL, NodeTypes.TYPE_METHOD_CALL,
+    NodeTypes.FUNCTION_CALL, NodeTypes.CONSTRUCTOR_CALL, NodeTypes.SUPER_CALL,
+})
+
 class VisibilityMixin:
     """Mixed into SemanticAnalyzer; relies on its class_defs, _lookup_binding and report_error."""
 
