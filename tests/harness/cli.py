@@ -36,6 +36,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--json", dest="json_path", default=None)
     ap.add_argument("--keep-artifacts", action="store_true")
     ap.add_argument("--profile", choices=list(PROFILES.keys()), default="local")
+    ap.add_argument("--fuzz-cases", type=int, default=None, help="fuzz kind: number of mutants")
+    ap.add_argument("--fuzz-time", type=float, default=None, help="fuzz kind: time budget in seconds")
+    ap.add_argument("--fuzz-timeout", type=float, default=None, help="fuzz kind: hang limit per compile")
     ap.add_argument("--list", dest="list_only", action="store_true")
     return ap
 
@@ -54,7 +57,11 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
         keep_artifacts=args.keep_artifacts,
         list_only=args.list_only,
         profile=args.profile,
+        fuzz_cases=args.fuzz_cases,
+        fuzz_time=args.fuzz_time,
     )
+    if args.fuzz_timeout is not None:
+        config.fuzz_timeout = args.fuzz_timeout
     if args.jobs is not None:
         config.jobs = args.jobs
     if args.timeout is not None:

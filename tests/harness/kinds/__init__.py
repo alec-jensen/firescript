@@ -32,6 +32,7 @@ def _register_builtin_kinds() -> None:
         snapshot as snapshot_kind,
         determinism as determinism_kind,
         bootstrap as bootstrap_kind,
+        fuzz as fuzz_kind,
     )
 
     register(run_kind.RunKind)
@@ -40,6 +41,7 @@ def _register_builtin_kinds() -> None:
     register(snapshot_kind.SnapshotKind)
     register(determinism_kind.DeterminismKind)
     register(bootstrap_kind.BootstrapKind)
+    register(fuzz_kind.FuzzKind)
 
 
 _register_builtin_kinds()

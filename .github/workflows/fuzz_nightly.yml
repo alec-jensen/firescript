@@ -1,0 +1,41 @@
+name: Nightly fuzz
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Seed to reproduce (hex); empty for a fresh one'
+        required: false
+
+jobs:
+  fuzz:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Fuzz the compiler
+        shell: bash
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          python tests/run.py kind:fuzz --no-coverage --fuzz-time 1800 ${SEED:+--seed "$SEED"}
+
+      - name: Upload failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: build/test-work/fuzz/**/failures/
+          if-no-files-found: ignore

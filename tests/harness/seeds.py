@@ -21,7 +21,7 @@ def parse_master_seed(value: str) -> str:
     if v.startswith("0x"):
         v = v[2:]
     int(v, 16)  # validate
-    return v
+    return v.zfill(len(v) + len(v) % 2)  # derive() needs whole bytes
 
 
 def format_seed(master_hex: str) -> str:

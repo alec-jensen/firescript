@@ -39,6 +39,9 @@ class RunConfig:
     keep_artifacts: bool = False
     list_only: bool = False
     profile: str = "local"
+    fuzz_cases: int | None = None  # None = the fuzz kind's default
+    fuzz_time: float | None = None  # seconds; None = no time budget
+    fuzz_timeout: float = 30.0  # per compile before it counts as a hang
     verify_ir: bool = False  # TODO seam (spec sec.10.1); not yet a real compiler flag
 
     def apply_profile(self) -> None:
