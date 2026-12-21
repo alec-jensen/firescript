@@ -1786,6 +1786,7 @@ python firescript/main.py program.fire
 <li><code>-o &lt;path&gt;</code> — choose the output file</li>
 <li><code>-d</code> — debug output</li>
 <li><code>--check</code> — run checks only, without generating code</li>
+<li><code>--memcheck</code> — <code>[IMPLEMENTED]</code> build with memory checking: freed memory is filled with <code>0xDD</code> and never reused, and a double free exits with status 99 (leaks are not reported)</li>
 <li><code>--emit {ast,asm,obj,bin}</code> — choose the kind of output to generate</li>
 </ul>
 

@@ -1719,6 +1719,13 @@ described in <code>tests/TEST_MANIFEST.md</code>.</p>
 <p>Line coverage is a diagnostic here, not a goal; see the test philosophy in <code>CLAUDE.md</code>.</p>
 <h2 id="1-fuzzing">1. Fuzzing<a class="headerlink" href="#1-fuzzing" title="Permanent link">&para;</a></h2>
 <h3 id="11-harness-integration">1.1 Harness integration<a class="headerlink" href="#11-harness-integration" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>Status: <strong>[IMPLEMENTED]</strong> for the first target (lexer/parser/front end plus full compile,
+corpus mutation): <code>python tests/run.py kind:fuzz</code>, described in <code>tests/TEST_MANIFEST.md</code>, and
+<code>.github/workflows/fuzz_nightly.yml</code>. There is no smoke run in the CI profile yet, because
+known crashes are found within the first few hundred cases; add one once they are fixed.
+Grammar-generated programs and the other targets in 1.2 are <strong>[PLANNED]</strong>.</p>
+</blockquote>
 <ul>
 <li>A new <code>fuzz</code> test kind in <code>tests/harness/kinds/</code>, <strong>excluded from the default profile</strong> so
   <code>python tests/run.py</code> stays fast; included under <code>--profile full</code> and a scheduled (nightly) CI
@@ -1783,6 +1790,12 @@ described in <code>tests/TEST_MANIFEST.md</code>.</p>
 </tbody>
 </table>
 <h3 id="13-prerequisites">1.3 Prerequisites<a class="headerlink" href="#13-prerequisites" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>Status: <code>--memcheck</code> is <strong>[IMPLEMENTED]</strong> (poisoned, never-reused freed blocks; double free exits
+99; run tests are built with it). It catches double frees, and use-after-free only when the
+poison changes observable behavior. Leak detection and the allocation counter are still
+<strong>[PLANNED]</strong>.</p>
+</blockquote>
 <ul>
 <li>A runtime <strong>allocation counter</strong> (debug-only, behind a directive) so leaks and double frees are
   detectable at run time and not only by the static heap verifier.</li>

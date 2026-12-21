@@ -879,6 +879,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Patterns [IMPLEMENTED]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#borrowed-scrutinee-implemented" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Borrowed scrutinee [IMPLEMENTED]
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1717,6 +1734,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Patterns [IMPLEMENTED]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#borrowed-scrutinee-implemented" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Borrowed scrutinee [IMPLEMENTED]
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1877,7 +1911,22 @@ say hi
 <li><code>EnumName.Variant(field: local)</code> renames a binding: <code>Shape.Circle(radius: r) -&gt; ...</code>.</li>
 <li><code>_</code> is a wildcard that matches any remaining variant.</li>
 </ul>
-<p>Bindings are read-only borrows scoped to their arm.</p>
+<p>Bindings are read-only borrows scoped to their arm. A binding of a primitive field is a copy. Using another binding by value (assigning it, passing it on, returning it, or making it the arm's value) copies it.</p>
+<h3 id="borrowed-scrutinee-implemented">Borrowed scrutinee [IMPLEMENTED]<a class="headerlink" href="#borrowed-scrutinee-implemented" title="Permanent link">&para;</a></h3>
+<p>When the scrutinee is a variable, or a field or element reached from one, and an arm binds a non-primitive field, the arm may not change what it borrowed. Anywhere in that arm it is an error to:</p>
+<ul>
+<li>assign to the scrutinee or to anything that contains it (<code>m = ...</code>, <code>h.note = ...</code>, <code>h = ...</code>);</li>
+<li><code>move</code> that variable;</li>
+<li>call a <code>&amp;mut this</code> method on it (or on something that contains it), or pass it to a <code>&amp;mut</code> parameter;</li>
+<li>for a module-level variable, also: call anything that may access the variable, directly or through another function, or <code>yield</code>. Methods are matched by name, so a call is rejected if any method of that name may access it.</li>
+</ul>
+<p>The rule covers the whole arm, also statements after the binding's last use. Arms that bind nothing, or only primitive fields, are not restricted. To change the value, first leave the <code>match</code>, or copy what you need and match on the copy.</p>
+<pre><code class="language-firescript">match m {
+    Message.Say(text) -&gt; { m = Message.Quit; println(text); }  // error
+    _ -&gt; {}
+}
+</code></pre>
+<p>A temporary scrutinee (such as a call result) or <code>match move x</code> belongs to the <code>match</code> itself and is dropped when it ends.</p>
 <h2 id="expression-form-implemented">Expression Form [IMPLEMENTED]<a class="headerlink" href="#expression-form-implemented" title="Permanent link">&para;</a></h2>
 <p>When every arm body is a plain expression, <code>match</code> produces a value and can be used in a <code>return</code> or a variable initializer. All arms must produce the same type.</p>
 <pre><code class="language-firescript">import @firescript/std.io.println;
@@ -1920,6 +1969,14 @@ println(x as string);
 <tr>
 <td>Non-exhaustive match (no arm for a variant and no <code>_</code>)</td>
 <td><code>FS-SEM-0001</code></td>
+</tr>
+<tr>
+<td>Changing a scrutinee while an arm borrows it</td>
+<td><code>FS-SEM-0001</code></td>
+</tr>
+<tr>
+<td>Returning a move-only binding, or using it as an arm's value</td>
+<td><code>FS-VAL-0001</code></td>
 </tr>
 <tr>
 <td>Duplicate arm for the same variant</td>
