@@ -457,8 +457,7 @@ it as `@firescript/std.process.exit`.
 r[lib.exit.2]
 A call to `exit` ends the program immediately and does not return to its caller, from any depth of
 calls and loops. As for a [[fatal error]] ([[err.fatal.1]]), nothing is unwound: no `finally` block
-runs, nothing is [[drop|dropped]] (the module-level variables included, unlike the end of `main`
-in [[decl.main.4]]), and the call cannot be caught.
+runs, nothing is [[drop|dropped]], and the call cannot be caught.
 
 r[lib.exit.3]
 The program ends with `status` as its exit status; zero means success, as when `main` returns

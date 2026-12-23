@@ -85,8 +85,8 @@ decorator used by `Vec` today becomes derivable from field types.
 Decided 2026-11-19: a value is dropped at the **end of its scope** (reverse declaration order, on
 every early exit), not after its last use, so guard-style types (lock guards, timers) work. The
 compiler may still release the memory of hook-less values earlier as an unobservable optimization.
-Temporaries drop at the end of the full statement; module-level variables at normal program end in
-reverse declaration order; a trap terminates without running drops until exceptions exist (with
+Temporaries drop at the end of the full statement; module-level variables are constants and are not
+dropped (§5.8); a trap terminates without running drops until exceptions exist (with
 exceptions, unwinding runs them).
 
 ### 1.4 Internal predicates
@@ -180,13 +180,11 @@ recursive types (lists, trees) and owned polymorphic values are not expressible.
 - **References are transparent** (as in C++): there is no dereference operator; a reference used
   where a value is expected designates the referent, and assigning through a `&mut` assigns the
   referent.
-- **References into module-level variables.** A function may return a reference derived from a
-  constant module-level variable. Mutable module-level variables are a hole in function-local
-  exclusivity checking (another function can change the global while a reference into it is live),
-  so: while a reference into a non-constant module-level variable is live (a reference passed to a
-  call, including a receiver, is live during the call), the program may not call a function that
-  may access that variable (it names it, or may call something that does; an interface or base
-  class call may reach any implementation). fsc is whole-program, so it can check this.
+- **No mutable module-level state** (decided 2026-12-23, Level FS-61; replaces the 2026-11-20 rule that
+  traced which functions "may access" a global). A mutable global can change under a live reference, and
+  tracing calls made legality depend on function bodies. Module-level variables are constants (§5.8), so
+  nothing can change behind a reference that a function received. A function may return a reference to a
+  constant.
 - **`&x`** creates a shared reference explicitly; it is optional where a shared borrow is implicit
   and required to make an inferred generic type argument a reference (`g(&d)`). `&mut x` remains
   required for mutable borrows.
@@ -327,7 +325,7 @@ are not dynamically `Object`s.
   in reverse order and the class's own drop hook does not run.
 - **Static methods and static fields** are both supported (`static fn`, `static` fields), with the
   usual visibility modifiers and `const`/`final`. Static fields are variables with class scope: they
-  follow the same initialization, drop, and "may access" rules as module-level variables. A static
+  are constants, like module-level variables (§5.8). A static
   field exists once for the whole class, shared by every instantiation of a generic class, so static
   members cannot use the class's type parameters.
 
@@ -386,16 +384,16 @@ once), not in what it can do.
 
 ### 5.8 Module-level variables and the program entry point (decided 2026-11-20)
 
-- A module-level variable is `name: T = init;` with a required initializer; mutable by default, or
-  `final` / `const`; private to its module unless exported. A `const` initializer may be any
-  expression (fixed-array sizes need a compile-time constant, defined with the types chapter).
-- **Initialization order**: the depth-first postorder of the import graph from the entry module
-  (**import cycles are allowed**: an edge back to a module already in progress is skipped), source
-  order within a module, all before `main`.
-  An initializer must not read a variable initialized later, directly or through a call that may
-  access it (the "may access" rule of §2.5), so a cycle can never produce an uninitialized read.
-  Module-level variables are dropped at program end in the reverse of initialization order. Cyclic
-  package dependencies (kiln) are a separate matter, expected to be forbidden.
+- **A module-level variable is a constant**: `const name: T = init;`, where `init` is a constant
+  expression evaluated at compile time; private to its module unless exported. Static fields follow the
+  same rule. Decided 2026-12-23 (Level FS-61), replacing mutable module-level variables and their
+  initialization order. The owner's reason: mutable globals are bad practice, and configuration constants
+  are the one real use. Shared state is created in `main` and passed down.
+- Consequences: no code runs before `main`, nothing is dropped after it, declaration order does not matter,
+  and **import cycles are allowed** without any initialization rule. A constant may not depend on itself.
+  Cyclic package dependencies (kiln) are a separate matter, expected to be forbidden.
+- Given up for now, addable later: constants of a class type (needs constructors run at compile time) and
+  collections built at startup.
 - **There is no script mode.** The entry point is always `fn main() -> void` in the entry module, with
   no arguments (command-line arguments are a library concern, `std.cli.args`). Top-level statements
   are never allowed in any module: only declarations and variable initializers. Supersedes today's
@@ -794,7 +792,7 @@ Decided 2026-11-20 (spec chapter 4, batch 1).
   branches convert to a common type, using the expected type.
 - **Chained comparison** for the ordering operators only: `0 <= i < n` means `0 <= i && i < n` with `i`
   evaluated once. Not for `==` or `!=`.
-- **Constant expressions**: literals; operators and parentheses on constant expressions; `const`
+- **Constant expressions**: literals; array literals and enum variants made of constant expressions; operators and parentheses on constant expressions; `const`
   variables whose initializers are constant expressions; `.length()` of a fixed-size array. They are
   evaluated at compile time with the usual semantics (overflow or division by zero is a compile
   error). Needed for array sizes, constant indices, and constant overflow checks.

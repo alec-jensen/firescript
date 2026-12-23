@@ -9,6 +9,10 @@ a code belongs to exactly one rule, and codes are never reused or renumbered (re
 recycle). Areas follow the chapters, not the compiler's phases. `FSC-*` codes are compiler-internal
 (internal errors, platform limits, directives) and never appear in the spec.
 
+Retired, never to be reused: codes FS-VAL-0005, FS-VAL-0024 and FS-DECL-0049, and rules value.ref.3,
+value.excl.6, value.excl.7, value.drop.10 and decl.init.1 to decl.init.3 (module-level variables became
+constants, 2026-12-23).
+
 areas: LEX, SYN, TYPE, EXPR, STMT, DECL, VAL, ERR, MOD, COMP, LIB
 
 ## Terms

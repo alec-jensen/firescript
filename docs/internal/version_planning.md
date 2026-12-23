@@ -1325,6 +1325,8 @@ writing them twice.
 | Inline class layout (classes are values, not implicit heap pointers) | Required by value semantics and by the performance goal. |
 | `&T` / `&mut T` as real reference types with exclusive `&mut`, returnable (`held` for a reference the object only holds) and storable in classes and collections | Memory safety without runtime checks or lifetime annotations (decided 2026-12-23, Level FS-59; design document §2.2, §2.3). `ArrayList.get` and `list[i]` then give the element itself, not a copy. |
 | `const` enforcement: binding const, transitive const through `&T`, const fields | `const` is currently parsed but not enforced. |
+| Constant expressions evaluated at compile time, for module-level constants, static fields and array sizes | Decided 2026-12-23 (Level FS-61, work in FS-86). Today a module-level `const` takes only a literal (a `string` one runs at startup), and `int32[N]` does not parse. |
+| Module-level variables and static fields must be `const` | No mutable global state, no initialization order (design document §5.8). Comes after `main` becomes mandatory: nearly every test and example is a script whose variables are module-level today. |
 | `private` / `protected` / `public` on class members | Encapsulation; no member visibility exists today. |
 | Removal of `copyable class`, `CopyableOption`/`CopyableResult`/`CopyablePair`, and the planned `Owned`/`Copyable` generic constraints | One kind of value; no duplicated stdlib types. |
 

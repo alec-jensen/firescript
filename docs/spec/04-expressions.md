@@ -101,15 +101,18 @@ big: int64 = 3000000000;  // the literal is an int64
 #### Static semantics
 
 r[expr.const.1]
-A constant expression is a literal; an operator or a parenthesis applied to constant expressions; a
-`const` variable whose initializer is a constant expression; or `.length()` of an array of a fixed
-size. It is evaluated at compile time, with the semantics of this chapter.
+A constant expression is a literal; an operator or a parenthesis applied to constant expressions; an
+array literal whose elements are constant expressions; an enum variant whose payload, if any, consists of
+constant expressions; a `const` variable whose initializer is a constant expression; or `.length()` of an
+array of a fixed size. It is evaluated at compile time, with the semantics of this chapter.
 
 #### Notes
 
-A constant expression is needed where the language requires one, such as the size of an array type
-([[type.arr.5]]). A `const` variable whose initializer is not a constant expression is still valid
-but cannot be used there.
+A constant expression is needed where the language requires one: the size of an array type
+([[type.arr.5]]) and the initializer of a module-level variable or static field ([[decl.var.3]]). A local
+`const` variable whose initializer is not a constant expression is still valid but cannot be used there.
+
+A constant is a value, not a piece of text: `SIZE * 2` with `const SIZE: int32 = 2 + 3;` is 10.
 
 ## 4.3 Names, members, and calls
 

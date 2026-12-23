@@ -389,10 +389,6 @@ r[value.drop.9]
 A temporary that is not [[move|moved]] anywhere is [[drop|dropped]] at the end of the full statement
 that created it.
 
-r[value.drop.10]
-Module-level variables are [[drop|dropped]] at normal program end, in the reverse of their
-initialization order ([[decl.init.1]]).
-
 r[value.drop.11]
 Leaving a scope because an [[exception]] propagates [[drop|drops]] its [[binding|bindings]] in the same
 order as an early exit ([[value.drop.5]]).
@@ -460,14 +456,6 @@ accumulate(total, items);
 accumulate(&mut total, items);
 ```
 
-r[value.ref.3]
-A [[reference-carrying]] [[value]] MUST NOT be stored in a module-level variable (FS-VAL-0005).
-
-```firescript invalid FS-VAL-0005
-s: string = "x";
-r: &string = s;
-```
-
 r[value.ref.7]
 A [[reference]], including one held by a [[reference-carrying]] [[value]], MUST NOT be [[live]] after the
 [[value]] it refers to has been [[drop|dropped]] (FS-VAL-0017).
@@ -483,7 +471,7 @@ println(o.isSome());
 
 r[value.ref.4]
 A function MAY return a [[reference-carrying]] [[value]] only if it is derived from [[reference-carrying]]
-parameters, from `this`, or from a constant module-level variable; otherwise it MUST be rejected
+parameters, from `this`, or from a module-level variable; otherwise it MUST be rejected
 (FS-VAL-0006).
 
 ```firescript invalid FS-VAL-0006
@@ -494,8 +482,8 @@ fn bad() -> &Point {
 ```
 
 ```firescript valid
-const DEFAULTS: Config = Config(1);
-fn defaults() -> &Config { return DEFAULTS; }
+const PRIMES: int32[] = [2, 3, 5, 7];
+fn primes() -> &int32[] { return PRIMES; }
 ```
 
 r[value.ref.12]
@@ -650,21 +638,6 @@ d.title = "b";
 println(r.title);
 ```
 
-r[value.excl.6]
-While a [[reference]] into a module-level variable that is not constant is [[live]], the program MUST NOT
-call a function that may access that variable (FS-VAL-0024). A [[reference]] passed to a call, as an
-argument or as the receiver, is [[live]] during the call.
-
-```firescript invalid FS-VAL-0024
-names: string[] = ["a", "b"];
-fn rename() { names[0] = "z"; }
-fn f() {
-    first: &string = names[0];
-    rename();
-    println(first);
-}
-```
-
 #### Static semantics
 
 r[value.excl.8]
@@ -711,9 +684,8 @@ r[value.excl.4]
 A [[reference-carrying]] [[value]] whose type has a [[drop hook]], directly or through a field, is
 [[live]] until it is [[drop|dropped]].
 
-r[value.excl.7]
-A function may access a module-level variable if its body names the variable, or if it may call a
-function that may access it. A call through an interface or a base class may call any implementation.
+r[value.excl.11]
+A [[reference]] passed to a call, as an argument or as the receiver, is [[live]] during the call.
 
 ## 7.5 Final and const
 

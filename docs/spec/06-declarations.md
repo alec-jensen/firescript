@@ -391,7 +391,8 @@ class Person {
 #### Syntax
 
 r[decl.static.1]
-A static field or method is declared with the `static` modifier and is accessed as `ClassName.name`.
+A static field or method is declared with the `static` modifier and is accessed as `ClassName.name`. A
+static field is declared `const` ([[decl.var.3]]).
 
 #### Legality
 
@@ -942,12 +943,12 @@ The syntax of a lambda and what it may capture are in chapter 4 ([[expr.lam.1]],
 #### Syntax
 
 r[decl.var.1]
-A module-level variable is declared as `name: Type = initializer;`, optionally with `final` or
-`const`.
+A module-level variable is declared as `const name: Type = initializer;`.
 
 ```firescript valid
-const MAX: int32 = 100;
-counter: int32 = 0;
+const TIMEOUT_MS: int32 = 30 * 1000;
+const HOST: string = "localhost";
+const PRIMES: int32[] = [2, 3, 5, 7];
 ```
 
 #### Static semantics
@@ -957,32 +958,32 @@ A module-level variable is private to its [[module]] unless it is exported (chap
 
 #### Legality
 
-### Initialization
+r[decl.var.3]
+A module-level variable and a static field MUST be `const` and MUST be initialized with a constant
+expression ([[expr.const.1]]) (FS-DECL-0054).
 
-#### Static semantics
-
-r[decl.init.1]
-Module-level variables are initialized in the depth-first postorder of the import graph starting at the
-entry [[module]], skipping an edge to a [[module]] whose initialization is already in progress, and
-in source order within a [[module]]. The static fields of a class are initialized, in declaration
-order, at the position of the class in its [[module]].
-
-#### Legality
-
-r[decl.init.2]
-An initializer MUST NOT read a module-level or static variable that is initialized later, whether
-directly or through a call that may access it ([[value.excl.7]]) (FS-DECL-0049).
-
-```firescript invalid FS-DECL-0049
-a: int32 = b + 1;
-b: int32 = 2;
+```firescript invalid FS-DECL-0054
+counter: int32 = 0;
 ```
 
-#### Dynamic semantics
+```firescript invalid FS-DECL-0054
+const START: int64 = currentTime();
+```
 
-r[decl.init.3]
-All module-level and static variables are initialized, in the order of [[decl.init.1]], before the
-entry point runs.
+r[decl.var.4]
+The initializer of a module-level variable or static field MUST NOT depend on the variable itself, directly
+or through other constants (FS-DECL-0055). Otherwise the order of declarations, and of modules, does not matter.
+
+```firescript invalid FS-DECL-0055
+const A: int32 = B + 1;
+const B: int32 = A + 1;
+```
+
+#### Notes
+
+A program has no global state that can change: what several functions share is created in `main`, or
+below it, and passed to them. So no call can change something behind a [[reference]], no code runs before
+`main`, and nothing is left to clean up after it.
 
 ### The entry point
 
@@ -1008,7 +1009,7 @@ fn main(n: int32) -> void { }
 ```
 
 r[decl.main.3]
-Only declarations and variable initializers MAY appear at the top level of a [[module]]; a statement
+Only declarations MAY appear at the top level of a [[module]]; a statement
 MUST NOT (FS-DECL-0051).
 
 ```firescript invalid FS-DECL-0051
@@ -1019,8 +1020,7 @@ fn main() -> void { }
 #### Dynamic semantics
 
 r[decl.main.4]
-A program runs by initializing its variables ([[decl.init.3]]) and then calling `main`. When `main`
-returns, the module-level variables are [[drop|dropped]] ([[value.drop.10]]) and the program ends with
+A program runs by calling `main`. Nothing runs before it. When `main` returns, the program ends with
 status zero.
 
 #### Notes
