@@ -1997,7 +1997,8 @@ The core contract consists of the items this chapter lists. Every other library 
 <code>HashMap</code>, <code>StringBuilder</code>, the file system, input and output, regular expressions, <code>std.math</code>, and the
 standard ranges, is outside this specification.</p>
 <p>r[lib.scope.2]
-Every name of the core contract is in scope in every [[module]] without an import. This includes the
+Every name of the core contract except <code>exit</code> ([[lib.exit.1]]) is in scope in every [[module]] without an
+import. This includes the
 variants of <code>Option</code> and <code>Result</code>, which are in scope unqualified as <code>Some</code>, <code>None</code>, <code>Ok</code>, and <code>Err</code>.</p>
 <p>r[lib.scope.3]
 The core contract has the path <code>@firescript/core</code>, so that a core item may be named explicitly, as in
@@ -2053,13 +2054,13 @@ println(shape.toString());   // Shape.Circle(radius=2.0)
 <h3 id="equality-hashing-and-ordering">Equality, hashing, and ordering<a class="headerlink" href="#equality-hashing-and-ordering" title="Permanent link">&para;</a></h3>
 <h4 id="static-semantics_2">Static semantics<a class="headerlink" href="#static-semantics_2" title="Permanent link">&para;</a></h4>
 <p>r[lib.eq.1]
-<code>Equatable</code> declares <code>fn equals(&amp;this, &amp;other: Self) -&gt; bool</code>. It provides <code>==</code>, and <code>a != b</code> is <code>!a.equals(b)</code>.
+<code>Equatable</code> declares <code>fn equals(&amp;this, other: &amp;Self) -&gt; bool</code>. It provides <code>==</code>, and <code>a != b</code> is <code>!a.equals(b)</code>.
 Equality is symmetric and transitive, and reflexive except for a floating-point NaN.</p>
 <p>r[lib.eq.2]
 <code>Hashable from Equatable</code> declares <code>fn hash(&amp;this) -&gt; int64</code>. Equal [[value|values]] have equal hashes. A
 hash is a function of the [[value]] alone: it does not differ between runs or between programs.</p>
 <p>r[lib.eq.3]
-<code>Comparable from Equatable</code> declares <code>fn compare(&amp;this, &amp;other: Self) -&gt; int32</code>, which is negative,
+<code>Comparable from Equatable</code> declares <code>fn compare(&amp;this, other: &amp;Self) -&gt; int32</code>, which is negative,
 zero, or positive as <code>this</code> is less than, equal to, or greater than <code>other</code>. It provides <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, and
 <code>&gt;=</code>, and its order is total. The floating-point types order by the IEEE 754 total order, so that inside
 generic code a NaN sorts after every other number, while <code>&lt;</code> on a concrete floating-point type follows
@@ -2067,7 +2068,7 @@ generic code a NaN sorts after every other number, while <code>&lt;</code> on a 
 <h3 id="numbers">Numbers<a class="headerlink" href="#numbers" title="Permanent link">&para;</a></h3>
 <h4 id="static-semantics_3">Static semantics<a class="headerlink" href="#static-semantics_3" title="Permanent link">&para;</a></h4>
 <p>r[lib.num.1]
-<code>Number</code> declares <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, and <code>rem</code>, each <code>fn name(&amp;this, &amp;other: Self) -&gt; Self</code>, and the
+<code>Number</code> declares <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, and <code>rem</code>, each <code>fn name(&amp;this, other: &amp;Self) -&gt; Self</code>, and the
 conversions of section 11.7. <code>Signed from Number</code> declares <code>neg(&amp;this) -&gt; Self</code> and <code>abs(&amp;this) -&gt; Self</code>.
 <code>Integer from Number</code> declares <code>pow</code>, <code>bitAnd</code>, <code>bitOr</code>, <code>bitXor</code>, <code>bitNot</code>, <code>shl</code>, and <code>shr</code>, and the
 integer operations of section 11.7. <code>Float from Signed</code> declares the floating-point operations of
@@ -2284,7 +2285,7 @@ and `saturatingPow`, which return the nearest representable [[value]]; and `chec
 `Result&lt;Self, DivisionError&gt;`.
 
 r[lib.int.2]
-Each integer type has `floorDiv(&amp;this, &amp;other: Self) -&gt; Self` and `floorMod(&amp;this, &amp;other: Self) -&gt; Self`,
+Each integer type has `floorDiv(&amp;this, other: &amp;Self) -&gt; Self` and `floorMod(&amp;this, other: &amp;Self) -&gt; Self`,
 which round the quotient toward negative infinity, and `abs`, `min`, `max`, and `clamp`.
 
 r[lib.int.3]
@@ -2296,7 +2297,7 @@ throw as `/` and `%` do ([[err.op.5]]).
 #### Static semantics
 
 r[lib.float.1]
-Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&amp;this, &amp;b: Self, &amp;c: Self) -&gt;
+Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&amp;this, b: &amp;Self, c: &amp;Self) -&gt;
 Self`, which computes `this * b + c` with one rounding; `floor`, `ceil`, `round` (ties away from zero),
 and `trunc`; `isNaN`, `isInfinite`, and `isFinite`; and `abs`, `min`, `max`, and `clamp`. The remaining
 mathematical functions are outside the core.
@@ -2362,20 +2363,15 @@ println(f"{255:x}");       // ff</p>
 #### Static semantics
 
 r[lib.exit.1]
-The function `exit(status: int32) -&gt; void` ends the program ([[lib.exit.2]]). Its result type is
-`void`; a call to it is an ordinary call statement.
-
-**TBD:** whether `exit` is a core item, in scope in every [[module]] without an import
-([[lib.scope.2]]), or a function of a standard-library module outside this specification. fsc provides
-it as `@firescript/std.process.exit`.
+The function `exit(status: int32) -&gt; never` ends the program ([[lib.exit.2]]). It is not in scope without an
+import: it is imported as `@firescript/std.process.exit`.
 
 #### Dynamic semantics
 
 r[lib.exit.2]
 A call to `exit` ends the program immediately and does not return to its caller, from any depth of
 calls and loops. As for a [[fatal error]] ([[err.fatal.1]]), nothing is unwound: no `finally` block
-runs, nothing is [[drop|dropped]] (the module-level variables included, unlike the end of `main`
-in [[decl.main.4]]), and the call cannot be caught.
+runs, nothing is [[drop|dropped]], and the call cannot be caught.
 
 r[lib.exit.3]
 The program ends with `status` as its exit status; zero means success, as when `main` returns
@@ -2393,9 +2389,8 @@ fn findAnswer(values: int32[]) -&gt; void {
 }
 </code></pre>
 <h4 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h4>
-<p>Because <code>exit</code> returns <code>void</code>, the compiler does not know that the code after a call is unreachable.
-<strong>TBD:</strong> whether a call to <code>exit</code> ends control flow for the missing-return check
-([[decl.fn.3]]), which needs a type for a function that never returns.</p>
+<p>Because <code>exit</code> returns <code>never</code>, a function that ends with a call to it needs no <code>return</code> after it
+([[decl.fn.3]]).</p>
 <h2 id="1110-pair">11.10 Pair<a class="headerlink" href="#1110-pair" title="Permanent link">&para;</a></h2>
 <h4 id="static-semantics_9">Static semantics<a class="headerlink" href="#static-semantics_9" title="Permanent link">&para;</a></h4>
 <p>r[lib.pair.1]

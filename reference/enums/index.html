@@ -1876,7 +1876,7 @@
     Point
 }
 </code></pre>
-<p>A single enum can mix tag-only variants (<code>Point</code>) and payload variants. Payload fields may be any type, including owned types such as <code>string</code>, classes, and other enums.</p>
+<p>A single enum can mix tag-only variants (<code>Point</code>) and payload variants. Payload fields may be any type, including <code>string</code>, classes, and other enums.</p>
 <h2 id="constructing-values-implemented">Constructing Values [IMPLEMENTED]<a class="headerlink" href="#constructing-values-implemented" title="Permanent link">&para;</a></h2>
 <p>Variants are constructed with <code>EnumName.Variant</code> (tag-only) or <code>EnumName.Variant(args...)</code> (with a payload). Arguments are positional, in declaration order, and must match the variant's field count and types.</p>
 <pre><code class="language-firescript">import @firescript/std.io.println;
@@ -1894,7 +1894,7 @@ a = Message.Say(&quot;again&quot;);
 </code></pre>
 <p>Passing the wrong number of arguments (<code>Shape.Circle(3.0, 4.0)</code>, <code>Shape.Point(1)</code>) is a compile error (<code>FS-PARSE-0012</code>).</p>
 <h2 id="ownership-implemented">Ownership [IMPLEMENTED]<a class="headerlink" href="#ownership-implemented" title="Permanent link">&para;</a></h2>
-<p>Enums are heap-allocated and always need cleanup (whatever their payloads). Passing a named enum value to a function or into another variant's payload copies it (<code>move x</code> hands it over), and the value is dropped when its owner goes out of scope. Only the active variant's owned fields are dropped. Reassigning a variable drops its previous value first, even when the old and new variants have different payload shapes. Enums can be used as class fields.</p>
+<p>Enums are heap-allocated and always need cleanup (whatever their payloads). Passing a named enum value to a function or into another variant's payload copies it (<code>move x</code> hands it over), and the value is dropped when its owner goes out of scope. Only the active variant's fields are dropped. Reassigning a variable drops its previous value first, even when the old and new variants have different payload shapes. Enums can be used as class fields.</p>
 <h2 id="reading-payloads">Reading Payloads<a class="headerlink" href="#reading-payloads" title="Permanent link">&para;</a></h2>
 <p>The only way to read a payload is a <a href="../match/"><code>match</code></a> arm, which binds the fields as read-only borrows.</p>
 <h2 id="generic-enums-planned">Generic Enums [PLANNED]<a class="headerlink" href="#generic-enums-planned" title="Permanent link">&para;</a></h2>

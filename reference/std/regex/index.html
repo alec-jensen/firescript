@@ -2137,11 +2137,11 @@ println(replace(&quot;(\\w+)@(\\w+)&quot;, &quot;me@host&quot;, &quot;$2:$1&quot
 <p>Finds the leftmost match starting at or after <code>start_pos</code> (a negative <code>start_pos</code> is treated as 0). The result is always a <code>Match</code>; check <code>found()</code> to see whether anything matched. An invalid pattern never matches.</p>
 <h3 id="fn-find_allpattern-string-text-string-arraylistmatch-implemented"><code>fn find_all(pattern: string, text: string) -&gt; ArrayList&lt;Match&gt;</code> [IMPLEMENTED]<a class="headerlink" href="#fn-find_allpattern-string-text-string-arraylistmatch-implemented" title="Permanent link">&para;</a></h3>
 <p>Returns every non-overlapping match, left to right. An empty match advances the scan by one character, so the scan always terminates (<code>find_all("x*", "abc")</code> yields four empty matches, at 0, 1, 2 and 3). An invalid pattern yields an empty list.</p>
-<p><code>ArrayList&lt;Match&gt;</code> holds an Owned element type, so read it with <code>removeLast()</code> rather than <code>get()</code> (see <a href="../collections/">Collections</a>). <code>removeLast()</code> returns the <em>last</em> match first:</p>
+<p><code>get(i)</code> returns a copy of a match (see <a href="../collections/">Collections</a>):</p>
 <pre><code class="language-firescript">all: ArrayList&lt;Match&gt; = find_all(&quot;\\d+&quot;, &quot;a1b22c333&quot;);
-while (all.size() &gt; 0) {
-    m: Match = all.removeLast();
-    println(m.group(0));   // 333, then 22, then 1
+for (i: int32 = 0; i &lt; all.size(); i++) {
+    m: Match = all.get(i);
+    println(m.group(0));   // 1, then 22, then 333
 }
 </code></pre>
 <h3 id="fn-replacepattern-string-text-string-replacement-string-string-implemented"><code>fn replace(pattern: string, text: string, replacement: string) -&gt; string</code> [IMPLEMENTED]<a class="headerlink" href="#fn-replacepattern-string-text-string-replacement-string-string-implemented" title="Permanent link">&para;</a></h3>

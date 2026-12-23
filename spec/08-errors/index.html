@@ -1670,43 +1670,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#dynamic-semantics_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dynamic semantics
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#84-failure-as-a-result" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        8.4 Failure as a result
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="8.4 Failure as a result">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#static-semantics_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
       
     </span>
   </a>
@@ -1721,6 +1699,11 @@
       
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -1956,37 +1939,115 @@ x: int8 = 100 + 100;
 </code></pre>
 <p>r[err.op.3]
 A constant index into a fixed-size array MUST be within the bounds of the array (FS-ERR-0007).</p>
-<p><code>firescript invalid FS-ERR-0007
+<p>```firescript invalid FS-ERR-0007
 a: int32[3] = [1, 2, 3];
-x: int32 = a[5];</code></p>
-<h4 id="dynamic-semantics_1">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_1" title="Permanent link">&para;</a></h4>
-<p>r[err.op.4]
-An integer operation whose result is not representable throws <code>OverflowException</code>. The operations
-are <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>**</code>, unary <code>-</code>, <code>++</code>, and <code>--</code>, including division of the minimum
-[[value]] of a type by <code>-1</code>.</p>
-<p>r[err.op.5]
-Division or remainder by zero throws <code>DivisionByZeroException</code>.</p>
-<p>r[err.op.6]
-Indexing outside the bounds of an array or a string, or a slice whose <code>start</code> or <code>stop</code> is outside them
-(chapter 3), throws <code>IndexOutOfBoundsException</code>.</p>
-<p>r[err.op.7]
-Converting <code>NaN</code>, an infinity, or an out-of-range floating-point number to an integer throws
-<code>InvalidConversionException</code>.</p>
-<p>r[err.op.8]
-An operation that throws does not modify its destination.</p>
-<p>r[err.op.9]
-A slice with a <code>step</code> of zero throws <code>InvalidArgumentException</code>.</p>
-<h2 id="84-failure-as-a-result">8.4 Failure as a result<a class="headerlink" href="#84-failure-as-a-result" title="Permanent link">&para;</a></h2>
+x: int32 = a[5];</p>
+<pre><code>
+#### Dynamic semantics
+
+r[err.op.4]
+An integer operation whose result is not representable throws `OverflowException`. The operations
+are `+`, `-`, `*`, `/`, `%`, `**`, unary `-`, `++`, and `--`, including division of the minimum
+[[value]] of a type by `-1`.
+
+r[err.op.5]
+Division or remainder by zero throws `DivisionByZeroException`.
+
+r[err.op.6]
+Indexing outside the bounds of an array or a string, or a slice whose `start` or `stop` is outside them
+(chapter 3), throws `IndexOutOfBoundsException`.
+
+r[err.op.7]
+Converting `NaN`, an infinity, or an out-of-range floating-point number to an integer throws
+`InvalidConversionException`.
+
+r[err.op.8]
+An operation that throws does not modify its destination.
+
+r[err.op.9]
+A slice with a `step` of zero throws `InvalidArgumentException`.
+
+## 8.4 Failure as a result
+
+#### Static semantics
+
+r[err.res.1]
+`Result` and `Option` are ordinary generic enums of the core library (chapter 11). The only special
+syntax for them is the propagation operator `?`.
+
+### Propagation
+
+#### Syntax
+
+r[err.prop.1]
+`expression?` is the propagation operator. It is a postfix operator ([[expr.prec.1]]).
+
+```firescript valid
+fn loadPort(path: &amp;string) -&gt; Result&lt;int32, ParseException&gt; {
+    text: string = readConfig(path)?;
+    return Int32.parse(text);
+}
+</code></pre>
 <h4 id="static-semantics_2">Static semantics<a class="headerlink" href="#static-semantics_2" title="Permanent link">&para;</a></h4>
-<p>r[err.res.1]
-<code>Result</code> and <code>Option</code> are ordinary generic enums of the core library (chapter 11). The language has
-no special syntax for them.</p>
+<p>r[err.prop.2]
+<code>e?</code>, where <code>e</code> has type <code>Result&lt;T, E&gt;</code> or <code>Option&lt;T&gt;</code>, has type <code>T</code>.</p>
+<p>r[err.prop.3]
+An error of type <code>E</code> is passed on unchanged to a function whose error type is <code>E</code>. If the error type of the
+function is <code>Box&lt;B&gt;</code> and a <code>Box&lt;B&gt;</code> can be made from an <code>E</code> ([[lib.box.1]]), the error is boxed.</p>
+<p>```firescript valid
+fn load(path: &amp;string) -&gt; Result<int32, Box\<Exception>> {
+    return Ok(Int32.parse(readConfig(path)?)?);   // the two errors may be of different classes
+}</p>
+<pre><code>
+#### Legality
+
+r[err.prop.4]
+The operand of `?` MUST be a `Result` or an `Option` (FS-ERR-0008).
+
+```firescript invalid FS-ERR-0008
+n: int32 = 5;
+m: int32 = n?;
+</code></pre>
+<p>r[err.prop.5]
+<code>?</code> on a <code>Result</code> MUST be used in a function or lambda that returns a <code>Result</code> whose error type accepts the
+error ([[err.prop.3]]), and <code>?</code> on an <code>Option</code> in one that returns an <code>Option</code> (FS-ERR-0009).</p>
+<p>```firescript invalid FS-ERR-0009
+fn main() -&gt; void {
+    n: int32 = Int32.parse("42")?;
+}</p>
+<pre><code>
+r[err.prop.6]
+`?` MUST NOT be used in a `finally` block (FS-ERR-0010).
+
+```firescript invalid FS-ERR-0010
+fn f() -&gt; Result&lt;int32, ParseException&gt; {
+    try {
+        g();
+    } finally {
+        n: int32 = Int32.parse(&quot;1&quot;)?;
+    }
+    return Ok(0);
+}
+</code></pre>
+<h4 id="dynamic-semantics_1">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[err.prop.7]
+<code>e?</code> evaluates <code>e</code>. If the result is <code>Ok(value)</code> or <code>Some(value)</code>, the [[value]] of <code>e?</code> is <code>value</code>.
+Otherwise the enclosing function or lambda returns at once, with <code>Err(error)</code> or <code>None</code>, as a <code>return</code>
+statement would: scopes are left as for an early exit, and <code>finally</code> blocks run.</p>
+<p>r[err.prop.8]
+The rest of the expression that contains <code>e?</code> is not evaluated when <code>e?</code> returns. Temporaries it has already
+made are [[drop|dropped]].</p>
+<p>r[err.prop.9]
+<code>?</code> throws nothing, and a <code>catch</code> clause does not handle what it returns.</p>
 <h4 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h4>
+<p>Neither a <code>try</code> statement nor <code>?</code> is ever required. Most code signals failure with a <code>Result</code> or an
+<code>Option</code>; <code>catch</code> is for the places that must survive a failed operation, such as a server that drops one
+request and serves the next.</p>
 <p>By convention, a function that can fail returns <code>Result&lt;T, E&gt;</code>, or <code>Option&lt;T&gt;</code> when there is no error
 to report, and a function that cannot fail returns a plain value. The error type <code>E</code> of a <code>Result</code>
 is an ordinary type; the exception hierarchy may be used to classify errors carried in a <code>Result</code>,
-but such an error is a value that is returned, not something that is thrown. A propagation operator
-and an optional-chaining operator are not part of this draft. <code>Option</code> replaces <code>null</code> and <code>T?</code>
+but such an error is a value that is returned, not something that is thrown. An optional-chaining
+operator is not part of this draft. <code>Option</code> replaces <code>null</code> and <code>T?</code>
 (chapter 3).</p>
 <h2 id="85-fatal-errors-and-uncaught-exceptions">8.5 Fatal errors and uncaught exceptions<a class="headerlink" href="#85-fatal-errors-and-uncaught-exceptions" title="Permanent link">&para;</a></h2>
 <h4 id="dynamic-semantics_2">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_2" title="Permanent link">&para;</a></h4>

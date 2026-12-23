@@ -1802,33 +1802,55 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#310-generics" class="md-nav__link">
+  <a href="#39-references-and-unsized-arrays" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3.10 Generics
+        3.9 References and unsized arrays
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="3.10 Generics">
+    <nav class="md-nav" aria-label="3.9 References and unsized arrays">
       <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#syntax_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Syntax
-      
-    </span>
-  </a>
-  
-</li>
         
           <li class="md-nav__item">
   <a href="#static-semantics_4" class="md-nav__link">
@@ -1842,7 +1864,107 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#legality_4" class="md-nav__link">
+  <a href="#legality_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#311-function-types-void-never-and-absence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.11 Function types, void, never, and absence
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.11 Function types, void, never, and absence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#syntax_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#312-implicit-conversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.12 Implicit conversions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.12 Implicit conversions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynamic-semantics_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         Legality
@@ -2148,198 +2270,199 @@ A slice of a `string` has type `&amp;string`. A slice of an array of `T` has typ
 and it is [[reference-carrying]].
 
 r[type.slice.3]
-A slice used where a [[value]] is expected is [[copy|copied]], so the result does not share storage with
-`x`.
+A slice of a `string` used where a [[value]] is expected is [[copy|copied]], so the result does not share
+storage with `x`. A slice of an array is copied with `copy()` ([[value.copy.19]]).
 
-#### Dynamic semantics
-
-r[type.slice.4]
-Let `n` be the length of `x`. An omitted `step` is 1. A negative `start` or `stop` designates the
-position `start + n` or `stop + n`.
-
-r[type.slice.5]
-If `step` is positive, an omitted `start` is 0 and an omitted `stop` is `n`; an explicit `start` and
-`stop` must each be from 0 to `n`. The slice selects the positions `start`, `start + step`, `start +
-2*step`, and so on, while they are less than `stop`.
-
-r[type.slice.6]
-If `step` is negative, an omitted `start` is `n - 1` and an omitted `stop` is the position before 0; an
-explicit `start` and `stop` must each be from 0 to `n - 1`. The slice selects the positions `start`,
-`start + step`, and so on, while they are greater than `stop`.
-
-r[type.slice.7]
-A `start` or `stop` that violates [[type.slice.5]] or [[type.slice.6]] throws ([[err.op.6]]), and a
-`step` of zero throws ([[err.op.9]]).
-
-#### Legality
-
-r[type.slice.8]
-A constant `step` of zero MUST be rejected at compile time (FS-TYPE-0009).
-
-```firescript invalid FS-TYPE-0009
-s: string = &quot;hello&quot;;
-t: string = s[::0];
+```firescript valid
+xs: int32[] = [1, 2, 3, 4];
+middle: int32[] = xs[1:3].copy();
 </code></pre>
-<p>r[type.slice.9]
-A slice MUST NOT be assigned to (FS-TYPE-0010).</p>
-<p>```firescript invalid FS-TYPE-0010
-a: int32[4] = [1, 2, 3, 4];
-a[1:3] = [9, 9];</p>
+<h4 id="dynamic-semantics_1">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_1" title="Permanent link">&para;</a></h4>
+<p>r[type.slice.4]
+Let <code>n</code> be the length of <code>x</code>. An omitted <code>step</code> is 1. A negative <code>start</code> or <code>stop</code> designates the
+position <code>start + n</code> or <code>stop + n</code>.</p>
+<p>r[type.slice.5]
+If <code>step</code> is positive, an omitted <code>start</code> is 0 and an omitted <code>stop</code> is <code>n</code>; an explicit <code>start</code> and
+<code>stop</code> must each be from 0 to <code>n</code>. The slice selects the positions <code>start</code>, <code>start + step</code>, <code>start +
+2*step</code>, and so on, while they are less than <code>stop</code>.</p>
+<p>r[type.slice.6]
+If <code>step</code> is negative, an omitted <code>start</code> is <code>n - 1</code> and an omitted <code>stop</code> is the position before 0; an
+explicit <code>start</code> and <code>stop</code> must each be from 0 to <code>n - 1</code>. The slice selects the positions <code>start</code>,
+<code>start + step</code>, and so on, while they are greater than <code>stop</code>.</p>
+<p>r[type.slice.7]
+A <code>start</code> or <code>stop</code> that violates [[type.slice.5]] or [[type.slice.6]] throws ([[err.op.6]]), and a
+<code>step</code> of zero throws ([[err.op.9]]).</p>
+<h4 id="legality_4">Legality<a class="headerlink" href="#legality_4" title="Permanent link">&para;</a></h4>
+<p>r[type.slice.8]
+A constant <code>step</code> of zero MUST be rejected at compile time (FS-TYPE-0009).</p>
+<p>```firescript invalid FS-TYPE-0009
+s: string = "hello";
+t: string = s[::0];</p>
 <pre><code>
-#### Notes
+r[type.slice.9]
+A slice MUST NOT be assigned to (FS-TYPE-0010).
 
-With a negative `step`, a negative `stop` of `-1` designates the last position, not &quot;before the first&quot;,
-as in Python: `s[::-1]` reverses a string, and `s[n-1:-1:-1]` is empty. A view of a `string` is
-read-only. Two disjoint mutable views of one array cannot be live together, because the array is one
-[[value]] for [[value.excl.1]].
-
-## 3.9 References and unsized arrays
-
-#### Static semantics
-
-r[type.ref.1]
-`&amp;T` is the type of a [[shared reference]] to a [[value]] of type `T`, and `&amp;mut T` is the type of a
-[[mutable reference]] to one. `&amp;T[]` and `&amp;mut T[]` refer to the elements of an array of any size, or
-to a slice.
-
-#### Legality
-
-r[type.ref.2]
-The target of a [[reference]] type MUST NOT itself be a [[reference]] type (FS-TYPE-0011).
-
-```firescript invalid FS-TYPE-0011
-fn f(x: &amp;&amp;int32) -&gt; void { }
+```firescript invalid FS-TYPE-0010
+a: int32[4] = [1, 2, 3, 4];
+a[1:3] = [9, 9];
 </code></pre>
-<h2 id="310-generics">3.10 Generics<a class="headerlink" href="#310-generics" title="Permanent link">&para;</a></h2>
-<h4 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h4>
-<p>r[type.gen.1]
+<h4 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">&para;</a></h4>
+<p>With a negative <code>step</code>, a negative <code>stop</code> of <code>-1</code> designates the last position, not "before the first",
+as in Python: <code>s[::-1]</code> reverses a string, and <code>s[n-1:-1:-1]</code> is empty. A view of a <code>string</code> is
+read-only. Two disjoint mutable views of one array cannot be live together, because the array is one
+[[value]] for [[value.excl.1]].</p>
+<h2 id="39-references-and-unsized-arrays">3.9 References and unsized arrays<a class="headerlink" href="#39-references-and-unsized-arrays" title="Permanent link">&para;</a></h2>
+<h4 id="static-semantics_4">Static semantics<a class="headerlink" href="#static-semantics_4" title="Permanent link">&para;</a></h4>
+<p>r[type.ref.1]
+<code>&amp;T</code> is the type of a [[shared reference]] to a [[value]] of type <code>T</code>, and <code>&amp;mut T</code> is the type of a
+[[mutable reference]] to one. <code>&amp;T[]</code> and <code>&amp;mut T[]</code> refer to the elements of an array of any size, or
+to a slice.</p>
+<h4 id="legality_5">Legality<a class="headerlink" href="#legality_5" title="Permanent link">&para;</a></h4>
+<p>r[type.ref.2]
+The target of a [[reference]] type MUST NOT itself be a [[reference]] type (FS-TYPE-0011).</p>
+<p>```firescript invalid FS-TYPE-0011
+fn f(x: &amp;&amp;int32) -&gt; void { }</p>
+<pre><code>
+## 3.10 Generics
+
+#### Syntax
+
+r[type.gen.1]
 A function, class, interface, or enum may declare type parameters in angle brackets after its name. A
-type parameter may have bounds: <code>T: A + B</code>, where each [[bound]] is an interface.</p>
-<p>```firescript valid
-fn largest<T: Comparable>(a: &amp;T, b: &amp;T) -&gt; T {
+type parameter may have bounds: `T: A + B`, where each [[bound]] is an interface.
+
+```firescript valid
+fn largest&lt;T: Comparable&gt;(a: &amp;T, b: &amp;T) -&gt; T {
     if (a &gt; b) {
         return a;
     }
     return b;
-}</p>
+}
+</code></pre>
+<h4 id="static-semantics_5">Static semantics<a class="headerlink" href="#static-semantics_5" title="Permanent link">&para;</a></h4>
+<p>r[type.gen.2]
+Giving type arguments to a generic function or type produces an
+[[instantiation]]. Each [[instantiation]] is a distinct type, and there is no subtyping between
+[[instantiation|instantiations]]: an <code>ArrayList&lt;Dog&gt;</code> is unrelated to an <code>ArrayList&lt;Animal&gt;</code>.</p>
+<p>r[type.gen.3]
+Type arguments are written explicitly (<code>largest&lt;float32&gt;(a, b)</code>) or inferred from the arguments and from
+the [[expected type]]. In this draft the type parameters are types only; there are no constant parameters.</p>
+<p>r[type.gen.5]
+Whether a type argument may be [[copy|copied]], is [[move-only]], needs a [[drop hook]] to run, or
+fits a literal is checked for each [[instantiation]], not once at the definition.</p>
+<h4 id="legality_6">Legality<a class="headerlink" href="#legality_6" title="Permanent link">&para;</a></h4>
+<p>r[type.gen.6]
+A type argument MUST satisfy every [[bound]] of its parameter, that is, it MUST implement each
+interface (FS-TYPE-0012).</p>
+<p>```firescript invalid FS-TYPE-0012
+class Doc { }
+x: Doc = largest(Doc(), Doc());</p>
+<pre><code>
+r[type.gen.7]
+A [[bound]] MUST be an interface (FS-TYPE-0013).
+
+```firescript invalid FS-TYPE-0013
+fn f&lt;T: string&gt;(x: T) -&gt; void { }
+</code></pre>
+<p>r[type.gen.8]
+A generic MUST be given the number of type arguments it declares (FS-TYPE-0014).</p>
+<p>```firescript invalid FS-TYPE-0014
+x: ArrayList<int32, int32> = ArrayList();</p>
+<pre><code>
+r[type.gen.9]
+A type argument that cannot be inferred MUST be written explicitly (FS-TYPE-0015).
+
+```firescript invalid FS-TYPE-0015
+fn make&lt;T&gt;() -&gt; T { ... }
+x: int32 = make();
+</code></pre>
+<p>r[type.gen.10]
+A program MUST NOT require an unbounded number of [[instantiation|instantiations]] (FS-TYPE-0016).</p>
+<p>```firescript invalid FS-TYPE-0016
+fn f<T>(x: T) -&gt; void { f<ArrayList\<T>>(ArrayList()); }</p>
+<pre><code>
+r[type.gen.11]
+An operator or method call on a [[value]] of a type parameter MUST be provided by a [[bound]]
+(FS-TYPE-0017).
+
+```firescript invalid FS-TYPE-0017
+fn add&lt;T&gt;(a: T, b: T) -&gt; T { return a + b; }
+</code></pre>
+<h2 id="311-function-types-void-never-and-absence">3.11 Function types, <code>void</code>, <code>never</code>, and absence<a class="headerlink" href="#311-function-types-void-never-and-absence" title="Permanent link">&para;</a></h2>
+<h4 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h4>
+<p>r[type.fn.1]
+<code>fn(T1, T2) -&gt; R</code> is a function type. It denotes the function interface with those parameter types and
+that return type, without declaring a name for it.</p>
+<p>```firescript valid
+fn apply(f: fn(int32) -&gt; int32, x: int32) -&gt; int32 { return f(x); }</p>
 <pre><code>
 #### Static semantics
 
-r[type.gen.2]
-Giving type arguments to a generic function or type produces an
-[[instantiation]]. Each [[instantiation]] is a distinct type, and there is no subtyping between
-[[instantiation|instantiations]]: an `ArrayList&lt;Dog&gt;` is unrelated to an `ArrayList&lt;Animal&gt;`.
+r[type.void.1]
+`void` is a return-type marker. A function interface or function type may return `void`, and a function
+whose return type is `void` returns no [[value]].
 
-r[type.gen.3]
-Type arguments are written explicitly (`largest&lt;float32&gt;(a, b)`) or inferred from the arguments and from
-the [[expected type]]. In this draft the type parameters are types only; there are no constant parameters.
+r[type.never.1]
+`never` is a return-type marker for a function that does not return to its caller: it ends the program,
+throws, or runs for ever. A call of it produces no [[value]].
 
-r[type.gen.5]
-Whether a type argument may be [[copy|copied]], is [[move-only]], needs a [[drop hook]] to run, or
-fits a literal is checked for each [[instantiation]], not once at the definition.
+```firescript valid
+fn fail(message: &amp;string) -&gt; never {
+    println(message);
+    exit(1);
+}
+</code></pre>
+<p>r[type.never.2]
+A branch of <code>a if c else b</code>, or an arm of a <code>match</code>, that is a call of a function whose return type is
+<code>never</code> does not take part in determining the type of the whole expression.</p>
+<p>```firescript valid
+port: int32 = given if given &gt; 0 else fail("no port");</p>
+<pre><code>
+r[type.void.2]
+`Void` is a class of the core library with no fields, made with `Void()`. A generic type that needs
+&quot;nothing&quot; uses it, as in `Result&lt;Void, E&gt;`.
+
+r[type.null.1]
+There is no `null` and no nullable type. A [[value]] that may be absent has type `Option&lt;T&gt;`
+(chapter 11).
 
 #### Legality
 
-r[type.gen.6]
-A type argument MUST satisfy every [[bound]] of its parameter, that is, it MUST implement each
-interface (FS-TYPE-0012).
+r[type.void.3]
+`void` and `never` MUST NOT be the type of a [[binding]], a field, a parameter, or an array element, or a
+type argument (FS-TYPE-0018).
 
-```firescript invalid FS-TYPE-0012
-class Doc { }
-x: Doc = largest(Doc(), Doc());
+```firescript invalid FS-TYPE-0018
+x: void = 1;
 </code></pre>
-<p>r[type.gen.7]
-A [[bound]] MUST be an interface (FS-TYPE-0013).</p>
-<p>```firescript invalid FS-TYPE-0013
-fn f<T: string>(x: T) -&gt; void { }</p>
-<pre><code>
-r[type.gen.8]
-A generic MUST be given the number of type arguments it declares (FS-TYPE-0014).
-
-```firescript invalid FS-TYPE-0014
-x: ArrayList&lt;int32, int32&gt; = ArrayList();
-</code></pre>
-<p>r[type.gen.9]
-A type argument that cannot be inferred MUST be written explicitly (FS-TYPE-0015).</p>
-<p>```firescript invalid FS-TYPE-0015
-fn make<T>() -&gt; T { ... }
-x: int32 = make();</p>
-<pre><code>
-r[type.gen.10]
-A program MUST NOT require an unbounded number of [[instantiation|instantiations]] (FS-TYPE-0016).
-
-```firescript invalid FS-TYPE-0016
-fn f&lt;T&gt;(x: T) -&gt; void { f&lt;ArrayList&lt;T&gt;&gt;(ArrayList()); }
-</code></pre>
-<p>r[type.gen.11]
-An operator or method call on a [[value]] of a type parameter MUST be provided by a [[bound]]
-(FS-TYPE-0017).</p>
-<p>```firescript invalid FS-TYPE-0017
-fn add<T>(a: T, b: T) -&gt; T { return a + b; }</p>
-<pre><code>
-## 3.11 Function types, `void`, and absence
-
-#### Syntax
-
-r[type.fn.1]
-`fn(T1, T2) -&gt; R` is a function type. It denotes the function interface with those parameter types and
-that return type, without declaring a name for it.
-
-```firescript valid
-fn apply(f: fn(int32) -&gt; int32, x: int32) -&gt; int32 { return f(x); }
-</code></pre>
-<h4 id="static-semantics_4">Static semantics<a class="headerlink" href="#static-semantics_4" title="Permanent link">&para;</a></h4>
-<p>r[type.void.1]
-<code>void</code> is a return-type marker. A function interface or function type may return <code>void</code>, and a function
-whose return type is <code>void</code> returns no [[value]].</p>
-<p>r[type.void.2]
-<code>Void</code> is a class of the core library with no fields, made with <code>Void()</code>. A generic type that needs
-"nothing" uses it, as in <code>Result&lt;Void, E&gt;</code>.</p>
-<p>r[type.null.1]
-There is no <code>null</code> and no nullable type. A [[value]] that may be absent has type <code>Option&lt;T&gt;</code>
-(chapter 11).</p>
-<h4 id="legality_4">Legality<a class="headerlink" href="#legality_4" title="Permanent link">&para;</a></h4>
-<p>r[type.void.3]
-<code>void</code> MUST NOT be the type of a [[binding]], a field, a parameter, or an array element, or a type
-argument (FS-TYPE-0018).</p>
-<p>```firescript invalid FS-TYPE-0018
-x: void = 1;</p>
-<pre><code>
-## 3.12 Implicit conversions
-
-#### Static semantics
-
-r[type.conv.1]
+<h2 id="312-implicit-conversions">3.12 Implicit conversions<a class="headerlink" href="#312-implicit-conversions" title="Permanent link">&para;</a></h2>
+<h4 id="static-semantics_6">Static semantics<a class="headerlink" href="#static-semantics_6" title="Permanent link">&para;</a></h4>
+<p>r[type.conv.1]
 The implicit conversions are exactly the following, and no others: the widening conversions of
 [[type.widen.1]]; a [[reference]] to a class to a [[reference]] to a base class of it; a [[reference]]
 to a type to a [[reference]] to an interface that the type implements; a [[mutable reference]] to a
-[[shared reference]]; a [[reference]] to `T[N]` to a [[reference]] to `T[]`; and a function or lambda
-to a function interface whose signature it matches ([[decl.fi.3]]).
-
-r[type.conv.2]
-An implicit conversion is applied wherever a [[value]] of type `S` is used where a type `T` is expected
-and `S` converts to `T`: in an initializer, an assignment, an argument, a `return`, an array element,
-and an operand ([[type.widen.1]]).
-
-#### Dynamic semantics
-
-r[type.conv.3]
+[[shared reference]]; a [[reference]] to <code>T[N]</code> to a [[reference]] to <code>T[]</code>; and a function or lambda
+to a function interface whose signature it matches ([[decl.fi.3]]).</p>
+<p>r[type.conv.2]
+An implicit conversion is applied wherever a [[value]] of type <code>S</code> is used where a type <code>T</code> is expected
+and <code>S</code> converts to <code>T</code>: in an initializer, an assignment, an argument, a <code>return</code>, an array element,
+and an operand ([[type.widen.1]]).</p>
+<h4 id="dynamic-semantics_2">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_2" title="Permanent link">&para;</a></h4>
+<p>r[type.conv.3]
 A [[reference]] conversion refers to the same object, and a [[widening conversion]] preserves the
-mathematical [[value]] ([[type.widen.3]]).
-
-#### Legality
-
-r[type.conv.4]
+mathematical [[value]] ([[type.widen.3]]).</p>
+<h4 id="legality_7">Legality<a class="headerlink" href="#legality_7" title="Permanent link">&para;</a></h4>
+<p>r[type.conv.4]
 A [[value]] MUST NOT be converted implicitly to a type it does not convert to under [[type.conv.1]]
-(FS-TYPE-0019).
-
-```firescript invalid FS-TYPE-0019
+(FS-TYPE-0019).</p>
+<p>```firescript invalid FS-TYPE-0019
 n: int32 = 5;
-f: float64 = n;
-</code></pre>
-<p><code>firescript invalid FS-TYPE-0019
+f: float64 = n;</p>
+<pre><code>
+```firescript invalid FS-TYPE-0019
 big: int64 = 5;
-small: int32 = big;</code></p>
+small: int32 = big;
+</code></pre>
 
 
 

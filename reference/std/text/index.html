@@ -1872,8 +1872,7 @@ was kept as-is since there's no functional need to change it.</p>
 buffer -- string primitives (<code>std/internal/strings.fire</code>) have no way to construct a
 <code>ArrayList&lt;T&gt;</code> themselves (internal runtime files carry no import statements), so building on
 the already-public <code>ArrayList&lt;T&gt;</code> was the straightforward option. <code>build()</code> drains fragments
-with <code>ArrayList&lt;T&gt;.removeLast()</code> rather than <code>get()</code>/<code>enumerate()</code>, which aren't safe for an Owned
-element type like <code>string</code> (see <a href="../collections/">Collections</a>'s note on <code>get()</code>).</p>
+with <code>ArrayList&lt;T&gt;.removeLast()</code>.</p>
 <h2 id="split"><code>split</code><a class="headerlink" href="#split" title="Permanent link">&para;</a></h2>
 <pre><code class="language-firescript">fn split(&amp;s: string, &amp;delim: string) -&gt; ArrayList&lt;string&gt;;
 </code></pre>

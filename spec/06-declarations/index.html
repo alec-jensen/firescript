@@ -1946,21 +1946,32 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#legality_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
         
           <li class="md-nav__item">
-  <a href="#generators" class="md-nav__link">
+  <a href="#function-interfaces-and-lambdas" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Generators
+        Function interfaces and lambdas
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Generators">
+    <nav class="md-nav" aria-label="Function interfaces and lambdas">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1968,6 +1979,39 @@
     <span class="md-ellipsis">
       
         Syntax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#static-semantics_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static semantics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#legality_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legality
       
     </span>
   </a>
@@ -1985,153 +2029,8 @@
   
 </li>
         
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overloading" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Overloading
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Overloading">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#static-semantics_7" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Static semantics
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#legality_9" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Legality
-      
-    </span>
-  </a>
-  
-</li>
-        
           <li class="md-nav__item">
   <a href="#notes_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Notes
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#67-module-level-variables-and-the-entry-point" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        6.7 Module-level variables and the entry point
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="6.7 Module-level variables and the entry point">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#module-level-variables" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Module-level variables
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Module-level variables">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#syntax_6" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Syntax
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#dynamic-semantics_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dynamic semantics
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-entry-point" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The entry point
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="The entry point">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#syntax_7" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Syntax
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#dynamic-semantics_4" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dynamic semantics
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#notes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Notes
@@ -2322,6 +2221,22 @@ Each type named in an `implements` clause MUST be an interface (FS-DECL-0008).
 ```firescript invalid FS-DECL-0008
 class Doc implements Person { }
 </code></pre>
+<p>r[decl.class.7]
+A class or an enum MUST NOT contain a [[value]] of its own type: in a field, in its base class, in the payload of
+a variant, or in anything that one of these contains (FS-DECL-0053). What an <code>ArrayList</code> or a <code>Box</code> holds, and
+what a [[reference]] refers to, is not contained.</p>
+<p>```firescript invalid FS-DECL-0053
+class Node {
+    value: int32;
+    next: Option<Node>;
+}</p>
+<pre><code>
+```firescript valid
+class Node {
+    value: int32;
+    next: Option&lt;Box&lt;Node&gt;&gt;;
+}
+</code></pre>
 <h3 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h3>
 <h4 id="syntax_3">Syntax<a class="headerlink" href="#syntax_3" title="Permanent link">&para;</a></h4>
 <p>r[decl.field.1]
@@ -2497,7 +2412,8 @@ class Person {
 #### Syntax
 
 r[decl.static.1]
-A static field or method is declared with the `static` modifier and is accessed as `ClassName.name`.
+A static field or method is declared with the `static` modifier and is accessed as `ClassName.name`. A
+static field is declared `const` ([[decl.var.3]]).
 
 #### Legality
 
@@ -2659,7 +2575,7 @@ naming interfaces, and a body of method prototypes: `fn name(&amp;this, paramete
 
 ```firescript valid
 interface Comparable {
-    fn compare(&amp;this, &amp;other: Self) -&gt; int32;
+    fn compare(&amp;this, other: &amp;Self) -&gt; int32;
 }
 </code></pre>
 <h4 id="static-semantics_4">Static semantics<a class="headerlink" href="#static-semantics_4" title="Permanent link">&para;</a></h4>
@@ -2678,8 +2594,8 @@ A <code>where</code> clause after an <code>implements</code> clause bounds type 
 <p>```firescript valid
 class Box<T> implements Equatable where T: Equatable implements Hashable where T: Hashable {
     item: T;
-    public fn Box(&amp;mut this, item: T) { this.item = item; }
-    public override fn equals(&amp;this, &amp;other: Self) -&gt; bool { return this.item == other.item; }
+    public fn Box(&amp;mut this, item: T) { this.item = move item; }
+    public override fn equals(&amp;this, other: &amp;Self) -&gt; bool { return this.item == other.item; }
     public override fn hash(&amp;this) -&gt; int64 { return this.item.hash(); }
 }</p>
 <pre><code>
@@ -2691,15 +2607,15 @@ imply.
 
 r[decl.iface.13]
 A method of a generic class may have a `where` clause between its return type and its body, bounding
-type parameters of the class. The method exists only in the instantiations that meet the clause, in
-its body the type parameters have the bounds of the clause, and an instantiation that does not meet it
+type parameters of the class. The method exists only in the [[instantiation|instantiations]] that meet the
+clause, in its body the type parameters have the bounds of the clause, and an [[instantiation]] that does not meet it
 is otherwise unaffected.
 
 ```firescript valid
 class Box&lt;T&gt; {
     item: T;
-    public fn Box(&amp;mut this, item: T) { this.item = item; }
-    public fn matches(&amp;this, &amp;other: T) -&gt; bool where T: Equatable { return this.item == other; }
+    public fn Box(&amp;mut this, item: T) { this.item = move item; }
+    public fn matches(&amp;this, other: &amp;T) -&gt; bool where T: Equatable { return this.item == other; }
 }
 </code></pre>
 <h4 id="legality_6">Legality<a class="headerlink" href="#legality_6" title="Permanent link">&para;</a></h4>
@@ -2733,21 +2649,21 @@ fn compareTo(a: &amp;Comparable, b: &amp;Comparable) -&gt; int32 { return 0; }
 </code></pre>
 <p>r[decl.iface.11]
 A method that exists only under a <code>where</code> clause MUST NOT be called on an [[instantiation]] that does not
-meet the clause (FS-TBD).</p>
-<p>```firescript invalid FS-TBD
+meet the clause (FS-DECL-0057).</p>
+<p>```firescript invalid FS-DECL-0057
 class Box<T> implements Hashable where T: Hashable {
     item: T;
-    public fn Box(&amp;mut this, item: T) { this.item = item; }
-    public override fn equals(&amp;this, &amp;other: Self) -&gt; bool { return this.item == other.item; }
+    public fn Box(&amp;mut this, item: T) { this.item = move item; }
+    public override fn equals(&amp;this, other: &amp;Self) -&gt; bool { return this.item == other.item; }
     public override fn hash(&amp;this) -&gt; int64 { return this.item.hash(); }
 }
 h: int64 = Box<float64>(1.0).hash();</p>
 <pre><code>
 r[decl.iface.12]
 If several `where` clauses require one method, one of them MUST be implied by all the others
-(FS-TBD).
+(FS-DECL-0058).
 
-```firescript invalid FS-TBD
+```firescript invalid FS-DECL-0058
 interface Left { fn pick(&amp;this) -&gt; int32; }
 interface Right { fn pick(&amp;this) -&gt; int32; }
 class Both&lt;T, U&gt; implements Left where T: Equatable implements Right where U: Equatable {
@@ -2756,24 +2672,34 @@ class Both&lt;T, U&gt; implements Left where T: Equatable implements Right where
 </code></pre>
 <p>r[decl.iface.14]
 A method that has a <code>where</code> clause MUST NOT be called on an [[instantiation]] that does not meet the
-clause (FS-TBD).</p>
-<p>```firescript invalid FS-TBD
+clause (FS-DECL-0059).</p>
+<p>```firescript invalid FS-DECL-0059
 class Plain { public fn Plain(&amp;mut this) { } }
 class Box<T> {
     item: T;
-    public fn Box(&amp;mut this, item: T) { this.item = item; }
-    public fn matches(&amp;this, &amp;other: T) -&gt; bool where T: Equatable { return this.item == other; }
+    public fn Box(&amp;mut this, item: T) { this.item = move item; }
+    public fn matches(&amp;this, other: &amp;T) -&gt; bool where T: Equatable { return this.item == other; }
 }
 found: bool = Box<Plain>(Plain()).matches(Plain());</p>
 <pre><code>
 r[decl.iface.15]
 The `where` clause of a method that implements a prototype MUST be implied by every `implements`
-clause that requires the method, together with the bounds of the class's type parameters (FS-TBD).
+clause that requires the method, together with the bounds of the class's type parameters (FS-DECL-0060).
 
-r[decl.iface.16]
+```firescript invalid FS-DECL-0060
+interface Sized { fn size(&amp;this) -&gt; int64; }
+class Box&lt;T&gt; implements Sized {
+    item: T;
+    public fn Box(&amp;mut this, item: T) { this.item = move item; }
+    public override fn size(&amp;this) -&gt; int64 where T: Hashable { return this.item.hash(); }
+}
+</code></pre>
+<p>r[decl.iface.16]
 A [[constructor]], a [[copy hook]], a [[drop hook]], and a function that is not a method MUST NOT have
-a `where` clause (FS-TBD).
-
+a <code>where</code> clause (FS-DECL-0061).</p>
+<p>```firescript invalid FS-DECL-0061
+fn same<T>(a: &amp;T, b: &amp;T) -&gt; bool where T: Equatable { return a == b; }</p>
+<pre><code>
 ## 6.5 Enums
 
 #### Syntax
@@ -2853,8 +2779,8 @@ Functions, classes, interfaces, and enums declared at the top level of a [[modul
 throughout that [[module]], in any order.</p>
 <h4 id="legality_8">Legality<a class="headerlink" href="#legality_8" title="Permanent link">&para;</a></h4>
 <p>r[decl.fn.3]
-A function whose return type is not <code>void</code> MUST return a [[value]] on every path through its body
-(FS-DECL-0041).</p>
+A function whose return type is neither <code>void</code> nor <code>never</code> MUST return a [[value]] on every path through its
+body (FS-DECL-0041). A path that reaches a call of a function whose return type is <code>never</code> ends there.</p>
 <p>```firescript invalid FS-DECL-0041
 fn sign(n: int32) -&gt; int32 {
     if (n &gt; 0) {
@@ -2862,169 +2788,187 @@ fn sign(n: int32) -&gt; int32 {
     }
 }</p>
 <pre><code>
-r[decl.fn.4]
-The parameters of a function MUST have distinct names (FS-DECL-0042).
+r[decl.fn.5]
+A function whose return type is `never` MUST NOT contain a `return` statement, and the end of its body MUST
+NOT be reachable: every path calls a function that returns `never`, throws, or loops for ever (FS-DECL-0056).
 
-```firescript invalid FS-DECL-0042
-fn add(a: int32, a: int32) -&gt; int32 { return a; }
+```firescript invalid FS-DECL-0056
+fn fail(message: &amp;string) -&gt; never {
+    println(message);
+}
 </code></pre>
-<h3 id="generators">Generators<a class="headerlink" href="#generators" title="Permanent link">&para;</a></h3>
-<h4 id="syntax_5">Syntax<a class="headerlink" href="#syntax_5" title="Permanent link">&para;</a></h4>
-<p>r[decl.gen.1]
-A function whose return type is <code>generator&lt;T&gt;</code> is a generator function. <code>yield</code> followed by an
-expression produces the next element of the sequence.</p>
-<p>```firescript valid
-fn countdown(n: int32) -&gt; generator<int32> {
+<p>r[decl.fn.4]
+The parameters of a function MUST have distinct names (FS-DECL-0042).</p>
+<p>```firescript invalid FS-DECL-0042
+fn add(a: int32, a: int32) -&gt; int32 { return a; }</p>
+<pre><code>
+### Generators
+
+#### Syntax
+
+r[decl.gen.1]
+A function whose return type is `generator&lt;T&gt;` is a generator function. `yield` followed by an
+expression produces the next element of the sequence.
+
+```firescript valid
+fn countdown(n: int32) -&gt; generator&lt;int32&gt; {
     while (n &gt; 0) {
         yield n;
         n = n - 1;
     }
-}</p>
-<pre><code>
-#### Legality
-
-r[decl.gen.2]
-`yield` MUST appear only in a generator function (FS-DECL-0043).
-
-```firescript invalid FS-DECL-0043
+}
+</code></pre>
+<h4 id="legality_9">Legality<a class="headerlink" href="#legality_9" title="Permanent link">&para;</a></h4>
+<p>r[decl.gen.2]
+<code>yield</code> MUST appear only in a generator function (FS-DECL-0043).</p>
+<p>```firescript invalid FS-DECL-0043
 fn f() -&gt; int32 {
     yield 1;
     return 0;
-}
-</code></pre>
-<p>r[decl.gen.3]
-A generator function MUST NOT return a [[value]] (FS-DECL-0044).</p>
-<p>```firescript invalid FS-DECL-0044
-fn f() -&gt; generator<int32> {
-    return 1;
 }</p>
 <pre><code>
-r[decl.gen.5]
-A generator function MUST NOT have a parameter whose type is [[reference-carrying]] (FS-DECL-0052).
+r[decl.gen.3]
+A generator function MUST NOT return a [[value]] (FS-DECL-0044).
 
-```firescript invalid FS-DECL-0052
-fn evens(nums: &amp;int32[]) -&gt; generator&lt;int32&gt; { }
+```firescript invalid FS-DECL-0044
+fn f() -&gt; generator&lt;int32&gt; {
+    return 1;
+}
 </code></pre>
-<h4 id="dynamic-semantics_2">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_2" title="Permanent link">&para;</a></h4>
-<p>r[decl.gen.4]
-Calling a generator function does not run its body; the body runs as the generator is consumed.</p>
-<h3 id="overloading">Overloading<a class="headerlink" href="#overloading" title="Permanent link">&para;</a></h3>
-<h4 id="static-semantics_7">Static semantics<a class="headerlink" href="#static-semantics_7" title="Permanent link">&para;</a></h4>
-<p>r[decl.ovl.1]
-Functions, methods, and [[constructor|constructors]] that have the same name in the same scope form an
-[[overload set]].</p>
-<p>r[decl.ovl.2]
-A call to an [[overload set]] selects the one candidate that accepts the arguments. An unsuffixed
-numeric literal accepts any type it fits, and an argument written <code>&amp;mut x</code> accepts only a <code>&amp;mut</code>
-parameter.</p>
-<h4 id="legality_9">Legality<a class="headerlink" href="#legality_9" title="Permanent link">&para;</a></h4>
-<p>r[decl.ovl.3]
-Two declarations in an [[overload set]] MUST NOT have the same parameter types (FS-DECL-0045).</p>
-<p>```firescript invalid FS-DECL-0045
-fn f(x: int32) -&gt; int32 { return x; }
-fn f(x: int32) -&gt; string { return "x"; }</p>
+<p>r[decl.gen.5]
+A generator function MUST NOT have a parameter whose type is [[reference-carrying]] (FS-DECL-0052).</p>
+<p>```firescript invalid FS-DECL-0052
+fn evens(nums: &amp;int32[]) -&gt; generator<int32> { }</p>
 <pre><code>
-r[decl.ovl.4]
-A call MUST NOT be accepted by more than one declaration of an [[overload set]]; the diagnostic SHOULD
-tell the user to suffix the literal or to use a typed variable (FS-DECL-0046).
+#### Dynamic semantics
 
-```firescript invalid FS-DECL-0046
+r[decl.gen.4]
+Calling a generator function does not run its body; the body runs as the generator is consumed.
+
+### Overloading
+
+#### Static semantics
+
+r[decl.ovl.1]
+Functions, methods, and [[constructor|constructors]] that have the same name in the same scope form an
+[[overload set]].
+
+r[decl.ovl.2]
+A call to an [[overload set]] selects the one candidate that accepts the arguments. An unsuffixed
+numeric literal accepts any type it fits, and an argument written `&amp;mut x` accepts only a `&amp;mut`
+parameter.
+
+#### Legality
+
+r[decl.ovl.3]
+Two declarations in an [[overload set]] MUST NOT have the same parameter types (FS-DECL-0045).
+
+```firescript invalid FS-DECL-0045
+fn f(x: int32) -&gt; int32 { return x; }
+fn f(x: int32) -&gt; string { return &quot;x&quot;; }
+</code></pre>
+<p>r[decl.ovl.4]
+A call MUST NOT be accepted by more than one declaration of an [[overload set]]; the diagnostic SHOULD
+tell the user to suffix the literal or to use a typed variable (FS-DECL-0046).</p>
+<p>```firescript invalid FS-DECL-0046
 fn fun(x: int8) -&gt; void { }
 fn fun(x: int64) -&gt; void { }
-fun(1);
-</code></pre>
-<p>r[decl.ovl.5]
-A call MUST be accepted by at least one declaration of the [[overload set]] it names (FS-DECL-0047).</p>
-<p>```firescript invalid FS-DECL-0047
-fn fun(x: int8) -&gt; void { }
-fun("text");</p>
+fun(1);</p>
 <pre><code>
-### Function interfaces and lambdas
+r[decl.ovl.5]
+A call MUST be accepted by at least one declaration of the [[overload set]] it names (FS-DECL-0047).
+
+```firescript invalid FS-DECL-0047
+fn fun(x: int8) -&gt; void { }
+fun(&quot;text&quot;);
+</code></pre>
+<h3 id="function-interfaces-and-lambdas">Function interfaces and lambdas<a class="headerlink" href="#function-interfaces-and-lambdas" title="Permanent link">&para;</a></h3>
+<h4 id="syntax_5">Syntax<a class="headerlink" href="#syntax_5" title="Permanent link">&para;</a></h4>
+<p>r[decl.fi.1]
+A function interface is declared as <code>interface fn Name(parameters) -&gt; Type;</code>.</p>
+<p>```firescript valid
+interface fn Callback(a: int32, b: float64) -&gt; void;</p>
+<pre><code>
+r[decl.fi.3]
+A function interface is an interface with exactly one prototype. A function or lambda whose signature
+matches it converts to it; matching is structural, with no `implements`.
+
+#### Notes
+
+The syntax of a lambda and what it may capture are in chapter 4 ([[expr.lam.1]], [[expr.lam.4]]).
+
+## 6.7 Module-level variables and the entry point
+
+### Module-level variables
 
 #### Syntax
 
-r[decl.fi.1]
-A function interface is declared as `interface fn Name(parameters) -&gt; Type;`.
+r[decl.var.1]
+A module-level variable is declared as `const name: Type = initializer;`.
 
 ```firescript valid
-interface fn Callback(a: int32, b: float64) -&gt; void;
+const TIMEOUT_MS: int32 = 30 * 1000;
+const HOST: string = &quot;localhost&quot;;
+const PRIMES: int32[] = [2, 3, 5, 7];
 </code></pre>
-<p>r[decl.fi.3]
-A function interface is an interface with exactly one prototype. A function or lambda whose signature
-matches it converts to it; matching is structural, with no <code>implements</code>.</p>
-<h4 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">&para;</a></h4>
-<p>The syntax of a lambda and what it may capture are in chapter 4 ([[expr.lam.1]], [[expr.lam.4]]).</p>
-<h2 id="67-module-level-variables-and-the-entry-point">6.7 Module-level variables and the entry point<a class="headerlink" href="#67-module-level-variables-and-the-entry-point" title="Permanent link">&para;</a></h2>
-<h3 id="module-level-variables">Module-level variables<a class="headerlink" href="#module-level-variables" title="Permanent link">&para;</a></h3>
-<h4 id="syntax_6">Syntax<a class="headerlink" href="#syntax_6" title="Permanent link">&para;</a></h4>
-<p>r[decl.var.1]
-A module-level variable is declared as <code>name: Type = initializer;</code>, optionally with <code>final</code> or
-<code>const</code>.</p>
-<p>```firescript valid
-const MAX: int32 = 100;
+<h4 id="static-semantics_7">Static semantics<a class="headerlink" href="#static-semantics_7" title="Permanent link">&para;</a></h4>
+<p>r[decl.var.2]
+A module-level variable is private to its [[module]] unless it is exported (chapter 9).</p>
+<h4 id="legality_10">Legality<a class="headerlink" href="#legality_10" title="Permanent link">&para;</a></h4>
+<p>r[decl.var.3]
+A module-level variable and a static field MUST be <code>const</code> and MUST be initialized with a constant
+expression ([[expr.const.1]]) (FS-DECL-0054).</p>
+<p>```firescript invalid FS-DECL-0054
 counter: int32 = 0;</p>
 <pre><code>
-#### Static semantics
-
-r[decl.var.2]
-A module-level variable is private to its [[module]] unless it is exported (chapter 9).
-
-#### Legality
-
-### Initialization
-
-#### Static semantics
-
-r[decl.init.1]
-Module-level variables are initialized in the depth-first postorder of the import graph starting at the
-entry [[module]], skipping an edge to a [[module]] whose initialization is already in progress, and
-in source order within a [[module]]. The static fields of a class are initialized, in declaration
-order, at the position of the class in its [[module]].
-
-#### Legality
-
-r[decl.init.2]
-An initializer MUST NOT read a module-level or static variable that is initialized later, whether
-directly or through a call that may access it ([[value.excl.7]]) (FS-DECL-0049).
-
-```firescript invalid FS-DECL-0049
-a: int32 = b + 1;
-b: int32 = 2;
+```firescript invalid FS-DECL-0054
+const START: int64 = currentTime();
 </code></pre>
-<h4 id="dynamic-semantics_3">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_3" title="Permanent link">&para;</a></h4>
-<p>r[decl.init.3]
-All module-level and static variables are initialized, in the order of [[decl.init.1]], before the
-entry point runs.</p>
-<h3 id="the-entry-point">The entry point<a class="headerlink" href="#the-entry-point" title="Permanent link">&para;</a></h3>
-<h4 id="syntax_7">Syntax<a class="headerlink" href="#syntax_7" title="Permanent link">&para;</a></h4>
-<p>r[decl.main.1]
-The entry point of a program is the function <code>main</code> of the entry [[module]], declared
-<code>fn main() -&gt; void</code> with no parameters.</p>
-<p>```firescript valid
-fn main() -&gt; void {
-    println("hello");
-}</p>
+<p>r[decl.var.4]
+The initializer of a module-level variable or static field MUST NOT depend on the variable itself, directly
+or through other constants (FS-DECL-0055). Otherwise the order of declarations, and of modules, does not matter.</p>
+<p>```firescript invalid FS-DECL-0055
+const A: int32 = B + 1;
+const B: int32 = A + 1;</p>
 <pre><code>
-#### Legality
+#### Notes
 
-r[decl.main.2]
-The entry [[module]] of a program MUST declare `main` as `fn main() -&gt; void` (FS-DECL-0050).
+A program has no global state that can change: what several functions share is created in `main`, or
+below it, and passed to them. So no call can change something behind a [[reference]], no code runs before
+`main`, and nothing is left to clean up after it.
 
-```firescript invalid FS-DECL-0050
-fn main(n: int32) -&gt; void { }
+### The entry point
+
+#### Syntax
+
+r[decl.main.1]
+The entry point of a program is the function `main` of the entry [[module]], declared
+`fn main() -&gt; void` with no parameters.
+
+```firescript valid
+fn main() -&gt; void {
+    println(&quot;hello&quot;);
+}
 </code></pre>
-<p>r[decl.main.3]
-Only declarations and variable initializers MAY appear at the top level of a [[module]]; a statement
-MUST NOT (FS-DECL-0051).</p>
-<p><code>firescript invalid FS-DECL-0051
-println("hello");
-fn main() -&gt; void { }</code></p>
-<h4 id="dynamic-semantics_4">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_4" title="Permanent link">&para;</a></h4>
+<h4 id="legality_11">Legality<a class="headerlink" href="#legality_11" title="Permanent link">&para;</a></h4>
+<p>r[decl.main.2]
+The entry [[module]] of a program MUST declare <code>main</code> as <code>fn main() -&gt; void</code> (FS-DECL-0050).</p>
+<p>```firescript invalid FS-DECL-0050
+fn main(n: int32) -&gt; void { }</p>
+<pre><code>
+r[decl.main.3]
+Only declarations MAY appear at the top level of a [[module]]; a statement
+MUST NOT (FS-DECL-0051).
+
+```firescript invalid FS-DECL-0051
+println(&quot;hello&quot;);
+fn main() -&gt; void { }
+</code></pre>
+<h4 id="dynamic-semantics_2">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_2" title="Permanent link">&para;</a></h4>
 <p>r[decl.main.4]
-A program runs by initializing its variables ([[decl.init.3]]) and then calling <code>main</code>. When <code>main</code>
-returns, the module-level variables are [[drop|dropped]] ([[value.drop.10]]) and the program ends with
+A program runs by calling <code>main</code>. Nothing runs before it. When <code>main</code> returns, the program ends with
 status zero.</p>
-<h4 id="notes_2">Notes<a class="headerlink" href="#notes_2" title="Permanent link">&para;</a></h4>
+<h4 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">&para;</a></h4>
 <p>The exact nonzero status is documented by the implementation. Exiting with a chosen status is a
 library function ([[lib.exit.1]]), not part of the language. Command-line arguments are a library concern.</p>
 

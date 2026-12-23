@@ -1243,10 +1243,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#example-returning-borrow-owned-only-non-escaping-planned" class="md-nav__link">
+  <a href="#example-returning-a-borrow-non-escaping-planned" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example: Returning Borrow (Owned Only, Non-Escaping) [PLANNED]
+        Example: Returning a Borrow (Non-Escaping) [PLANNED]
       
     </span>
   </a>
@@ -2268,10 +2268,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#example-returning-borrow-owned-only-non-escaping-planned" class="md-nav__link">
+  <a href="#example-returning-a-borrow-non-escaping-planned" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example: Returning Borrow (Owned Only, Non-Escaping) [PLANNED]
+        Example: Returning a Borrow (Non-Escaping) [PLANNED]
       
     </span>
   </a>
@@ -2417,8 +2417,8 @@
 <p>Duplicating a value explicitly is <code>x.copy()</code> [IMPLEMENTED]: it returns an independent deep copy (a string, array, class, enum or generic instance such as <code>ArrayList&lt;T&gt;</code>). A class can define its own copy with a <code>copy</code> hook, and a <code>drop</code> hook runs when a value is dropped; see <a href="../classes/">Classes</a>.</p>
 <h3 id="2-regions-and-lifetimes">2. Regions and Lifetimes<a class="headerlink" href="#2-regions-and-lifetimes" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Each lexical scope defines a region. An owned value lives in the region of its current owner.</li>
-<li>On scope exit, all owned values remaining in the region are dropped (reverse declaration order). See <a href="#drop-timing">Drop timing</a>.</li>
+<li>Each lexical scope defines a region. A value lives in the region of its current owner.</li>
+<li>On scope exit, all values remaining in the region are dropped (reverse declaration order). See <a href="#drop-timing">Drop timing</a>.</li>
 <li>Plain-data values have no lifetime actions; they are ignored by drop logic.</li>
 </ul>
 <p>Moving a value transfers it to the destination region:
@@ -2435,7 +2435,7 @@
 <p>Any type can be borrowed [IMPLEMENTED]: a primitive (<code>fn addTo(&amp;mut x: int32, d: int32)</code>), an array, a class (plain data or not) or a generic instance. A <code>&amp;mut</code> borrow of a plain-data value (a primitive or an inline class) passes its address, so assignments in the callee reach the caller's variable, field or array element.</p>
 <p>Returns:
 - Returning <code>T</code> transfers ownership to the caller.
-- Returning <code>&amp;T</code> [PLANNED] will only be allowed if the referenced value is owned by the caller (non-escaping).</p>
+- Returning <code>&amp;T</code> [PLANNED] will only be allowed if the referenced value belongs to the caller (non-escaping).</p>
 <p>Notes:
 - A by-value parameter <code>T</code> receives a <strong>copy</strong> of a value named at the call site [IMPLEMENTED]: <code>f(x)</code> copies <code>x</code> (the caller keeps and drops its own); <code>f(move x)</code> hands <code>x</code> over. A value that is not named (a call result, a constructor call) is passed on directly. A move-only type (a <code>unique</code> class, or one holding one) cannot be copied, so <code>f(x)</code> is <code>FS-VAL-0001</code> ("cannot be copied; use move"). If you want to borrow, you <strong>must</strong> use <code>&amp;T</code>.
 - There is no implicit borrowing - borrowing must be explicitly requested with the <code>&amp;</code> marker.</p>
@@ -2461,7 +2461,7 @@ variable inside a function, borrowed parameter or any other expression is <code>
 <code>move x</code>, <code>x</code> is unusable (the existing use-after-move error, including a move inside a loop body that
 would repeat); use after <code>move</code> is <code>FS-VAL-0003</code>. A moved variable can be assigned a new value and is
 usable again afterwards. The source is not dropped; the new owner drops the value once. <code>move</code> of a value
-that is not owned (an integer, a <code>bool</code>) is allowed and only reads it. Passing <code>move x</code> to a borrowed (<code>&amp;</code>)
+that needs no cleanup (an integer, a <code>bool</code>) is allowed and only reads it. Passing <code>move x</code> to a borrowed (<code>&amp;</code>)
 parameter is an error. <code>move</code> is a reserved word. See <a href="../../spec/07-values/">07-values</a> (<code>value.move.*</code>).</p>
 <h3 id="5c-assignment-copies-implemented">5c. Assignment copies [IMPLEMENTED]<a class="headerlink" href="#5c-assignment-copies-implemented" title="Permanent link">&para;</a></h3>
 <p><code>b = a</code>, <code>T b = a;</code>, a field or element assignment <code>o.f = a;</code>, a by-value argument (function, method,
@@ -2480,7 +2480,7 @@ copies it. Because a read copies, changing a value read out of a container (<cod
 only the copy; write it back with <code>set</code>. A move-only value read this way is <code>FS-VAL-0001</code> (the same error as
 a bare identifier); a generic class or function that reads a field, element or payload of its type parameter
 by value cannot be instantiated with a move-only type (<code>FS-VAL-0002</code>); copying a borrowed parameter or a
-field or element of one is allowed (the copy is owned). A temporary produced by a read, such as the copy
+field or element of one is allowed (the copy is a new value). A temporary produced by a read, such as the copy
 <code>list.get(0)</code> hands to <code>.size()</code>, is not dropped until a later task (it leaks, it does not double free).</p>
 <h3 id="6-destruction-and-drop">6. Destruction and <code>Drop</code><a class="headerlink" href="#6-destruction-and-drop" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2561,7 +2561,6 @@ acct = acct.upgrade(); // rebind because ownership moved and was returned
 <h3 id="11-diagnostics">11. Diagnostics<a class="headerlink" href="#11-diagnostics" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Use-after-move is an error: primary note at move, secondary at invalid use.</li>
-<li>Writing the removed <code>copyable</code> class modifier is an error that says every class can be copied unless it is <code>unique</code> or holds a move-only value.</li>
 <li>Borrow escape detection flags returning or storing a borrow beyond its allowed lifetime.</li>
 <li>Deterministic destruction order may be visualized (tooling).</li>
 </ul>
@@ -2615,20 +2614,20 @@ addUser(u);        // copy; u still valid
 addUser(move u);   // move; u invalid afterward
 // print(u);       // ERROR: use after move
 </code></pre>
-<h3 id="example-returning-borrow-owned-only-non-escaping-planned">Example: Returning Borrow (Owned Only, Non-Escaping) [PLANNED]<a class="headerlink" href="#example-returning-borrow-owned-only-non-escaping-planned" title="Permanent link">&para;</a></h3>
+<h3 id="example-returning-a-borrow-non-escaping-planned">Example: Returning a Borrow (Non-Escaping) [PLANNED]<a class="headerlink" href="#example-returning-a-borrow-non-escaping-planned" title="Permanent link">&para;</a></h3>
 <pre><code class="language-firescript">// Future syntax — borrow return types are not yet supported
 fn head(&amp;xs: string[]) -&gt; &amp;string {
-    return xs[0];   // OK: element owned by caller's array
+    return xs[0];   // OK: the element belongs to the caller's array
 }
 </code></pre>
 <h3 id="example-consuming-method-planned">Example: Consuming Method [PLANNED]<a class="headerlink" href="#example-consuming-method-planned" title="Permanent link">&para;</a></h3>
 <pre><code class="language-firescript">// Future syntax — consuming receivers are not yet supported
-fn activate(owned this) -&gt; Account {
+fn activate(this) -&gt; Account {
     // mutate state
     return this;
 }
 
-acct = acct.activate(); // rebind with returned owned value
+acct = acct.activate(); // rebind with the returned value
 </code></pre>
 <hr />
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>

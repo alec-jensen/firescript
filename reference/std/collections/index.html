@@ -1994,12 +1994,15 @@ println(v.size());   // 2
 <li><code>add(value)</code>: Appends <code>value</code>, growing the backing buffer (capacity doubles, starting
   at 4) if needed.</li>
 <li><code>removeLast()</code>: Removes and returns the last element; safe to call on an <code>ArrayList&lt;T&gt;</code>
-  of any <code>T</code>, including an Owned type. Traps (<code>IndexOutOfBounds: index -1, length 0</code>) on an
+  of any <code>T</code> that can be copied. Traps (<code>IndexOutOfBounds: index -1, length 0</code>) on an
   empty list.</li>
 <li><code>get(i)</code> / <code>set(i, value)</code>: Read or overwrite the element at index <code>i</code>. <code>i</code> must be in
   <code>[-size(), size())</code> (a negative index counts from the end, as for core arrays); anything
   else, including an index inside the spare capacity, traps with
   <code>firescript runtime error: IndexOutOfBounds: index N, length L</code> [IMPLEMENTED].</li>
+<li><code>reverse()</code>: Reverses the elements in place, in time proportional to the size [IMPLEMENTED]. Works
+  for every element type. Each swapped element is copied and its original dropped, so a class's
+  <code>copy</code> and <code>drop</code> hooks run; the middle element of an odd-sized list is not touched.</li>
 <li><code>contains(value)</code>: Whether some element equals <code>value</code> [IMPLEMENTED]. It exists only when <code>T</code> is
   <code>Equatable</code>: an <code>ArrayList&lt;T&gt;</code> of any other type is an ordinary list, and calling <code>contains</code> on it
   is <code>FS-TYPE-0012</code>. The elements are compared in place, so nothing is copied or dropped.</li>
@@ -2023,9 +2026,11 @@ it moves the elements to the bigger buffer without running their <code>copy</cod
 hook). <code>add(v)</code> and <code>set(i, v)</code> take their argument with <code>move</code>; <code>set</code> drops the element it replaces;
 <code>removeLast()</code> copies the last element out and drops the original. Changing a value read out of a list
 changes only the copy: <code>row: ArrayList&lt;bool&gt; = grid.get(0); row.set(0, false); grid.set(0, row);</code>.
+Changing the copy without keeping it (<code>grid.get(0).set(0, false);</code>) has no effect on the list, and the
+compiler warns about it (<code>FSC-WARN-0001</code>) [IMPLEMENTED].
 A move-only <code>T</code> (a <code>unique</code> class) cannot be read out by value, so <code>ArrayList&lt;T&gt;</code> is rejected at the
 instantiation with <code>FS-VAL-0002</code>. A temporary copy (<code>grid.get(0).size()</code>) is not dropped yet.</p>
-<p><strong>Example (Owned element type):</strong></p>
+<p><strong>Example (<code>string</code> elements):</strong></p>
 <pre><code class="language-firescript">import @firescript/std.collections.ArrayList;
 import @firescript/std.io.println;
 
@@ -2124,7 +2129,7 @@ println(ages.has(&quot;Bob&quot;));      // false
 <li><code>get(key)</code> / <code>remove(key)</code>: Only well-defined when <code>has(key)</code> is <code>true</code> first -- like
   core array indexing (and <code>ArrayList&lt;T&gt;.get()</code>), there's no presence check. Calling either for
   an absent key reads whatever currently occupies the slot probing would have chosen for
-  an insert, which for a removed slot can be a stale pointer for an Owned <code>V</code>. Always check
+  an insert, which for a removed slot can be a stale pointer for a <code>V</code> that needs cleanup. Always check
   <code>has()</code> first.</li>
 <li><code>remove(key)</code> copies the stored value out, drops the original and marks the slot a tombstone in
     the same operation, so it's safe to call for any <code>V</code> that is not move-only -- matching

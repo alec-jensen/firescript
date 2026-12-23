@@ -2131,9 +2131,8 @@ the list.
 #### Notes
 
 Unpacking is one level deep: a part that is itself unpackable is bound as a whole. A list of variables
-declares new names; it does not assign to existing ones.
-
-**TBD:** whether a module-level unpacking declaration can be exported (chapter 9).
+declares new names; it does not assign to existing ones. A module-level declaration cannot unpack, because no
+[[unpackable]] type has a constant expression for its values ([[decl.var.3]]).
 
 ### Expression statements
 

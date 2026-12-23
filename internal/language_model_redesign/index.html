@@ -1850,6 +1850,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#59-modules-and-imports-decided-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.9 Modules and imports (decided 2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2163,7 +2174,7 @@ says so explicitly. All syntax is provisional. The roadmap that schedules this w
 <h2 id="why">Why<a class="headerlink" href="#why" title="Permanent link">&para;</a></h2>
 <p>firescript's memory model grew from a Python-shaped intuition: two categories of type
 (Copyable and Owned) where the category decides what <code>a = b</code> means. Experience with C++ and Rust
-suggests a better foundation: <strong>every type is a value, copying is the default, moving and
+suggests a better foundation: <strong>every type is a value, cheap values copy, and copying anything else, moving and
 borrowing are explicit.</strong> The same pass covers const-correctness, member visibility, and an OOP
 model that reads like Java but compiles to flat, statically dispatched code.</p>
 <p>Where this document says "today", it describes the compiler as audited in November 2026.</p>
@@ -2172,10 +2183,17 @@ model that reads like Java but compiles to flat, statically dispatched code.</p>
 <p>There is no Owned/Copyable split visible to users. Every type is a value; classes are stored
 inline (like C++ objects), not behind an implicit heap pointer.</p>
 <ul>
-<li><code>a = b</code> and passing an argument by value <strong>copy</strong> the value. A copy is always a <strong>deep copy</strong>:
-  the copy and the original share no storage, so a change to one is never visible through the other.
-  (Decided 2026-11-19: copying is implicit; an explicit <code>copy</code> keyword was considered and rejected
-  as too explicit. Cost is controlled by taking <code>&amp;T</code> for reads and <code>move</code> to transfer.)</li>
+<li><code>a = b</code> and passing an argument by value <strong>copy</strong> the value only when its type is <em>simple</em>:
+  plain data (numbers, <code>bool</code>, <code>char</code>, shared references, and classes and enums made only of
+  those, without hooks) and <code>string</code>. For any other type the program writes <code>b.copy()</code> or <code>move b</code>; the
+  bare name is an error (<code>FS-VAL-0025</code>). A copy is always a <strong>deep copy</strong>: the copy and the original
+  share no storage, so a change to one is never visible through the other.
+  <strong>Decided 2026-12-23</strong> (Level FS-60), replacing the 2026-11-19 decision that every copy is implicit:
+  that made an expensive copy look free, against the "Explicitness" and "Performance" principles, and
+  <code>x.copy()</code> and <code>move x</code> exist now. <code>string</code> stays implicit because it cannot be changed in place, so a
+  copy is unobservable and may share storage later. In generic code a <code>T</code> is never simple.
+  The compiler still copies everything implicitly; the work is the "Explicit copy slice" in
+  <a href="../version_planning/">version_planning.md</a>.</li>
 <li>A copy of a trivially copyable type (primitives, classes whose fields are all trivially
   copyable) is a bitwise copy and has no cleanup.</li>
 <li>A class's copy copies each field using that field's own copy. Types that manage a buffer
@@ -2200,7 +2218,7 @@ class Handle { file: File; }                 // move-only (File has no copy)
 p: Point = Point(1, 2);
 q: Point = p;            // copy
 d: Doc = Doc(...);
-e: Doc = d;              // copy (deep, via string/Vec copy)
+e: Doc = d.copy();       // copy (deep, via string/Vec copy); a bare `d` is an error
 h: Handle = open(...);
 k: Handle = h;           // error: Handle cannot be copied; use move
 k: Handle = move h;      // ok
@@ -2211,8 +2229,8 @@ compile error, via the existing move-state analysis). The spelling is the prefix
 (no parentheses). The operand must be a whole local binding or by-value parameter (not a global,
 field, array element, or anything reached through a reference), so there are no partial moves in
 1.0. A <code>const</code> binding may be moved from. The only implicit move is <code>return x;</code> where <code>x</code> is
-exactly a local or by-value parameter; <code>yield x</code>, ternaries, and other expressions copy unless
-written with <code>move</code>. Decided 2026-11-19. Parameters are by value, by <code>&amp;T</code>, or by <code>&amp;mut T</code>; there is no
+exactly a local or by-value parameter; <code>yield x</code>, ternaries, and other expressions follow the rule of
+<code>a = b</code> (§1.1). Decided 2026-11-19. Parameters are by value, by <code>&amp;T</code>, or by <code>&amp;mut T</code>; there is no
 sink (<code>move T</code>) parameter mode in 1.0, so callers always choose copy or <code>move</code> (candidate for later,
 non-breaking).</p>
 <h3 id="13-drops">1.3 Drops<a class="headerlink" href="#13-drops" title="Permanent link">&para;</a></h3>
@@ -2222,8 +2240,8 @@ decorator used by <code>Vec</code> today becomes derivable from field types.</p>
 <p>Decided 2026-11-19: a value is dropped at the <strong>end of its scope</strong> (reverse declaration order, on
 every early exit), not after its last use, so guard-style types (lock guards, timers) work. The
 compiler may still release the memory of hook-less values earlier as an unobservable optimization.
-Temporaries drop at the end of the full statement; module-level variables at normal program end in
-reverse declaration order; a trap terminates without running drops until exceptions exist (with
+Temporaries drop at the end of the full statement; module-level variables are constants and are not
+dropped (§5.8); a trap terminates without running drops until exceptions exist (with
 exceptions, unwinding runs them).</p>
 <h3 id="14-internal-predicates">1.4 Internal predicates<a class="headerlink" href="#14-internal-predicates" title="Permanent link">&para;</a></h3>
 <p>The compiler keeps three internal predicates (never user keywords): <em>trivially copyable</em>, <em>needs
@@ -2234,10 +2252,13 @@ destructor</em>, <em>copyable</em>. Diagnostics speak in terms of "cannot be cop
 <li><code>CopyableOption</code> / <code>CopyableResult</code> / <code>CopyableTuple</code> collapse into <code>Option</code> / <code>Result</code> /
   <code>Tuple</code>.</li>
 <li>The "cannot borrow a Copyable type" rule is removed.</li>
-<li>The planned <code>Owned</code> / <code>Copyable</code> generic constraints are dropped. Generics stay monomorphized;
-  generic code that copies a <code>T</code> is checked at instantiation.</li>
-<li>Passing a large value by value copies it. Convention: take <code>&amp;T</code> for read-only parameters. A
-  lint for large implicit copies is a candidate.</li>
+<li>The planned <code>Owned</code> / <code>Copyable</code> generic constraints are dropped, for good: a <code>T: Copyable</code> bound was raised
+  again and rejected by the owner on 2026-12-23, together with every other trace of the two categories. The
+  accepted cost is that a library which starts to copy a <code>T</code> in a generic body breaks users of that function
+  with a move-only type. Generics stay monomorphized;
+  generic code that copies a <code>T</code> writes <code>x.copy()</code>, which is checked at instantiation.</li>
+<li>Convention: take <code>&amp;T</code> for read-only parameters. A large value passed by value is copied or moved
+  explicitly (§1.1).</li>
 <li>Class layout in FLIR lowering changes from heap-pointer to inline.</li>
 </ul>
 <h2 id="2-references-planned">2. References [PLANNED]<a class="headerlink" href="#2-references-planned" title="Permanent link">&para;</a></h2>
@@ -2245,13 +2266,23 @@ destructor</em>, <em>copyable</em>. Diagnostics speak in terms of "cannot be cop
 <ul>
 <li><code>&amp;T</code> — shared, read-only reference (transitively const; see §4).</li>
 <li><code>&amp;mut T</code> — mutable reference, <strong>exclusive</strong>.</li>
-<li>Receivers keep <code>&amp;this</code> and <code>&amp;mut this</code>. Today a parameter is written <code>&amp;name: T</code>; moving the <code>&amp;</code>
-  into the type is open, and the docs/parser mismatch should be resolved with this change.</li>
+<li>Receivers keep <code>&amp;this</code> and <code>&amp;mut this</code>. A parameter is <code>name: &amp;T</code> or <code>name: &amp;mut T</code> (decided
+  2026-12-23, Level FS-67): <code>&amp;T</code> is a type, written the same way for parameters, variables, fields and
+  return values. fsc still parses <code>&amp;name: T</code>; about 120 <code>.fire</code> files need the mechanical change.</li>
 </ul>
 <h3 id="22-exclusivity">2.2 Exclusivity<a class="headerlink" href="#22-exclusivity" title="Permanent link">&para;</a></h3>
 <p>While a <code>&amp;mut</code> to a value is live, no other reference to it (shared or mutable) is live. Checked
 over lexical scope (no full non-lexical-lifetime analysis initially). Today there is no
 exclusivity check at all.</p>
+<p>Decided 2026-12-23 (Level FS-59):</p>
+<ul>
+<li><strong>Fields are separate.</strong> A <code>&amp;mut this.items</code> does not conflict with reading <code>this.count</code>. Elements of
+  an array or collection are not told apart (<code>i == j</code> is not known), and a method call uses its whole
+  receiver, because only the signature is considered.</li>
+<li><strong>Arguments may read what the call changes.</strong> <code>list.add(list.length())</code> is valid: the mutable borrow
+  of a receiver or argument starts when the body does; until then it is a shared borrow. So
+  <code>list.add(list.removeAt(0))</code> is an error.</li>
+</ul>
 <h3 id="23-where-references-may-appear">2.3 Where references may appear<a class="headerlink" href="#23-where-references-may-appear" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Allowed as parameters and locals.</li>
@@ -2266,6 +2297,22 @@ exclusivity check at all.</p>
   Decided 2026-11-19; replaces the earlier blanket "no reference fields". Copying a <code>&amp;T</code> copies the
   reference, and <code>&amp;mut T</code> cannot be copied. Never returning or storing a reference to a
   local is what makes dangling references impossible.</li>
+<li><strong>References may be stored in classes and collections</strong> (<code>tokens: &amp;ArrayList&lt;Token&gt;</code> as a field,
+  <code>ArrayList&lt;&amp;string&gt;</code>), confirmed by the owner 2026-12-23 over the alternative of allowing them only in
+  a few built-in types. No lifetime annotations: after a call that gets a <code>&amp;mut</code> to something that can
+  hold references, it is assumed to hold every fitting reference among the other arguments
+  (<code>names.add(s)</code> ties <code>names</code> to <code>s</code>), whatever the body does. This is conservative but depends only on
+  signatures.</li>
+<li>A reference-carrying class may not be hidden behind a base class or interface that does not carry
+  references (<code>Box&lt;Task&gt;</code> holding a <code>&amp;string</code>), since the type would no longer show the borrow.</li>
+<li><strong><code>held</code></strong> (decided 2026-12-23): <code>fn current(&amp;this) -&gt; held &amp;Token</code> says that the result refers to what
+  the object's stored references point at, not into the object, so a parser can hand out a <code>&amp;Token</code> and
+  still <code>advance()</code>. The default stays "tied to <code>this</code>". The body is checked against the promise, and only
+  shared references qualify. This is the one common use of Rust's lifetimes without the names: with
+  several stored references the result is tied to all of them. Inferring it from the body was rejected,
+  because editing a body could then break callers; named lifetimes can be added later, compatibly.
+  A reference that comes out as the class's own type argument (<code>ArrayList&lt;&amp;string&gt;</code>) is held without the
+  marker.</li>
 </ul>
 <p>Returning a value by value is always fine and is a move: the caller receives ownership.</p>
 <h3 id="24-deferred-pointer-like-types">2.4 Deferred pointer-like types<a class="headerlink" href="#24-deferred-pointer-like-types" title="Permanent link">&para;</a></h3>
@@ -2283,13 +2330,11 @@ recursive types (lists, trees) and owned polymorphic values are not expressible.
 <li><strong>References are transparent</strong> (as in C++): there is no dereference operator; a reference used
   where a value is expected designates the referent, and assigning through a <code>&amp;mut</code> assigns the
   referent.</li>
-<li><strong>References into module-level variables.</strong> A function may return a reference derived from a
-  constant module-level variable. Mutable module-level variables are a hole in function-local
-  exclusivity checking (another function can change the global while a reference into it is live),
-  so: while a reference into a non-constant module-level variable is live (a reference passed to a
-  call, including a receiver, is live during the call), the program may not call a function that
-  may access that variable (it names it, or may call something that does; an interface or base
-  class call may reach any implementation). fsc is whole-program, so it can check this.</li>
+<li><strong>No mutable module-level state</strong> (decided 2026-12-23, Level FS-61; replaces the 2026-11-20 rule that
+  traced which functions "may access" a global). A mutable global can change under a live reference, and
+  tracing calls made legality depend on function bodies. Module-level variables are constants (§5.8), so
+  nothing can change behind a reference that a function received. A function may return a reference to a
+  constant.</li>
 <li><strong><code>&amp;x</code></strong> creates a shared reference explicitly; it is optional where a shared borrow is implicit
   and required to make an inferred generic type argument a reference (<code>g(&amp;d)</code>). <code>&amp;mut x</code> remains
   required for mutable borrows.</li>
@@ -2380,7 +2425,9 @@ impact. Decided 2026-11-20:</p>
 <li>Polymorphism is through references (and later <code>Box</code>), never by value, so a variable never holds a subclass instance. Slicing exists only on copy or
   assignment through a reference to an open class: it copies (or overwrites) exactly the static
   type's part, which is well-defined and safe because anything that owns a resource must be
-  <code>unique</code> or have a copy hook. fsc may warn when the class has subclasses (decided 2026-11-20).
+  <code>unique</code> or have a copy hook. A copy through a reference to a class that is not <code>final</code> must be
+  written <code>x.copy()</code>, even for plain data (<code>FS-VAL-0026</code>, decided 2026-12-23), so a lost subclass part
+  is never silent.
   Consequence: a bare <code>Shape s = Circle(...)</code> for an abstract <code>Shape</code> is an error; use <code>&amp;Shape</code>. The spec says nothing about how values are laid out in memory:
   inline storage is an implementation choice, and the only language-level fact is that a variable
   of a class type holds exactly that class (owned polymorphism is <code>Box&lt;T&gt;</code>). Allowing implicit
@@ -2420,7 +2467,7 @@ are not dynamically <code>Object</code>s.</p>
   in reverse order and the class's own drop hook does not run.</li>
 <li><strong>Static methods and static fields</strong> are both supported (<code>static fn</code>, <code>static</code> fields), with the
   usual visibility modifiers and <code>const</code>/<code>final</code>. Static fields are variables with class scope: they
-  follow the same initialization, drop, and "may access" rules as module-level variables. A static
+  are constants, like module-level variables (§5.8). A static
   field exists once for the whole class, shared by every instantiation of a generic class, so static
   members cannot use the class's type parameters.</li>
 </ul>
@@ -2478,16 +2525,16 @@ once), not in what it can do.</p>
 </ul>
 <h3 id="58-module-level-variables-and-the-program-entry-point-decided-2026-11-20">5.8 Module-level variables and the program entry point (decided 2026-11-20)<a class="headerlink" href="#58-module-level-variables-and-the-program-entry-point-decided-2026-11-20" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A module-level variable is <code>name: T = init;</code> with a required initializer; mutable by default, or
-  <code>final</code> / <code>const</code>; private to its module unless exported. A <code>const</code> initializer may be any
-  expression (fixed-array sizes need a compile-time constant, defined with the types chapter).</li>
-<li><strong>Initialization order</strong>: the depth-first postorder of the import graph from the entry module
-  (<strong>import cycles are allowed</strong>: an edge back to a module already in progress is skipped), source
-  order within a module, all before <code>main</code>.
-  An initializer must not read a variable initialized later, directly or through a call that may
-  access it (the "may access" rule of §2.5), so a cycle can never produce an uninitialized read.
-  Module-level variables are dropped at program end in the reverse of initialization order. Cyclic
-  package dependencies (kiln) are a separate matter, expected to be forbidden.</li>
+<li><strong>A module-level variable is a constant</strong>: <code>const name: T = init;</code>, where <code>init</code> is a constant
+  expression evaluated at compile time; private to its module unless exported. Static fields follow the
+  same rule. Decided 2026-12-23 (Level FS-61), replacing mutable module-level variables and their
+  initialization order. The owner's reason: mutable globals are bad practice, and configuration constants
+  are the one real use. Shared state is created in <code>main</code> and passed down.</li>
+<li>Consequences: no code runs before <code>main</code>, nothing is dropped after it, declaration order does not matter,
+  and <strong>import cycles are allowed</strong> without any initialization rule. A constant may not depend on itself.
+  Cyclic package dependencies (kiln) are a separate matter, expected to be forbidden.</li>
+<li>Given up for now, addable later: constants of a class type (needs constructors run at compile time) and
+  collections built at startup.</li>
 <li><strong>There is no script mode.</strong> The entry point is always <code>fn main() -&gt; void</code> in the entry module, with
   no arguments (command-line arguments are a library concern, <code>std.cli.args</code>). Top-level statements
   are never allowed in any module: only declarations and variable initializers. Supersedes today's
@@ -2496,6 +2543,20 @@ once), not in what it can do.</p>
   examples too.</li>
 <li>A normal return from <code>main</code> exits with status 0; an uncaught exception exits with a nonzero status
   (fsc documents the number, 101 today). Exiting with a chosen code is a library function.</li>
+</ul>
+<h3 id="59-modules-and-imports-decided-2026-12-23">5.9 Modules and imports (decided 2026-12-23)<a class="headerlink" href="#59-modules-and-imports-decided-2026-12-23" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Importing a module names it.</strong> <code>import @firescript/std.io;</code> gives <code>io.println(...)</code>, and
+  <code>import @firescript/std;</code> gives <code>std.io.println(...)</code>. <code>as</code> renames. Importing one item
+  (<code>import @firescript/std.io.println;</code>) stays. Only the submodules a program names become part of it, which
+  is unobservable because no module runs code before <code>main</code>.</li>
+<li><strong>No wildcard import</strong> (<code>import path.*;</code>): a new export in a library could clash with a name of the
+  program, and importing the module covers the need.</li>
+<li><strong>One meaning per path.</strong> A module may not export a name that is also one of its submodules, and
+  <code>name.fire</code> may not sit next to a module directory <code>name</code>. The clash is an error where it is declared.</li>
+<li><code>exit</code> is imported (<code>@firescript/std.process.exit</code>), not part of the prelude, and returns <strong><code>never</code></strong>, a
+  return-type marker for functions that do not come back. User functions may use it too.</li>
+<li>Importing <code>exit</code> works in fsc today; the rest does not yet (Level FS-87). Rules: chapter 9 of the specification.</li>
 </ul>
 <h2 id="6-primitive-bindings-planned">6. Primitive bindings [PLANNED]<a class="headerlink" href="#6-primitive-bindings-planned" title="Permanent link">&para;</a></h2>
 <p>Binding a library class to a primitive type lets <code>a.abs()</code> work on an <code>int32</code>.</p>
@@ -2618,7 +2679,13 @@ model (§5) it depends on.</p>
 <li><strong>Ergonomics of <code>Result</code> everywhere.</strong> If every fallible call returns a <code>Result</code>, propagating an
   error through several calls needs a short form. A propagation operator (a postfix <code>?</code> or a
   <code>try</code>-expression that returns early with the error) is strongly recommended; without it,
-  every call site needs an explicit match. Open.</li>
+  every call site needs an explicit match. <strong>Decided 2026-12-23</strong> (Level FS-62): a postfix <code>?</code> on <code>Result</code>
+  and <code>Option</code>. It yields the value or returns the error from the enclosing function; an error is boxed
+  when the function returns <code>Result&lt;T, Box&lt;B&gt;&gt;</code>, and is otherwise passed on unchanged.</li>
+<li><strong>Traps stay catchable</strong> (confirmed by the owner 2026-12-23, Level FS-62, over making them end the
+  program). <code>try</code> is never required and signatures do not list exceptions; most code is expected to use
+  <code>Result</code> and <code>Option</code>, and to catch only where a failure must be survived. The cost question of §9.4
+  is about the implementation, not the language.</li>
 <li><strong><code>unwrap()</code> and friends.</strong> <code>Result.unwrap()</code> cannot return a value when the result is an error.
   Proposal: it raises an exception (<code>UnwrapException</code> carrying the error), as the one explicit,
   named bridge from a <code>Result</code> to an exception. Open.</li>
@@ -2713,8 +2780,8 @@ capture. An uncaught exception prints its traceback to stderr and exits with a n
   maybe-<code>int32</code> does not allocate.</li>
 <li><strong>Ordering.</strong> Until generic enums land, <code>T?</code>, <code>null</code> and the null-flow rule stay as shipped in
   0.6.0. Removal is scheduled with the object model in 0.9.0.</li>
-<li><strong>Not decided here.</strong> An optional-chaining operator and <code>?</code>-style propagation are deferred;
-  they are tied to operator overloading and the error design (§9.2).</li>
+<li><strong>Not decided here.</strong> An optional-chaining operator is deferred; it is tied to operator overloading.
+  Propagation with <code>?</code> is decided in §9.2.</li>
 </ul>
 <h2 id="13-numeric-literals-planned">13. Numeric literals [PLANNED]<a class="headerlink" href="#13-numeric-literals-planned" title="Permanent link">&para;</a></h2>
 <p>Decided 2026-11-20 (owner proposal; the three details below were recommendations the owner did not
@@ -2792,8 +2859,8 @@ return, array element) but not as an operand of an operator, so <code>n &lt;= 1<
 <li><strong>Slicing</strong>, Python-like, on strings and arrays: <code>x[a:b]</code> and <code>x[a:b:step]</code>, with omitted bounds
   (<code>x[2:]</code>, <code>x[:-1]</code>, <code>x[::-1]</code>) and negative bounds counted from the end (negative indexing exists:
   <code>x[-1]</code>). A slice is a <strong>view</strong>: <code>&amp;string</code> or <code>&amp;T[]</code> (possibly strided or reversed), not a copy.
-  Used where a value is expected it is copied (the implicit deep copy), so <code>t: string = s[1:3]</code> is
-  independent of <code>s</code>; passed to a reference parameter it copies nothing. <code>&amp;mut a[1:3]</code> is a mutable
+  Used where a value is expected a string slice is copied, so <code>t: string = s[1:3]</code> is independent of
+  <code>s</code>, and an array slice needs <code>.copy()</code> (§1.1); passed to a reference parameter it copies nothing. <code>&amp;mut a[1:3]</code> is a mutable
   view. While a view is live the original cannot be changed (the usual exclusivity rules). Bounds
   outside the sequence <strong>throw</strong> (no silent clamping; use <code>s[2:]</code> for "the rest"); a zero step
   throws. Slice assignment (<code>a[1:3] = b</code>) is out of the draft. Strings are immutable, so their views
@@ -2855,11 +2922,11 @@ return, array element) but not as an operand of an operator, so <code>n &lt;= 1<
 <li><strong>Evaluation order is strictly left to right</strong>: operands, arguments, and in <code>place = value</code> the place's
   subexpressions before the value. <code>&amp;&amp;</code> and <code>||</code> short-circuit. No order is left unspecified.</li>
 <li><strong>Conditional expression</strong>: Python's <code>a if c else b</code> (replaces the reserved <code>ternary ... then ...
-  else</code>; <code>?</code> stays free for possible later propagation operators). The condition is <code>bool</code>; both
+  else</code>; <code>?</code> is the propagation operator, §9.2). The condition is <code>bool</code>; both
   branches convert to a common type, using the expected type.</li>
 <li><strong>Chained comparison</strong> for the ordering operators only: <code>0 &lt;= i &lt; n</code> means <code>0 &lt;= i &amp;&amp; i &lt; n</code> with <code>i</code>
   evaluated once. Not for <code>==</code> or <code>!=</code>.</li>
-<li><strong>Constant expressions</strong>: literals; operators and parentheses on constant expressions; <code>const</code>
+<li><strong>Constant expressions</strong>: literals; array literals and enum variants made of constant expressions; operators and parentheses on constant expressions; <code>const</code>
   variables whose initializers are constant expressions; <code>.length()</code> of a fixed-size array. They are
   evaluated at compile time with the usual semantics (overflow or division by zero is a compile
   error). Needed for array sizes, constant indices, and constant overflow checks.</li>
@@ -2868,7 +2935,7 @@ return, array element) but not as an operand of an operator, so <code>n &lt;= 1<
 <li><strong>A literal with no context</strong> defaults to <code>int32</code> (integer) or <code>float64</code> (float), with the usual fit
   check (<code>println(3000000000)</code> is an error; add a suffix). An implementation may warn.</li>
 <li><strong>List comprehensions</strong> <code>[e for x in xs (for y in ys | if c)*]</code> (clauses nest left to right) produce an
-  <code>ArrayList&lt;T&gt;</code>; the elements are copies; the variable is scoped to the comprehension. The loop
+  <code>ArrayList&lt;T&gt;</code>; the element expression follows the rule of <code>a = b</code> (§1.1); the variable is scoped to the comprehension. The loop
   variable of a comprehension or a <code>for-in</code> has an <strong>optional annotation</strong>: unannotated, it is a
   shared reference to each element (the uniform rule: plain place borrows); <code>x: T</code> is a binding of
   type <code>T</code> initialized by the implicit conversions (so <code>s: string</code> copies, <code>s: &amp;string</code> borrows,
@@ -2903,7 +2970,7 @@ return, array element) but not as an operand of an operator, so <code>n &lt;= 1<
   them; <code>move fn(x) { ... }</code> owns its captures. Capture model: a non-capturing lambda is a plain
   function value; a borrowing lambda (the default) captures by reference (shared if only read,
   exclusive if it mutates), is reference-carrying, and cannot escape its scope; a <code>move</code> lambda
-  copies what it captures (moves it if move-only) and may escape inside a <code>Box&lt;fn(...)&gt;</code>.
+  copies what it captures if its type is simple, moves it otherwise, and may escape inside a <code>Box&lt;fn(...)&gt;</code>.
   <code>fn(A) -&gt; R</code> as a <em>parameter</em> type is implicitly generic over the concrete closure; as a variable,
   field, or element type it holds only a non-capturing function; <code>&amp;fn</code>, <code>&amp;mut fn</code>, and <code>Box&lt;fn&gt;</code>
   hold any closure. A closure that only reads is callable through <code>&amp;</code>; one that mutates needs

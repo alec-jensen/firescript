@@ -2379,10 +2379,10 @@
 <h2 id="ownership-lifetime">Ownership &amp; Lifetime<a class="headerlink" href="#ownership-lifetime" title="Permanent link">&para;</a></h2>
 <p>Every class can be copied unless it is <code>unique</code> or holds a move-only value; how it is copied and stored is derived from its fields, never declared (see <a href="../memory_management/#1-value-kinds">Memory Management</a>). Instances participate in the deterministic ownership model:</p>
 <ul>
-<li>Construction produces a new owned instance. Binding the result to a variable creates that variable as the initial owner.</li>
+<li>Construction produces a new instance. The variable it is bound to is its first owner.</li>
 <li>Passing a named instance to a by-value parameter copies it (<code>move x</code> hands it over instead).</li>
 <li>Borrow syntax (<code>&amp;Person</code>, <code>&amp;mut Person</code>) gives access to an instance without copying or moving it.</li>
-<li>Fields that are owned types are dropped in reverse order of their construction when the containing object is dropped.</li>
+<li>Fields that need cleanup are dropped in reverse order of their construction when the containing object is dropped.</li>
 <li>A <code>drop(&amp;mut this)</code> hook acts as a destructor [IMPLEMENTED]. It runs exactly once, at the inserted drop point (see <a href="#unique-classes-and-the-copy-drop-hooks-implemented">hooks</a>).</li>
 <li><code>person.copy()</code> returns an independent deep copy of any class that is not move-only (see "Explicit copy" below).</li>
 <li>Inheritance does not change ownership: moving a <code>Student</code> moves its base <code>Person</code> subobject as part of the same operation.</li>
@@ -2392,7 +2392,7 @@
 <ul>
 <li><strong><code>&amp;this</code></strong> — read-only borrow. The method may read fields but cannot assign to them. Use this for query/observer methods.</li>
 <li><strong><code>&amp;mut this</code></strong> — mutable borrow. The method may read and write fields without consuming the instance. Use this for constructors and any method that modifies state.</li>
-<li><strong><code>this</code></strong> (owning) [PLANNED] — the method takes ownership of the instance and consumes it. Use this only when the instance will be destroyed or irreversibly transferred. Consuming receivers are not supported yet: <code>owned this</code> or a plain <code>this</code> receiver on an ordinary method is a compile error.</li>
+<li><strong><code>this</code></strong> (owning) [PLANNED] — the method takes ownership of the instance and consumes it. Use this only when the instance will be destroyed or irreversibly transferred. Consuming receivers are not supported yet: a plain <code>this</code> receiver on an ordinary method is a compile error.</li>
 </ul>
 <p>The compiler enforces this: assigning to <code>this.field</code> inside a <code>&amp;this</code> method is a compile error, and <code>this</code> itself can never be assigned (<code>this = ...</code> is an error; assign to its fields instead).</p>
 <p>Any type can be borrowed, including primitives (<code>&amp;mut x: int32</code>) and classes made only of primitives [IMPLEMENTED].</p>
@@ -2679,8 +2679,7 @@ println(p.second);  // hello
 <h2 id="plain-data-classes-implemented">Plain-data classes [IMPLEMENTED]<a class="headerlink" href="#plain-data-classes-implemented" title="Permanent link">&para;</a></h2>
 <p>A class whose fields (inherited ones included) are all primitives or plain-data classes, that
 defines no <code>copy</code> or <code>drop</code> hook and is not <code>unique</code>, is <em>plain data</em>: it is stored inline and
-copied bitwise, and nothing is dropped. No annotation is needed (the former <code>copyable class</code>
-modifier was removed and is now an error). A class used as a nullable type (<code>Point?</code>, or
+copied bitwise, and nothing is dropped. No annotation is needed. A class used as a nullable type (<code>Point?</code>, or
 <code>Option&lt;Point&gt;</code>) is not plain data, whatever its fields.</p>
 <pre><code class="language-firescript">class Point {
     public x: float32;
@@ -2750,7 +2749,7 @@ class Doc {
   <code>fn drop(&amp;mut this)</code> returns nothing, is written without <code>-&gt;</code>, and is called only by the
   language: <code>x.drop()</code> is <code>FS-VAL-0014</code>. A method named <code>copy</code> or <code>drop</code> with any other receiver,
   parameters or return type is <code>FS-VAL-0016</code> / <code>FS-VAL-0015</code>.</li>
-<li>A <code>drop</code> hook runs exactly once per owned value, at the existing drop points, before the class's
+<li>A <code>drop</code> hook runs exactly once per value, at the existing drop points, before the class's
   own fields are dropped (so it can still read them); then the base class part is dropped the same
   way (derived hook, derived fields, base hook, base fields). A class with a <code>drop</code> hook is
   never plain data, so its values are always dropped.</li>

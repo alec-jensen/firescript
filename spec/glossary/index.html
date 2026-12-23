@@ -1635,6 +1635,9 @@
 a code belongs to exactly one rule, and codes are never reused or renumbered (retire, don't
 recycle). Areas follow the chapters, not the compiler's phases. <code>FSC-*</code> codes are compiler-internal
 (internal errors, platform limits, directives) and never appear in the spec.</p>
+<p>Retired, never to be reused: codes FS-VAL-0005, FS-VAL-0024 and FS-DECL-0049, and rules value.ref.3,
+value.excl.6, value.excl.7, value.drop.10 and decl.init.1 to decl.init.3 (module-level variables became
+constants, 2026-12-23).</p>
 <p>areas: LEX, SYN, TYPE, EXPR, STMT, DECL, VAL, ERR, MOD, COMP, LIB</p>
 <h2 id="terms">Terms<a class="headerlink" href="#terms" title="Permanent link">&para;</a></h2>
 <p>d[binding]
@@ -1644,7 +1647,9 @@ A field, method, or [[constructor]] declared in the body of a class, enum, or in
 <p>d[constructor]
 A function that initializes a new instance of a class. It is declared in the class body with the name of the class.</p>
 <p>d[module]
-A source file, or a directory with an <code>init.fire</code>, that can be imported (chapter 9).</p>
+A source file, or a directory of source files, that can be imported ([[mod.file.1]]).</p>
+<p>d[package]
+A [[module]] distributed as a unit and named <code>@owner/name</code> ([[mod.file.3]]).</p>
 <p>d[overload set]
 The functions, methods, or [[constructor|constructors]] that share one name in one scope.</p>
 <p>d[exception]
@@ -1667,6 +1672,10 @@ Describes a type whose values can be unpacked into a list of variables. Such a t
 The contents denoted by a [[binding]], a field, or an array element. Every type is a value type; a class instance is stored inline in the place that holds it.</p>
 <p>d[copy]
 A new [[value]] equal to an existing one and independent of it (no shared storage). Also the operation that creates it.</p>
+<p>d[plain data]
+Describes a type whose values own nothing that needs cleanup and are cheap to copy: the numeric types, <code>bool</code>, <code>char</code>, a [[shared reference]], and a class or enum made only of [[plain data]] that is not [[unique]] and has no hooks ([[value.copy.17]]).</p>
+<p>d[simple]
+Describes a type whose values are [[copy|copied]] without being asked: [[plain data]] and <code>string</code>.</p>
 <p>d[copy hook]
 A function a class defines to replace its memberwise [[copy]].</p>
 <p>d[move]

@@ -2367,15 +2367,18 @@ big: int64 = 3000000000;  // the literal is an int64</p>
 #### Static semantics
 
 r[expr.const.1]
-A constant expression is a literal; an operator or a parenthesis applied to constant expressions; a
-`const` variable whose initializer is a constant expression; or `.length()` of an array of a fixed
-size. It is evaluated at compile time, with the semantics of this chapter.
+A constant expression is a literal; an operator or a parenthesis applied to constant expressions; an
+array literal whose elements are constant expressions; an enum variant whose payload, if any, consists of
+constant expressions; a `const` variable whose initializer is a constant expression; or `.length()` of an
+array of a fixed size. It is evaluated at compile time, with the semantics of this chapter.
 
 #### Notes
 
-A constant expression is needed where the language requires one, such as the size of an array type
-([[type.arr.5]]). A `const` variable whose initializer is not a constant expression is still valid
-but cannot be used there.
+A constant expression is needed where the language requires one: the size of an array type
+([[type.arr.5]]) and the initializer of a module-level variable or static field ([[decl.var.3]]). A local
+`const` variable whose initializer is not a constant expression is still valid but cannot be used there.
+
+A constant is a value, not a piece of text: `SIZE * 2` with `const SIZE: int32 = 2 + 3;` is 10.
 
 ## 4.3 Names, members, and calls
 
@@ -2548,7 +2551,7 @@ x: int32 = 1 if ok else &quot;two&quot;;
 <h3 id="precedence">Precedence<a class="headerlink" href="#precedence" title="Permanent link">&para;</a></h3>
 <h4 id="static-semantics_4">Static semantics<a class="headerlink" href="#static-semantics_4" title="Permanent link">&para;</a></h4>
 <p>r[expr.prec.1]
-From highest to lowest, the operators bind in this order: postfix (call, index and slice, <code>.</code>, <code>x++</code>,
+From highest to lowest, the operators bind in this order: postfix (call, index and slice, <code>.</code>, <code>?</code>, <code>x++</code>,
 <code>x--</code>); <code>**</code>, which is right-associative and binds tighter than a unary operator on its left, so
 <code>-2 ** 2</code> is <code>-4</code>, and its exponent may be unary; the prefix operators (<code>+</code>, <code>-</code>, <code>!</code>, <code>~</code>, <code>++</code>, <code>--</code>,
 <code>move</code>, <code>&amp;</code>, <code>&amp;mut</code>); <code>*</code>, <code>/</code>, <code>%</code>; <code>+</code>, <code>-</code>; <code>&lt;&lt;</code>, <code>&gt;&gt;</code>; <code>&amp;</code>; <code>^</code>; <code>|</code>; the ordering comparisons;
@@ -2644,8 +2647,8 @@ is scoped to the comprehension.</p>
 <h4 id="dynamic-semantics_8">Dynamic semantics<a class="headerlink" href="#dynamic-semantics_8" title="Permanent link">&para;</a></h4>
 <p>r[expr.comp.3]
 A comprehension builds its list eagerly, in order: for each element of the first source, the nested
-clauses run, and each element expression that passes every <code>if</code> clause is appended. Each appended
-element is a [[copy]] of the [[value]] of the element expression.</p>
+clauses run, and each element expression that passes every <code>if</code> clause is appended. The element
+expression is used as the initializer of a [[binding]] would be ([[value.copy.5]], [[value.copy.19]]).</p>
 <p>r[expr.comp.4]
 If evaluating an element throws, the partial list is [[drop|dropped]] and the [[exception]] propagates.</p>
 <h3 id="f-strings">f-strings<a class="headerlink" href="#f-strings" title="Permanent link">&para;</a></h3>
@@ -2697,8 +2700,8 @@ A lambda captures the variables of enclosing scopes that its body uses.
 r[expr.lam.4]
 A lambda without `move` captures by [[reference]]: a [[shared reference]] to a variable that its body
 only reads, and a [[mutable reference]] to a variable that its body assigns to or borrows mutably. It is
-[[reference-carrying]]. A lambda with `move` owns what it captures: a variable of a type that is not
-[[move-only]] is [[copy|copied]] into it, and one of a [[move-only]] type is [[move|moved]] into it.
+[[reference-carrying]]. A lambda with `move` owns what it captures: a variable of an
+[[simple]] type is [[copy|copied]] into it, and any other is [[move|moved]] into it.
 
 r[expr.lam.5]
 A lambda that captures nothing is a function [[value]]. Any lambda may be passed by [[value]] for a

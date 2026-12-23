@@ -2096,10 +2096,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#t-cs-01-tell-internal-compiler-errors-apart-from-diagnostics-s-todo" class="md-nav__link">
+  <a href="#t-cs-01-tell-internal-compiler-errors-apart-from-diagnostics-s-done-a9effb9" class="md-nav__link">
     <span class="md-ellipsis">
       
-        T-CS-01: Tell internal compiler errors apart from diagnostics (S) — todo
+        T-CS-01: Tell internal compiler errors apart from diagnostics (S) — done (a9effb9)
       
     </span>
   </a>
@@ -2254,6 +2254,117 @@
     <span class="md-ellipsis">
       
         T-CS-15: Close the slice (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#explicit-copy-slice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Explicit copy slice
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Explicit copy slice">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#slice-decisions_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slice decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#t-ec-01-xcopy-on-a-type-parameter-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-EC-01: x.copy() on a type parameter (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-ec-02-std-says-what-it-copies-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-EC-02: std says what it copies (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-ec-03-tests-and-docs-say-what-they-copy-m-split-by-directory-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-EC-03: Tests and docs say what they copy (M, split by directory) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-ec-04-make-the-implicit-copy-an-error-m-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-EC-04: Make the implicit copy an error (M) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-ec-05-copying-through-a-reference-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-EC-05: Copying through a reference (S) — todo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t-ec-06-close-the-slice-s-todo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-EC-06: Close the slice (S) — todo
       
     </span>
   </a>
@@ -3101,7 +3212,7 @@ Sizes: <strong>S</strong> is a short session, <strong>M</strong> is one full ses
 <li><strong>No real users yet</strong>: breaking changes need only a changelog Breaking Changes entry.</li>
 <li><strong>Deferred past 0.6.0</strong>: borrow-checker holes and diagnostic-cascade cleanup (0.8.0 memory
   rework), the fls/fsc terminology work, the formal specification, fuzzing.</li>
-<li><strong>Open owner decisions</strong> (do not decide in a task): a <code>?</code>-style propagation operator;
+<li><strong>Open owner decisions</strong> (do not decide in a task):
   <code>Result.unwrap()</code> throwing; an <code>Indexable</code> interface for <code>list[i]</code>; naming of the explicit
   arithmetic functions (camelCase vs snake_case); whether <code>catch</code> can rethrow; the <code>std.fs</code> split
   between <code>Result</code> and exceptions.</li>
@@ -3896,7 +4007,7 @@ the same time as any task that edits <code>parser/</code>, <code>semantic_analyz
   and T-CS-12.</li>
 </ul>
 <h3 id="tasks_2">Tasks<a class="headerlink" href="#tasks_2" title="Permanent link">&para;</a></h3>
-<h4 id="t-cs-01-tell-internal-compiler-errors-apart-from-diagnostics-s-todo">T-CS-01: Tell internal compiler errors apart from diagnostics (S) — <code>todo</code><a class="headerlink" href="#t-cs-01-tell-internal-compiler-errors-apart-from-diagnostics-s-todo" title="Permanent link">&para;</a></h4>
+<h4 id="t-cs-01-tell-internal-compiler-errors-apart-from-diagnostics-s-done-a9effb9">T-CS-01: Tell internal compiler errors apart from diagnostics (S) — <code>done (a9effb9)</code><a class="headerlink" href="#t-cs-01-tell-internal-compiler-errors-apart-from-diagnostics-s-done-a9effb9" title="Permanent link">&para;</a></h4>
 <p>Depends on: nothing.
 <code>_report_conversion_failure</code> (<code>main.py</code>) reports any exception from AST-to-FIR conversion or FLIR
 lowering as <code>FS-CGEN-0002</code>, and <code>main.py</code> has 14 <code>except Exception</code> blocks, so a compiler bug and
@@ -3906,6 +4017,11 @@ bug and names the stage. Keep a coded diagnostic only where the stage raises on 
 user error; go through the raise sites in <code>ast_to_fir.py</code> and <code>flir/lowering.py</code> and sort them.
 <strong>Done:</strong> a Python test that makes each stage raise an unexpected exception and checks the
 internal-error form and a non-zero exit; changelog (error format).</p>
+<p>Notes for later tasks: any exception out of a stage is reported as <code>FSC-INT-0001</code>
+(<code>errors.InternalCompilerError</code>) unless it is an <code>errors.RejectedProgram</code>. A user error found in
+conversion or lowering raises <code>FIRRejection</code> or <code>LoweringRejection</code>; plain <code>FIRConversionError</code> and
+<code>LoweringError</code> mean the front end let something through. T-CS-06's "no recorded type" is the
+second kind. <code>lint_text</code> reports the same way.</p>
 <h4 id="t-cs-02-typeref-m-todo">T-CS-02: <code>TypeRef</code> (M) — <code>todo</code><a class="headerlink" href="#t-cs-02-typeref-m-todo" title="Permanent link">&para;</a></h4>
 <p>Depends on: nothing.
 Add the value type from decision 2 under <code>firescript/utils/</code>, with <code>parse</code>, <code>format</code>, type
@@ -4036,6 +4152,74 @@ Update the 0.8.0 section (which still lists landed work as future),
 <code>copyable class</code>, struct arguments), and the "Read before any task" notes under the Interfaces
 slice. Re-run T-CS-14 and record the numbers beside the first set.
 <strong>Done:</strong> <code>python tests/run.py --profile ci</code> passes; the docs name one owner for each rule.</p>
+<h2 id="explicit-copy-slice">Explicit copy slice<a class="headerlink" href="#explicit-copy-slice" title="Permanent link">&para;</a></h2>
+<p><strong>Goal:</strong> a copy that costs something is always written in the program.</p>
+<pre><code class="language-firescript">ys: ArrayList&lt;int32&gt; = xs;         // error: xs.copy() or move xs
+ys: ArrayList&lt;int32&gt; = xs.copy();
+name2: string = name;              // strings still copy
+</code></pre>
+<p><strong>Decided by the owner 2026-12-23</strong> (Level FS-60; tasks tracked under FS-85). It replaces the
+2026-11-19 decision that every copy is implicit. Order: after the Consolidation slice, because T-CS-11
+rewrites the same code. T-EC-01 to T-EC-03 change no rule and may run earlier.</p>
+<p><strong>In:</strong> the implicit-copy rule, generic code, <code>std</code>, tests, docs.
+<strong>Out:</strong> returning references from <code>get</code> (FS-59), sharing string storage, <code>move</code> lambdas and slices of
+arrays (not implemented; the specification already has the rule for them).</p>
+<p><strong>Specification:</strong> <a href="../../spec/07-values/">07 §7.1</a> (<code>value.copy.1</code>, <code>.3</code> to <code>.5</code>, <code>.17</code> to <code>.20</code>,
+<code>value.move.7</code>, <code>.10</code>); rationale in <a href="../language_model_redesign/">language_model_redesign.md</a> §1.1. The
+rules are written but unverified.</p>
+<p><strong>Size of the change</strong>, measured 2026-12-23 at 0345f93: 421 places in <code>std</code>, the run tests and the
+owner's 2026 puzzle programs copy a value that owns something. 151 are strings and stay. 155 are of a
+type-parameter type and 115 are arrays, collections, classes or enums; 25 of those 270 are in <code>std</code>.</p>
+<h3 id="slice-decisions_3">Slice decisions<a class="headerlink" href="#slice-decisions_3" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Implicit:</strong> numbers, <code>bool</code>, <code>char</code>, <code>string</code>, and a class or enum made only of numbers, <code>bool</code>,
+   <code>char</code> and other such types, with no hook and not <code>unique</code>. A class with a <code>string</code> field is not.</li>
+<li><strong>Everything else is an error</strong> when a place is used by value without <code>copy()</code> or <code>move</code>
+   (<code>FS-VAL-0025</code>): initializer, assignment, by-value argument, array element, enum payload, returned
+   or yielded place. <code>return x;</code> of a local or by-value parameter stays an implicit move.</li>
+<li><strong>Generic code:</strong> a <code>T</code> always needs <code>copy()</code> or <code>move</code>, checked once at the definition. Whether <code>T</code>
+   can be copied at all is still checked per instantiation (<code>FS-VAL-0002</code>).</li>
+<li><strong>Through a reference</strong> to a class that is not <code>final</code>, even plain data needs <code>copy()</code>
+   (<code>FS-VAL-0026</code>): the object may be of a subclass, whose part is not copied.</li>
+</ol>
+<h3 id="tasks_3">Tasks<a class="headerlink" href="#tasks_3" title="Permanent link">&para;</a></h3>
+<h4 id="t-ec-01-xcopy-on-a-type-parameter-s-todo">T-EC-01: <code>x.copy()</code> on a type parameter (S) — <code>todo</code><a class="headerlink" href="#t-ec-01-xcopy-on-a-type-parameter-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: nothing.
+<code>x.copy()</code> on a <code>T</code> with no bounds is <code>FS-TYPE-0017</code> today. Accept it in generic functions and
+classes, on a variable, field and array element; reject a move-only instantiation with <code>FS-VAL-0002</code>.
+<code>copy()</code> on a place must make one copy, not two (<code>this.data[i].copy()</code>).
+<strong>Done:</strong> run tests for primitive, <code>string</code>, array and hook-class instantiations with copy counts;
+compile-fail test for a <code>unique</code> one, local and imported; changelog and docs.</p>
+<h4 id="t-ec-02-std-says-what-it-copies-s-todo">T-EC-02: <code>std</code> says what it copies (S) — <code>todo</code><a class="headerlink" href="#t-ec-02-std-says-what-it-copies-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-EC-01.
+The 25 places in <code>firescript/std</code>. Constructors (<code>Pair</code>, <code>Option</code>, <code>Result</code>, <code>Match</code>) <code>move</code> their
+arguments, which saves a copy each; reads out of a buffer use <code>copy()</code>.
+<strong>Done:</strong> no implicit copy of anything but a string left in <code>std</code>; hook-count tests updated only where
+a copy disappeared, each named in the commit.</p>
+<h4 id="t-ec-03-tests-and-docs-say-what-they-copy-m-split-by-directory-todo">T-EC-03: Tests and docs say what they copy (M, split by directory) — <code>todo</code><a class="headerlink" href="#t-ec-03-tests-and-docs-say-what-they-copy-m-split-by-directory-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-EC-01.
+About 245 places in <code>tests/sources</code>, and the examples under <code>docs/</code>. Behaviour and expected output do
+not change. Leave the tests that check implicit copying itself (<code>memory/implicit_copy_*</code>,
+<code>memory/element_read_copies_*</code> and similar) to T-EC-04.
+<strong>Done:</strong> a script or temporary compiler check lists what is left, and it is only those tests.</p>
+<h4 id="t-ec-04-make-the-implicit-copy-an-error-m-todo">T-EC-04: Make the implicit copy an error (M) — <code>todo</code><a class="headerlink" href="#t-ec-04-make-the-implicit-copy-an-error-m-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-CS-11, T-EC-02, T-EC-03.
+One predicate in <code>ownership_kind.py</code> decides whether a type is <em>simple</em>; the ownership pass from T-CS-11
+reports <code>FS-VAL-0025</code> with a message that names both fixes. The language server gets it through
+<code>lint_text</code>.
+<strong>Done:</strong> compile-fail tests for each position in decision 2 and for generic code, local and imported;
+the remaining tests from T-EC-03 rewritten; changelog (breaking change), <code>memory_management.md</code>, the
+other reference pages and the <code>CLAUDE.md</code> feature table.</p>
+<h4 id="t-ec-05-copying-through-a-reference-s-todo">T-EC-05: Copying through a reference (S) — <code>todo</code><a class="headerlink" href="#t-ec-05-copying-through-a-reference-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: T-EC-04, and <code>final class</code>, which fsc does not parse yet (0.9.0). Until it does, every class
+counts as open.
+Report <code>FS-VAL-0026</code> for plain-data classes reached through a <code>&amp;</code> parameter or <code>this</code>.
+<strong>Done:</strong> compile-fail and run tests with a subclass instance; changelog and docs.</p>
+<h4 id="t-ec-06-close-the-slice-s-todo">T-EC-06: Close the slice (S) — <code>todo</code><a class="headerlink" href="#t-ec-06-close-the-slice-s-todo" title="Permanent link">&para;</a></h4>
+<p>Depends on: every task above.
+<code>_implicit_copy</code> in <code>ast_to_fir.py</code> only copies strings; anything else reaching it is an internal error.
+Check whether <code>FSC-WARN-0001</code> (temporary copies) needs different advice.
+<strong>Done:</strong> <code>python tests/run.py --profile ci</code> passes; this section and the design document say it landed.</p>
 <h2 id="070-chimera">0.7.0 — Chimera<a class="headerlink" href="#070-chimera" title="Permanent link">&para;</a></h2>
 <p><strong>Carried over from 0.6.0</strong> (found during the 0.6.0 close-out, not yet scheduled as tasks):
 - A method call on a literal (<code>"abc".length()</code>) fails to parse: the literal branch of
@@ -4091,8 +4275,9 @@ both targets pass their golden suites on CI.</p>
 <hr />
 <h2 id="080-basilisk">0.8.0 — Basilisk<a class="headerlink" href="#080-basilisk" title="Permanent link">&para;</a></h2>
 <p><strong>Theme: Memory and safety model.</strong></p>
-<p>Replaces the Owned/Copyable model with value semantics: every type is a value, copying is the
-default, moving and borrowing are explicit. Also delivers const enforcement and member
+<p>Replaces the Owned/Copyable model with value semantics: every type is a value, plain data and
+strings copy, and copying anything else, moving and borrowing are explicit (see the Explicit copy
+slice). Also delivers const enforcement and member
 visibility. Full design: <a href="../language_model_redesign/">language_model_redesign.md</a> §1–§4.</p>
 <p>This release deliberately precedes self-hosting. The Python compiler is the only implementation
 right now; reworking the model before the self-hosted front-end and backend are written avoids
@@ -4107,24 +4292,36 @@ writing them twice.</p>
 </thead>
 <tbody>
 <tr>
-<td>Memberwise copy by default; explicit move; first-party deep-copy hook</td>
-<td>Predictable value semantics like C++; the Owned/Copyable categories disappear from user code.</td>
+<td>Implicit copy of plain data and <code>string</code> only; explicit <code>x.copy()</code> and <code>move x</code> for the rest; first-party deep-copy hook</td>
+<td>Every expensive copy is visible; the Owned/Copyable categories disappear from user code. <code>x.copy()</code>, <code>move</code> and the hooks have landed; the rest is the Explicit copy slice.</td>
 </tr>
 <tr>
 <td>Inline class layout (classes are values, not implicit heap pointers)</td>
 <td>Required by value semantics and by the performance goal.</td>
 </tr>
 <tr>
-<td><code>&amp;T</code> / <code>&amp;mut T</code> as real reference types with exclusive <code>&amp;mut</code></td>
-<td>Memory safety without runtime checks. Elided-lifetime returns allowed; no reference fields yet.</td>
+<td><code>&amp;T</code> / <code>&amp;mut T</code> as real reference types with exclusive <code>&amp;mut</code>, returnable (<code>held</code> for a reference the object only holds) and storable in classes and collections</td>
+<td>Memory safety without runtime checks or lifetime annotations (decided 2026-12-23, Level FS-59; design document §2.2, §2.3). <code>ArrayList.get</code> and <code>list[i]</code> then give the element itself, not a copy.</td>
 </tr>
 <tr>
 <td><code>const</code> enforcement: binding const, transitive const through <code>&amp;T</code>, const fields</td>
 <td><code>const</code> is currently parsed but not enforced.</td>
 </tr>
 <tr>
+<td>Constant expressions evaluated at compile time, for module-level constants, static fields and array sizes</td>
+<td>Decided 2026-12-23 (Level FS-61, work in FS-86). Today a module-level <code>const</code> takes only a literal (a <code>string</code> one runs at startup), and <code>int32[N]</code> does not parse.</td>
+</tr>
+<tr>
+<td>Module-level variables and static fields must be <code>const</code></td>
+<td>No mutable global state, no initialization order (design document §5.8). Comes after <code>main</code> becomes mandatory: nearly every test and example is a script whose variables are module-level today.</td>
+</tr>
+<tr>
 <td><code>private</code> / <code>protected</code> / <code>public</code> on class members</td>
 <td>Encapsulation; no member visibility exists today.</td>
+</tr>
+<tr>
+<td>Removal of <code>owned</code> parameters and of every other trace of the Owned / Copyable categories (Level FS-91)</td>
+<td>A bad idea the language should not carry.</td>
 </tr>
 <tr>
 <td>Removal of <code>copyable class</code>, <code>CopyableOption</code>/<code>CopyableResult</code>/<code>CopyablePair</code>, and the planned <code>Owned</code>/<code>Copyable</code> generic constraints</td>
@@ -4222,6 +4419,14 @@ where a row says otherwise.</p>
 <tr>
 <td>Exceptions raised by language operations (overflow, division by zero, bounds, invalid casts) as catchable <code>Exception extends Object</code> subclasses with <code>try</code> / <code>catch</code> / <code>finally</code>; fallible function calls return <code>Result</code>; debug-build stack traces</td>
 <td>Python-style error handling consistent with the safety model. See design doc §9.</td>
+</tr>
+<tr>
+<td>The propagation operator <code>expr?</code> on <code>Result</code> and <code>Option</code></td>
+<td>Decided 2026-12-23 (Level FS-62). Needs <code>Result</code> and <code>Option</code> as generic enums. Without it every fallible call needs its own <code>match</code>.</td>
+</tr>
+<tr>
+<td>Namespace imports (<code>import @firescript/std;</code>, <code>std.io.println(...)</code>), no <code>import path.*;</code>, and the <code>never</code> return type</td>
+<td>Decided 2026-12-23 (Level FS-87; specification chapter 9). Builds on T-CS-09.</td>
 </tr>
 <tr>
 <td>Generic enums and <code>Option&lt;T&gt;</code> as <code>enum { Some(T), None }</code>, matched with <code>match</code>; <code>Some</code>/<code>None</code> infer type arguments from the expected type; <code>null</code> and <code>T?</code> removed</td>

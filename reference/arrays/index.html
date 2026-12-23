@@ -2019,7 +2019,7 @@
 <p>Core arrays are fixed-size. The compiler supports <code>length()</code>, negative indexing, <code>index(value)</code>, and <code>count(value)</code>. Array slicing and core <code>sort()</code> are not implemented; sorting should come from standard library containers/utilities.</p>
 </blockquote>
 <h2 id="array-basics">Array Basics<a class="headerlink" href="#array-basics" title="Permanent link">&para;</a></h2>
-<p>In firescript, arrays are fixed-size, ordered collections of elements that all share the same type. Arrays are Owned types—they are stored on the heap with pointers on the stack and use move semantics. Arrays are declared using square brackets and the size after the type.</p>
+<p>In firescript, arrays are fixed-size, ordered collections of elements that all share the same type. The elements are stored on the heap and freed when the array goes out of scope. Arrays are declared using square brackets and the size after the type.</p>
 <h2 id="declaration-and-initialization">Declaration and Initialization<a class="headerlink" href="#declaration-and-initialization" title="Permanent link">&para;</a></h2>
 <p>Arrays are declared by appending <code>[N]</code> to any valid type, where <code>N</code> is the fixed size. Arrays can be initialized with values in square brackets, or left uninitialized to be zero-initialized. When an initializer is provided, the size may be omitted (<code>T[]</code>) and is inferred from the initializer:</p>
 <pre><code class="language-firescript">// Array initialization with explicit values
@@ -2105,7 +2105,7 @@ fn sum(numbers: int32[]) -&gt; int32 {
 values: int32[] = [1, 2, 3, 4, 5];
 result: int32 = sum(values);  // 15
 </code></pre>
-<p>Arrays are Owned values, so passing one to an owned parameter moves it. Use a borrowed parameter (<code>&amp;int32[] numbers</code>) to keep using the array at the call site afterwards — see <a href="../memory_management/">Memory Management</a>.</p>
+<p>Passing an array to a plain parameter copies it, so the function works on its own copy. Use a borrowed parameter (<code>&amp;numbers: int32[]</code>) to read the caller's array without copying it, or <code>move</code> to hand the array over — see <a href="../memory_management/">Memory Management</a>.</p>
 <h3 id="nested-arrays-planned">Nested Arrays [PLANNED]<a class="headerlink" href="#nested-arrays-planned" title="Permanent link">&para;</a></h3>
 <blockquote>
 <p>Status: <strong>[PLANNED]</strong>. Nested (multi-dimensional) arrays are designed but not implemented; the compiler currently rejects them. The example below shows the intended syntax and will not compile today.</p>
