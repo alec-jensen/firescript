@@ -580,7 +580,7 @@ naming interfaces, and a body of method prototypes: `fn name(&this, parameters) 
 
 ```firescript valid
 interface Comparable {
-    fn compare(&this, &other: Self) -> int32;
+    fn compare(&this, other: &Self) -> int32;
 }
 ```
 
@@ -606,7 +606,7 @@ A `where` clause after an `implements` clause bounds type parameters of the clas
 class Box<T> implements Equatable where T: Equatable implements Hashable where T: Hashable {
     item: T;
     public fn Box(&mut this, item: T) { this.item = move item; }
-    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn equals(&this, other: &Self) -> bool { return this.item == other.item; }
     public override fn hash(&this) -> int64 { return this.item.hash(); }
 }
 ```
@@ -627,7 +627,7 @@ is otherwise unaffected.
 class Box<T> {
     item: T;
     public fn Box(&mut this, item: T) { this.item = move item; }
-    public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }
+    public fn matches(&this, other: &T) -> bool where T: Equatable { return this.item == other; }
 }
 ```
 
@@ -675,7 +675,7 @@ meet the clause (FS-TBD).
 class Box<T> implements Hashable where T: Hashable {
     item: T;
     public fn Box(&mut this, item: T) { this.item = move item; }
-    public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
+    public override fn equals(&this, other: &Self) -> bool { return this.item == other.item; }
     public override fn hash(&this) -> int64 { return this.item.hash(); }
 }
 h: int64 = Box<float64>(1.0).hash();
@@ -702,7 +702,7 @@ class Plain { public fn Plain(&mut this) { } }
 class Box<T> {
     item: T;
     public fn Box(&mut this, item: T) { this.item = move item; }
-    public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }
+    public fn matches(&this, other: &T) -> bool where T: Equatable { return this.item == other; }
 }
 found: bool = Box<Plain>(Plain()).matches(Plain());
 ```
@@ -808,14 +808,24 @@ throughout that [[module]], in any order.
 #### Legality
 
 r[decl.fn.3]
-A function whose return type is not `void` MUST return a [[value]] on every path through its body
-(FS-DECL-0041).
+A function whose return type is neither `void` nor `never` MUST return a [[value]] on every path through its
+body (FS-DECL-0041). A path that reaches a call of a function whose return type is `never` ends there.
 
 ```firescript invalid FS-DECL-0041
 fn sign(n: int32) -> int32 {
     if (n > 0) {
         return 1;
     }
+}
+```
+
+r[decl.fn.5]
+A function whose return type is `never` MUST NOT contain a `return` statement, and the end of its body MUST
+NOT be reachable: every path calls a function that returns `never`, throws, or loops for ever (FS-DECL-0056).
+
+```firescript invalid FS-DECL-0056
+fn fail(message: &string) -> never {
+    println(message);
 }
 ```
 

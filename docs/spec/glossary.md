@@ -27,7 +27,10 @@ d[constructor]
 A function that initializes a new instance of a class. It is declared in the class body with the name of the class.
 
 d[module]
-A source file, or a directory with an `init.fire`, that can be imported (chapter 9).
+A source file, or a directory of source files, that can be imported ([[mod.file.1]]).
+
+d[package]
+A [[module]] distributed as a unit and named `@owner/name` ([[mod.file.3]]).
 
 d[overload set]
 The functions, methods, or [[constructor|constructors]] that share one name in one scope.

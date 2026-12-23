@@ -459,7 +459,7 @@ An operator or method call on a [[value]] of a type parameter MUST be provided b
 fn add<T>(a: T, b: T) -> T { return a + b; }
 ```
 
-## 3.11 Function types, `void`, and absence
+## 3.11 Function types, `void`, `never`, and absence
 
 #### Syntax
 
@@ -477,6 +477,25 @@ r[type.void.1]
 `void` is a return-type marker. A function interface or function type may return `void`, and a function
 whose return type is `void` returns no [[value]].
 
+r[type.never.1]
+`never` is a return-type marker for a function that does not return to its caller: it ends the program,
+throws, or runs for ever. A call of it produces no [[value]].
+
+```firescript valid
+fn fail(message: &string) -> never {
+    println(message);
+    exit(1);
+}
+```
+
+r[type.never.2]
+A branch of `a if c else b`, or an arm of a `match`, that is a call of a function whose return type is
+`never` does not take part in determining the type of the whole expression.
+
+```firescript valid
+port: int32 = given if given > 0 else fail("no port");
+```
+
 r[type.void.2]
 `Void` is a class of the core library with no fields, made with `Void()`. A generic type that needs
 "nothing" uses it, as in `Result<Void, E>`.
@@ -488,8 +507,8 @@ There is no `null` and no nullable type. A [[value]] that may be absent has type
 #### Legality
 
 r[type.void.3]
-`void` MUST NOT be the type of a [[binding]], a field, a parameter, or an array element, or a type
-argument (FS-TYPE-0018).
+`void` and `never` MUST NOT be the type of a [[binding]], a field, a parameter, or an array element, or a
+type argument (FS-TYPE-0018).
 
 ```firescript invalid FS-TYPE-0018
 x: void = 1;

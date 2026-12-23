@@ -18,7 +18,8 @@ The core contract consists of the items this chapter lists. Every other library 
 standard ranges, is outside this specification.
 
 r[lib.scope.2]
-Every name of the core contract is in scope in every [[module]] without an import. This includes the
+Every name of the core contract except `exit` ([[lib.exit.1]]) is in scope in every [[module]] without an
+import. This includes the
 variants of `Option` and `Result`, which are in scope unqualified as `Some`, `None`, `Ok`, and `Err`.
 
 r[lib.scope.3]
@@ -95,7 +96,7 @@ println(shape.toString());   // Shape.Circle(radius=2.0)
 #### Static semantics
 
 r[lib.eq.1]
-`Equatable` declares `fn equals(&this, &other: Self) -> bool`. It provides `==`, and `a != b` is `!a.equals(b)`.
+`Equatable` declares `fn equals(&this, other: &Self) -> bool`. It provides `==`, and `a != b` is `!a.equals(b)`.
 Equality is symmetric and transitive, and reflexive except for a floating-point NaN.
 
 r[lib.eq.2]
@@ -103,7 +104,7 @@ r[lib.eq.2]
 hash is a function of the [[value]] alone: it does not differ between runs or between programs.
 
 r[lib.eq.3]
-`Comparable from Equatable` declares `fn compare(&this, &other: Self) -> int32`, which is negative,
+`Comparable from Equatable` declares `fn compare(&this, other: &Self) -> int32`, which is negative,
 zero, or positive as `this` is less than, equal to, or greater than `other`. It provides `<`, `<=`, `>`, and
 `>=`, and its order is total. The floating-point types order by the IEEE 754 total order, so that inside
 generic code a NaN sorts after every other number, while `<` on a concrete floating-point type follows
@@ -114,7 +115,7 @@ generic code a NaN sorts after every other number, while `<` on a concrete float
 #### Static semantics
 
 r[lib.num.1]
-`Number` declares `add`, `sub`, `mul`, `div`, and `rem`, each `fn name(&this, &other: Self) -> Self`, and the
+`Number` declares `add`, `sub`, `mul`, `div`, and `rem`, each `fn name(&this, other: &Self) -> Self`, and the
 conversions of section 11.7. `Signed from Number` declares `neg(&this) -> Self` and `abs(&this) -> Self`.
 `Integer from Number` declares `pow`, `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shl`, and `shr`, and the
 integer operations of section 11.7. `Float from Signed` declares the floating-point operations of
@@ -359,7 +360,7 @@ and `saturatingPow`, which return the nearest representable [[value]]; and `chec
 `Result<Self, DivisionError>`.
 
 r[lib.int.2]
-Each integer type has `floorDiv(&this, &other: Self) -> Self` and `floorMod(&this, &other: Self) -> Self`,
+Each integer type has `floorDiv(&this, other: &Self) -> Self` and `floorMod(&this, other: &Self) -> Self`,
 which round the quotient toward negative infinity, and `abs`, `min`, `max`, and `clamp`.
 
 r[lib.int.3]
@@ -371,7 +372,7 @@ throw as `/` and `%` do ([[err.op.5]]).
 #### Static semantics
 
 r[lib.float.1]
-Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&this, &b: Self, &c: Self) ->
+Each floating-point type has `sqrt`, which is correctly rounded; `fusedMulAdd(&this, b: &Self, c: &Self) ->
 Self`, which computes `this * b + c` with one rounding; `floor`, `ceil`, `round` (ties away from zero),
 and `trunc`; `isNaN`, `isInfinite`, and `isFinite`; and `abs`, `min`, `max`, and `clamp`. The remaining
 mathematical functions are outside the core.
@@ -445,12 +446,8 @@ println(f"{255:x}");       // ff
 #### Static semantics
 
 r[lib.exit.1]
-The function `exit(status: int32) -> void` ends the program ([[lib.exit.2]]). Its result type is
-`void`; a call to it is an ordinary call statement.
-
-**TBD:** whether `exit` is a core item, in scope in every [[module]] without an import
-([[lib.scope.2]]), or a function of a standard-library module outside this specification. fsc provides
-it as `@firescript/std.process.exit`.
+The function `exit(status: int32) -> never` ends the program ([[lib.exit.2]]). It is not in scope without an
+import: it is imported as `@firescript/std.process.exit`.
 
 #### Dynamic semantics
 
@@ -477,9 +474,8 @@ fn findAnswer(values: int32[]) -> void {
 
 #### Notes
 
-Because `exit` returns `void`, the compiler does not know that the code after a call is unreachable.
-**TBD:** whether a call to `exit` ends control flow for the missing-return check
-([[decl.fn.3]]), which needs a type for a function that never returns.
+Because `exit` returns `never`, a function that ends with a call to it needs no `return` after it
+([[decl.fn.3]]).
 
 ## 11.10 Pair
 

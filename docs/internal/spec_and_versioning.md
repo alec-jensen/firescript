@@ -74,7 +74,7 @@ release implements is recorded with every release.
 - From then on the versions are independent, as described above.
 - The draft's **scope** is the feature set the roadmap builds (memory and value model, object model,
   errors and exceptions, safety rules). Anything the roadmap defers past 1.0 is explicitly out of
-  the draft (for example generic enums, async, macros). Platform targets (Windows, Linux),
+  the draft (for example async, macros). Platform targets (Windows, Linux),
   directives, and the runtime internals are properties of fsc, not of the language, and are not part
   of the fls.
 

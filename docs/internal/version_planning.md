@@ -1394,6 +1394,7 @@ where a row says otherwise.
 | Capturing and escaping closures | Depend on exclusivity and `Box`. Lowest priority; may slip. |
 | Exceptions raised by language operations (overflow, division by zero, bounds, invalid casts) as catchable `Exception extends Object` subclasses with `try` / `catch` / `finally`; fallible function calls return `Result`; debug-build stack traces | Python-style error handling consistent with the safety model. See design doc §9. |
 | The propagation operator `expr?` on `Result` and `Option` | Decided 2026-12-23 (Level FS-62). Needs `Result` and `Option` as generic enums. Without it every fallible call needs its own `match`. |
+| Namespace imports (`import @firescript/std;`, `std.io.println(...)`), no `import path.*;`, and the `never` return type | Decided 2026-12-23 (Level FS-87; specification chapter 9). Builds on T-CS-09. |
 | Generic enums and `Option<T>` as `enum { Some(T), None }`, matched with `match`; `Some`/`None` infer type arguments from the expected type; `null` and `T?` removed | One way to express absence, explicit and composable (nests, usable as a generic argument). Needs inline storage or a compact representation for small enums so `Option<int32>` does not allocate. See design doc §12. |
 | Improved error messages / diagnostic infrastructure | The firescript compiler should produce rich, helpful diagnostics; implementing this in firescript requires the same. |
 

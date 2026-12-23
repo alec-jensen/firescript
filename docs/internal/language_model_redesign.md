@@ -112,8 +112,9 @@ destructor*, *copyable*. Diagnostics speak in terms of "cannot be copied; use mo
 
 - `&T` — shared, read-only reference (transitively const; see §4).
 - `&mut T` — mutable reference, **exclusive**.
-- Receivers keep `&this` and `&mut this`. Today a parameter is written `&name: T`; moving the `&`
-  into the type is open, and the docs/parser mismatch should be resolved with this change.
+- Receivers keep `&this` and `&mut this`. A parameter is `name: &T` or `name: &mut T` (decided
+  2026-12-23, Level FS-67): `&T` is a type, written the same way for parameters, variables, fields and
+  return values. fsc still parses `&name: T`; about 120 `.fire` files need the mechanical change.
 
 ### 2.2 Exclusivity
 
@@ -402,6 +403,20 @@ once), not in what it can do.
   examples too.
 - A normal return from `main` exits with status 0; an uncaught exception exits with a nonzero status
   (fsc documents the number, 101 today). Exiting with a chosen code is a library function.
+
+### 5.9 Modules and imports (decided 2026-12-23)
+
+- **Importing a module names it.** `import @firescript/std.io;` gives `io.println(...)`, and
+  `import @firescript/std;` gives `std.io.println(...)`. `as` renames. Importing one item
+  (`import @firescript/std.io.println;`) stays. Only the submodules a program names become part of it, which
+  is unobservable because no module runs code before `main`.
+- **No wildcard import** (`import path.*;`): a new export in a library could clash with a name of the
+  program, and importing the module covers the need.
+- **One meaning per path.** A module may not export a name that is also one of its submodules, and
+  `name.fire` may not sit next to a module directory `name`. The clash is an error where it is declared.
+- `exit` is imported (`@firescript/std.process.exit`), not part of the prelude, and returns **`never`**, a
+  return-type marker for functions that do not come back. User functions may use it too.
+- Importing `exit` works in fsc today; the rest does not yet (Level FS-87). Rules: chapter 9 of the specification.
 
 ## 6. Primitive bindings [PLANNED]
 

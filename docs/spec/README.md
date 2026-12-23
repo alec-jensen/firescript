@@ -86,7 +86,7 @@ In: the language, and the **core library contract** (`Object`, the primitive bin
 `Exception`, `Result`, `Option`, the standard interfaces).
 Out: the rest of the standard library, platform targets, compiler directives, runtime internals,
 kiln, and the FCL tooling. Those belong to fsc and its ecosystem.
-Out of the draft (deferred past 1.0): generic enums, async, macros.
+Out of the draft (deferred past 1.0): async, macros.
 
 ## Chapters
 
@@ -100,7 +100,7 @@ Out of the draft (deferred past 1.0): generic enums, async, macros.
 | 6 | Declarations and visibility | functions, classes, enums, variables; redesign §4, §5 | drafted, unverified |
 | 7 | Values, copy, move, borrow, const | redesign §1–§3 | drafted, unverified |
 | 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | drafted, unverified |
-| 9 | Modules, imports, exports | reference/modules, imports | not started |
+| 9 | Modules, imports, exports | reference/modules, imports | drafted, unverified |
 | 10 | Compilation model and diagnostics | — | not started |
 | 11 | Core library contract | redesign §5–§7, §20 | drafted, unverified |
 
