@@ -57,10 +57,8 @@ separate `FSC-*` prefix and are not part of the spec. An `invalid FS-CODE` examp
 code that some rule allocates.
 
 ### Naming style (non-normative)
-Examples follow the recommended style: types and enum variants in `PascalCase`; variables, fields, and
-parameters in `snake_case`; functions and methods in `camelCase`; constants in `UPPER_SNAKE_CASE`;
-modules and files in `snake_case`. The style is not enforced by the language; an implementation may
-check it with a lint.
+Examples follow the names of the [style guide](style-guide.md). To stay short, they put an opening brace on
+the same line, which the guide does not recommend for programs.
 
 ### Referring to library items
 Prose and examples use `std.` plus the module for the standard library (`std.collections.HashMap`),
@@ -92,7 +90,7 @@ Out of the draft (deferred past 1.0): async, macros.
 
 | # | Chapter | Main source material | State |
 |---|---|---|---|
-| 1 | Lexical structure | reference/overview, variables | not started |
+| 1 | Lexical structure | reference/overview, variables | drafted, unverified |
 | 2 | Grammar (EBNF) | the hand-written parser | not started |
 | 3 | Types | reference/type_system, arrays; redesign §14–§17 | drafted, unverified |
 | 4 | Expressions, operators, conversions, traps | reference/operators; redesign §14–§18 | drafted, unverified |
@@ -104,4 +102,5 @@ Out of the draft (deferred past 1.0): async, macros.
 | 10 | Compilation model and diagnostics | — | not started |
 | 11 | Core library contract | redesign §5–§7, §20 | drafted, unverified |
 
-Each chapter lives in its own file, `NN-name.md`.
+Each chapter lives in its own file, `NN-name.md`. [Annex A](style-guide.md) is the recommended style; it is not
+normative.

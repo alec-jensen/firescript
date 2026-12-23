@@ -3,6 +3,9 @@
 The official style for firescript code. Style is a convention, not part of the language: code that
 does not follow it still compiles.
 
+The full guide is [Annex A of the specification](../spec/style-guide.md). This page shows the parts that apply to
+the language as it is today.
+
 ## Braces
 
 The official brace style is **next-line**: an opening brace goes on its own line, aligned with the
