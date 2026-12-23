@@ -48,8 +48,8 @@ Duplicating a value explicitly is `x.copy()` [IMPLEMENTED]: it returns an indepe
 
 ### 2. Regions and Lifetimes
 
-- Each lexical scope defines a region. An owned value lives in the region of its current owner.
-- On scope exit, all owned values remaining in the region are dropped (reverse declaration order). See [Drop timing](#drop-timing).
+- Each lexical scope defines a region. A value lives in the region of its current owner.
+- On scope exit, all values remaining in the region are dropped (reverse declaration order). See [Drop timing](#drop-timing).
 - Plain-data values have no lifetime actions; they are ignored by drop logic.
 
 Moving a value transfers it to the destination region:
@@ -69,7 +69,7 @@ Any type can be borrowed [IMPLEMENTED]: a primitive (`fn addTo(&mut x: int32, d:
 
 Returns:
 - Returning `T` transfers ownership to the caller.
-- Returning `&T` [PLANNED] will only be allowed if the referenced value is owned by the caller (non-escaping).
+- Returning `&T` [PLANNED] will only be allowed if the referenced value belongs to the caller (non-escaping).
 
 Notes:
 - A by-value parameter `T` receives a **copy** of a value named at the call site [IMPLEMENTED]: `f(x)` copies `x` (the caller keeps and drops its own); `f(move x)` hands `x` over. A value that is not named (a call result, a constructor call) is passed on directly. A move-only type (a `unique` class, or one holding one) cannot be copied, so `f(x)` is `FS-VAL-0001` ("cannot be copied; use move"). If you want to borrow, you **must** use `&T`.
@@ -98,7 +98,7 @@ variable inside a function, borrowed parameter or any other expression is `FS-VA
 `move x`, `x` is unusable (the existing use-after-move error, including a move inside a loop body that
 would repeat); use after `move` is `FS-VAL-0003`. A moved variable can be assigned a new value and is
 usable again afterwards. The source is not dropped; the new owner drops the value once. `move` of a value
-that is not owned (an integer, a `bool`) is allowed and only reads it. Passing `move x` to a borrowed (`&`)
+that needs no cleanup (an integer, a `bool`) is allowed and only reads it. Passing `move x` to a borrowed (`&`)
 parameter is an error. `move` is a reserved word. See [07-values](../spec/07-values.md) (`value.move.*`).
 
 ### 5c. Assignment copies [IMPLEMENTED]
@@ -120,7 +120,7 @@ copies it. Because a read copies, changing a value read out of a container (`lis
 only the copy; write it back with `set`. A move-only value read this way is `FS-VAL-0001` (the same error as
 a bare identifier); a generic class or function that reads a field, element or payload of its type parameter
 by value cannot be instantiated with a move-only type (`FS-VAL-0002`); copying a borrowed parameter or a
-field or element of one is allowed (the copy is owned). A temporary produced by a read, such as the copy
+field or element of one is allowed (the copy is a new value). A temporary produced by a read, such as the copy
 `list.get(0)` hands to `.size()`, is not dropped until a later task (it leaks, it does not double free).
 
 ### 6. Destruction and `Drop`
@@ -209,7 +209,6 @@ acct = acct.upgrade(); // rebind because ownership moved and was returned
 ### 11. Diagnostics
 
 - Use-after-move is an error: primary note at move, secondary at invalid use.
-- Writing the removed `copyable` class modifier is an error that says every class can be copied unless it is `unique` or holds a move-only value.
 - Borrow escape detection flags returning or storing a borrow beyond its allowed lifetime.
 - Deterministic destruction order may be visualized (tooling).
 
@@ -285,12 +284,12 @@ addUser(move u);   // move; u invalid afterward
 // print(u);       // ERROR: use after move
 ```
 
-### Example: Returning Borrow (Owned Only, Non-Escaping) [PLANNED]
+### Example: Returning a Borrow (Non-Escaping) [PLANNED]
 
 ```firescript
 // Future syntax — borrow return types are not yet supported
 fn head(&xs: string[]) -> &string {
-    return xs[0];   // OK: element owned by caller's array
+    return xs[0];   // OK: the element belongs to the caller's array
 }
 ```
 
@@ -298,12 +297,12 @@ fn head(&xs: string[]) -> &string {
 
 ```firescript
 // Future syntax — consuming receivers are not yet supported
-fn activate(owned this) -> Account {
+fn activate(this) -> Account {
     // mutate state
     return this;
 }
 
-acct = acct.activate(); // rebind with returned owned value
+acct = acct.activate(); // rebind with the returned value
 ```
 
 ---

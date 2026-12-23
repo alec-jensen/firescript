@@ -14,17 +14,6 @@ class R1 {
     }
 }
 
-// 'owned' not immediately followed by 'this' in a constructor is parsed as
-// the owned-parameter modifier, so 'other' is consumed as the parameter name
-// and parsing then fails at the missing ':'.
-class R2 {
-    v: int32;
-
-    fn R2(owned other) {  //~ ERROR FS-PARSE-0010 @22
-        this.v = 1;  //~ ERROR FS-PARSE-0003 @9
-    }
-}
-
 // A static constructor also can't declare a '&this' receiver.
 class R3 {
     v: int32;

@@ -53,7 +53,7 @@ println(v.size());   // 2
 - `add(value)`: Appends `value`, growing the backing buffer (capacity doubles, starting
   at 4) if needed.
 - `removeLast()`: Removes and returns the last element; safe to call on an `ArrayList<T>`
-  of any `T`, including an Owned type. Traps (`IndexOutOfBounds: index -1, length 0`) on an
+  of any `T` that can be copied. Traps (`IndexOutOfBounds: index -1, length 0`) on an
   empty list.
 - `get(i)` / `set(i, value)`: Read or overwrite the element at index `i`. `i` must be in
   `[-size(), size())` (a negative index counts from the end, as for core arrays); anything
@@ -92,7 +92,7 @@ compiler warns about it (`FSC-WARN-0001`) [IMPLEMENTED].
 A move-only `T` (a `unique` class) cannot be read out by value, so `ArrayList<T>` is rejected at the
 instantiation with `FS-VAL-0002`. A temporary copy (`grid.get(0).size()`) is not dropped yet.
 
-**Example (Owned element type):**
+**Example (`string` elements):**
 
 ```firescript
 import @firescript/std.collections.ArrayList;
@@ -210,7 +210,7 @@ println(ages.has("Bob"));      // false
 - `get(key)` / `remove(key)`: Only well-defined when `has(key)` is `true` first -- like
   core array indexing (and `ArrayList<T>.get()`), there's no presence check. Calling either for
   an absent key reads whatever currently occupies the slot probing would have chosen for
-  an insert, which for a removed slot can be a stale pointer for an Owned `V`. Always check
+  an insert, which for a removed slot can be a stale pointer for a `V` that needs cleanup. Always check
   `has()` first.
   - `remove(key)` copies the stored value out, drops the original and marks the slot a tombstone in
     the same operation, so it's safe to call for any `V` that is not move-only -- matching

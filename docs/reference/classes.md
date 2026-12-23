@@ -10,10 +10,10 @@ firescript's class system is designed to provide a clean, intuitive approach to 
 
 Every class can be copied unless it is `unique` or holds a move-only value; how it is copied and stored is derived from its fields, never declared (see [Memory Management](memory_management.md#1-value-kinds)). Instances participate in the deterministic ownership model:
 
-- Construction produces a new owned instance. Binding the result to a variable creates that variable as the initial owner.
+- Construction produces a new instance. The variable it is bound to is its first owner.
 - Passing a named instance to a by-value parameter copies it (`move x` hands it over instead).
 - Borrow syntax (`&Person`, `&mut Person`) gives access to an instance without copying or moving it.
-- Fields that are owned types are dropped in reverse order of their construction when the containing object is dropped.
+- Fields that need cleanup are dropped in reverse order of their construction when the containing object is dropped.
 - A `drop(&mut this)` hook acts as a destructor [IMPLEMENTED]. It runs exactly once, at the inserted drop point (see [hooks](#unique-classes-and-the-copy-drop-hooks-implemented)).
 - `person.copy()` returns an independent deep copy of any class that is not move-only (see "Explicit copy" below).
 - Inheritance does not change ownership: moving a `Student` moves its base `Person` subobject as part of the same operation.
@@ -23,7 +23,7 @@ Receiver convention: every instance method must declare its receiver explicitly,
 
 - **`&this`** — read-only borrow. The method may read fields but cannot assign to them. Use this for query/observer methods.
 - **`&mut this`** — mutable borrow. The method may read and write fields without consuming the instance. Use this for constructors and any method that modifies state.
-- **`this`** (owning) [PLANNED] — the method takes ownership of the instance and consumes it. Use this only when the instance will be destroyed or irreversibly transferred. Consuming receivers are not supported yet: `owned this` or a plain `this` receiver on an ordinary method is a compile error.
+- **`this`** (owning) [PLANNED] — the method takes ownership of the instance and consumes it. Use this only when the instance will be destroyed or irreversibly transferred. Consuming receivers are not supported yet: a plain `this` receiver on an ordinary method is a compile error.
 
 The compiler enforces this: assigning to `this.field` inside a `&this` method is a compile error, and `this` itself can never be assigned (`this = ...` is an error; assign to its fields instead).
 
@@ -376,8 +376,7 @@ Each instantiation is judged on its own: `Pair<int32, int32>` holds only primiti
 
 A class whose fields (inherited ones included) are all primitives or plain-data classes, that
 defines no `copy` or `drop` hook and is not `unique`, is *plain data*: it is stored inline and
-copied bitwise, and nothing is dropped. No annotation is needed (the former `copyable class`
-modifier was removed and is now an error). A class used as a nullable type (`Point?`, or
+copied bitwise, and nothing is dropped. No annotation is needed. A class used as a nullable type (`Point?`, or
 `Option<Point>`) is not plain data, whatever its fields.
 
 ```firescript
@@ -463,7 +462,7 @@ class Doc {
   `fn drop(&mut this)` returns nothing, is written without `->`, and is called only by the
   language: `x.drop()` is `FS-VAL-0014`. A method named `copy` or `drop` with any other receiver,
   parameters or return type is `FS-VAL-0016` / `FS-VAL-0015`.
-- A `drop` hook runs exactly once per owned value, at the existing drop points, before the class's
+- A `drop` hook runs exactly once per value, at the existing drop points, before the class's
   own fields are dropped (so it can still read them); then the base class part is dropped the same
   way (derived hook, derived fields, base hook, base fields). A class with a `drop` hook is
   never plain data, so its values are always dropped.

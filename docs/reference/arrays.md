@@ -4,7 +4,7 @@
 
 ## Array Basics
 
-In firescript, arrays are fixed-size, ordered collections of elements that all share the same type. Arrays are Owned types—they are stored on the heap with pointers on the stack and use move semantics. Arrays are declared using square brackets and the size after the type.
+In firescript, arrays are fixed-size, ordered collections of elements that all share the same type. The elements are stored on the heap and freed when the array goes out of scope. Arrays are declared using square brackets and the size after the type.
 
 ## Declaration and Initialization
 
@@ -117,7 +117,7 @@ values: int32[] = [1, 2, 3, 4, 5];
 result: int32 = sum(values);  // 15
 ```
 
-Arrays are Owned values, so passing one to an owned parameter moves it. Use a borrowed parameter (`&int32[] numbers`) to keep using the array at the call site afterwards — see [Memory Management](memory_management.md).
+Passing an array to a plain parameter copies it, so the function works on its own copy. Use a borrowed parameter (`&numbers: int32[]`) to read the caller's array without copying it, or `move` to hand the array over — see [Memory Management](memory_management.md).
 
 ### Nested Arrays [PLANNED]
 

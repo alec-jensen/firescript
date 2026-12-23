@@ -356,7 +356,7 @@ class ExpressionsMixin(ParserBase):
             elif token.type in ("INTEGER_LITERAL", "FLOAT_LITERAL", "DOUBLE_LITERAL"):
                 node.return_type = self._infer_literal_type(token)
             return self._parse_postfix_cast(node)
-        elif token.type in ("IDENTIFIER", "AS", "OWNED") or token.value in self.builtin_functions:
+        elif token.type in ("IDENTIFIER", "AS") or token.value in self.builtin_functions:
             self.advance()
             # Special-case: enum variant construction like EnumName.Variant
             if token.value in self.user_enums and self.current_token and self.current_token.type == "DOT":

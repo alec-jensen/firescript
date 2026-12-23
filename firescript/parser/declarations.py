@@ -234,24 +234,46 @@ class DeclarationsMixin(TypeSystemMixin):
     def _parse_param_list(
         self,
         allow_receiver: bool = False,
-        allow_owned_receiver: bool = False,
+        is_constructor: bool = False,
         receiver_class_name: Optional[str] = None,
         allow_array: bool = True,
         local_is_static: bool = False,
     ) -> Optional[list[ASTNode]]:
-        """Parse a comma-separated parameter list: [owned | & ['mut']] name ':' TypeExpr, ...
+        """Parse a comma-separated parameter list: [& ['mut']] name ':' TypeExpr, ...
 
         Assumes current_token is the first token after '(' (or ')'). Consumes up
         to but not including the closing ')'. If allow_receiver, the first
-        parameter may instead be a receiver: '&this', '&mut this', or (if
-        allow_owned_receiver) 'owned this'. A leading 'owned' is treated as the
-        ownership modifier unless immediately followed by ':' (in which case
-        the parameter is literally named 'owned').
+        parameter may instead be a receiver: '&this' or '&mut this'. The removed
+        modifier 'owned' is recognised in front of a name only to report it;
+        otherwise 'owned' is an ordinary name.
         """
         params: list[ASTNode] = []
         seen_receiver = False
         if self.current_token and self.current_token.type != "CLOSE_PAREN":
             while True:
+                if (
+                    self.current_token and self.current_token.type == "IDENTIFIER"
+                    and self.current_token.value == "owned"
+                    and self.peek(1) and self.peek(1).type == "IDENTIFIER"
+                ):
+                    self._report_removed_owned(self.current_token)
+                    self.advance()
+                    if allow_receiver and not seen_receiver and self.current_token.value == "this":
+                        # Carry on as if '&mut this' had been written.
+                        th_tok = self.consume("IDENTIFIER")
+                        recv = ASTNode(
+                            NodeTypes.PARAMETER, th_tok, "this", [], th_tok.index,
+                            receiver_class_name, False, False, None, False, False,
+                        )
+                        setattr(recv, "is_borrowed", True)
+                        setattr(recv, "is_mutable_borrow", True)
+                        setattr(recv, "is_receiver", True)
+                        params.append(recv)
+                        seen_receiver = True
+                        if self.current_token and self.current_token.type == "COMMA":
+                            self.advance()
+                            continue
+                        break
                 if (
                     allow_receiver and not seen_receiver
                     and self.current_token and self.current_token.type == "AMPERSAND"
@@ -282,47 +304,20 @@ class DeclarationsMixin(TypeSystemMixin):
                     params.append(recv)
                     seen_receiver = True
                 elif (
-                    allow_receiver and not allow_owned_receiver and not seen_receiver
-                    and self.current_token
-                    and (
-                        (
-                            self.current_token.type == "OWNED"
-                            and self.peek(1) and self.peek(1).type == "IDENTIFIER" and self.peek(1).value == "this"
-                        )
-                        or (
-                            self.current_token.type == "IDENTIFIER" and self.current_token.value == "this"
-                            and self.peek(1) and self.peek(1).type != "COLON"
-                        )
-                    )
+                    allow_receiver and not is_constructor and not seen_receiver
+                    and self.current_token and self.current_token.type == "IDENTIFIER"
+                    and self.current_token.value == "this"
+                    and self.peek(1) and self.peek(1).type != "COLON"
                 ):
                     # Consuming receivers are not supported on ordinary methods yet.
-                    bad_tok = self.current_token
-                    if bad_tok.type == "OWNED":
-                        self.advance()
-                    self.consume("IDENTIFIER")  # 'this'
+                    bad_tok = self.consume("IDENTIFIER")
                     self.invalid_expression_error(
-                        "Consuming receivers ('owned this' or a plain 'this') are not supported yet; "
+                        "Consuming receivers (a plain 'this') are not supported yet; "
                         "use '&this' or '&mut this'",
                         bad_tok,
                     )
                     return None
-                elif (
-                    allow_receiver and allow_owned_receiver and not seen_receiver
-                    and self.current_token and self.current_token.type == "OWNED"
-                    and self.peek(1) and self.peek(1).type == "IDENTIFIER" and self.peek(1).value == "this"
-                ):
-                    self.advance()  # consume 'owned'
-                    th_tok = self.consume("IDENTIFIER")  # 'this'
-                    recv = ASTNode(
-                        NodeTypes.PARAMETER, th_tok, "this", [], th_tok.index,
-                        receiver_class_name, False, False, None, False, False,
-                    )
-                    setattr(recv, "is_owned", True)
-                    setattr(recv, "is_receiver", True)
-                    params.append(recv)
-                    seen_receiver = True
                 else:
-                    is_owned = False
                     is_borrowed = False
                     is_mutable_borrow = False
                     if self.current_token and self.current_token.type == "AMPERSAND":
@@ -331,12 +326,6 @@ class DeclarationsMixin(TypeSystemMixin):
                         if self.current_token and self.current_token.type == "MUT":
                             is_mutable_borrow = True
                             self.advance()
-                    elif (
-                        self.current_token and self.current_token.type == "OWNED"
-                        and not (self.peek(1) and self.peek(1).type == "COLON")
-                    ):
-                        is_owned = True
-                        self.advance()
 
                     pname_tok = self.consume_name()
                     if pname_tok is None:
@@ -367,14 +356,17 @@ class DeclarationsMixin(TypeSystemMixin):
                     )
                     setattr(param_node, "is_borrowed", is_borrowed)
                     setattr(param_node, "is_mutable_borrow", is_mutable_borrow)
-                    if is_owned:
-                        setattr(param_node, "is_owned", True)
                     params.append(param_node)
                 if self.current_token and self.current_token.type == "COMMA":
                     self.advance()
                     continue
                 break
         return params
+
+    def _report_removed_owned(self, token) -> None:
+        name = self.peek(1).value
+        instead = "'&this' or '&mut this'" if name == "this" else f"'{name}: Type'"
+        self.invalid_expression_error(f"'owned' was removed from the language; write {instead}", token)
 
     def _parse_decorator_list(self) -> Optional[list[dict]]:
         """Parse zero or more '@' IDENTIFIER '(' DecoratorArg,* ')' immediately
@@ -778,7 +770,7 @@ class DeclarationsMixin(TypeSystemMixin):
                     # Anything but a prototype: a field (`name: Type;`) is the
                     # one member kind this reports specially.
                     member_tok = self.current_token
-                    if member_tok is not None and member_tok.type in ("IDENTIFIER", "AS", "OWNED") \
+                    if member_tok is not None and member_tok.type in ("IDENTIFIER", "AS") \
                             and self.peek(1) and self.peek(1).type == "COLON":
                         self.report_error(
                             InterfaceMemberError(
@@ -1597,8 +1589,7 @@ class DeclarationsMixin(TypeSystemMixin):
         while self.current_token and self.current_token.type in ("COPYABLE", "UNIQUE"):
             if self.current_token.type == "COPYABLE":
                 self.invalid_expression_error(
-                    "`copyable` was removed; every class is copyable unless it is `unique` "
-                    "or holds a move-only value",
+                    "`copyable` was removed from the language; declare the class without it",
                     self.current_token,
                 )
             else:
@@ -1784,7 +1775,7 @@ class DeclarationsMixin(TypeSystemMixin):
 
                 params = self._parse_param_list(
                     allow_receiver=True,
-                    allow_owned_receiver=is_constructor,
+                    is_constructor=is_constructor,
                     receiver_class_name=self._normalize_type_name(name_tok),
                     allow_array=False,
                     local_is_static=local_is_static,

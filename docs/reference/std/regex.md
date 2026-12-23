@@ -52,13 +52,13 @@ Finds the leftmost match starting at or after `start_pos` (a negative `start_pos
 
 Returns every non-overlapping match, left to right. An empty match advances the scan by one character, so the scan always terminates (`find_all("x*", "abc")` yields four empty matches, at 0, 1, 2 and 3). An invalid pattern yields an empty list.
 
-`ArrayList<Match>` holds an Owned element type, so read it with `removeLast()` rather than `get()` (see [Collections](collections.md)). `removeLast()` returns the *last* match first:
+`get(i)` returns a copy of a match (see [Collections](collections.md)):
 
 ```firescript
 all: ArrayList<Match> = find_all("\\d+", "a1b22c333");
-while (all.size() > 0) {
-    m: Match = all.removeLast();
-    println(m.group(0));   // 333, then 22, then 1
+for (i: int32 = 0; i < all.size(); i++) {
+    m: Match = all.get(i);
+    println(m.group(0));   // 1, then 22, then 333
 }
 ```
 

@@ -133,14 +133,12 @@ class ConformanceMixin:
             if getattr(r, "is_borrowed", False):
                 receiver = "&mut this" if getattr(r, "is_mutable_borrow", False) else "&this"
             else:
-                receiver = "owned this"
+                receiver = "this"
         texts: List[str] = []
         for p in params:
             prefix = ""
             if getattr(p, "is_borrowed", False):
                 prefix = "&mut " if getattr(p, "is_mutable_borrow", False) else "&"
-            elif getattr(p, "is_owned", False):
-                prefix = "owned "
             type_text = fix((p.var_type or "") + ("[]" if p.is_array else "")) + ("?" if p.is_nullable else "")
             texts.append(f"{prefix}{p.name}: {type_text}")
         ret = fix(method.return_type or "void")

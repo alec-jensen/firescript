@@ -411,7 +411,7 @@ class ParserBase:
         Name<T1, T2>), or 'generator<T>'. This is the single place a type is parsed
         everywhere one appears after a colon or '->': variable/const declarations,
         parameters, fields, for-loop variables, enum payload fields, and return types.
-        Ownership/borrow modifiers ('owned', '&', '&mut') are not part of a type
+        Borrow modifiers ('&', '&mut') are not part of a type
         expression -- they're parsed separately, before the name, wherever they're
         legal (parameters and receivers; see ParserDeclarationsMixin._parse_param_list).
         """
@@ -689,11 +689,11 @@ class ParserBase:
         return None
 
     def consume_name(self) -> Optional[Token]:
-        """Consume a name token: either IDENTIFIER or keywords allowed as names (AS, OWNED)."""
+        """Consume a name token: either IDENTIFIER or the keyword allowed as a name (AS)."""
         if self.current_token is None:
             return None
         
-        if self.current_token.type in ("IDENTIFIER", "AS", "OWNED"):
+        if self.current_token.type in ("IDENTIFIER", "AS"):
             token = self.current_token
             self.advance()
             return token

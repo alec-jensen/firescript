@@ -45,14 +45,12 @@ def test_report_error_skips_trailing_multiline_comment_block():
     t.require_eq((p.errors[0].line, p.errors[0].column), (1, 14))
 
 
-def test_consume_name_accepts_as_and_owned_keywords():
-    p = _parser_for("as owned regular_ident")
+def test_consume_name_accepts_the_as_keyword():
+    p = _parser_for("as regular_ident")
     tok1 = p.consume_name()
     t.require(tok1 is not None and tok1.type == "AS")
     tok2 = p.consume_name()
-    t.require(tok2 is not None and tok2.type == "OWNED")
-    tok3 = p.consume_name()
-    t.require(tok3 is not None and tok3.type == "IDENTIFIER")
+    t.require(tok2 is not None and tok2.type == "IDENTIFIER")
 
 
 def test_infer_literal_type_integer_suffixes():
@@ -121,15 +119,14 @@ def test_looks_like_generic_constructor_call(case):
     t.require_eq(p._looks_like_generic_constructor_call(), expected, src)
 
 
-def test_constructor_with_borrowed_and_owned_regular_params_parses():
-    # Regular (non-receiver) constructor params can carry a leading '&'/'owned'
-    # marker; the parse must succeed and produce all 3 parameters. (The
+def test_constructor_with_borrowed_and_by_value_regular_params_parses():
+    # Regular (non-receiver) constructor params can carry a leading '&'; the parse must succeed and produce all 3 parameters. (The
     # end-to-end behaviour is covered by
-    # tests/sources/classes/classes_regression_ctor_borrowed_and_owned_param.)
+    # tests/sources/classes/classes_regression_ctor_borrowed_param.)
     src = (
         "class Outer {\n"
         "    total: int32;\n"
-        "    fn Outer(&this, &a: Inner, owned b: Inner) {\n"
+        "    fn Outer(&this, &a: Inner, b: Inner) {\n"
         "        this.total = 0;\n"
         "    }\n"
         "}\n"

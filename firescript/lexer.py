@@ -55,7 +55,6 @@ class Lexer:
         "COPYABLE": r"copyable\b",
         "UNIQUE": r"unique\b",
         "MUT": r"mut\b",
-        "OWNED": r"owned\b",
         "AS": r"as\b",
         "MOVE": r"move\b",
     }

@@ -1,7 +1,7 @@
 import @firescript/std.io.println;
 
 // Regression: a constructor with a borrowed regular parameter (`&a`) next to
-// an owned one used to be called with every argument in "own" mode, so the
+// a by-value one used to be called with every argument in "own" mode, so the
 // caller looked like it had given `x` away (FIRV-O1/O2: use of 'x', which is
 // moved). A borrowed constructor parameter now only borrows its argument.
 
@@ -16,7 +16,7 @@ class Inner {
 class Outer {
     public total: int32;
 
-    public fn Outer(&mut this, &a: Inner, owned b: Inner) {
+    public fn Outer(&mut this, &a: Inner, b: Inner) {
         this.total = a.v + b.v;
     }
 }

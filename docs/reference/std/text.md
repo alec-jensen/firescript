@@ -55,8 +55,7 @@ was kept as-is since there's no functional need to change it.
 buffer -- string primitives (`std/internal/strings.fire`) have no way to construct a
 `ArrayList<T>` themselves (internal runtime files carry no import statements), so building on
 the already-public `ArrayList<T>` was the straightforward option. `build()` drains fragments
-with `ArrayList<T>.removeLast()` rather than `get()`/`enumerate()`, which aren't safe for an Owned
-element type like `string` (see [Collections](collections.md)'s note on `get()`).
+with `ArrayList<T>.removeLast()`.
 
 ## `split`
 

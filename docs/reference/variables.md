@@ -47,7 +47,7 @@ The following words are reserved and cannot be used as identifiers:
 |---|---|
 | Control flow | `if` `elif` `else` `while` `for` `in` `break` `continue` `return` `ternary` `yield` |
 | Declarations | `class` `constraint` `directive` `generator` |
-| Modifiers | `const` `unique` `static` `mut` `owned` `move` |
+| Modifiers | `const` `unique` `static` `mut` `move` |
 | Other keywords | `import` `export` `from` `as` `new` |
 | Primitive types | `int8` `int16` `int32` `int64` `uint8` `uint16` `uint32` `uint64` `float32` `float64` `float128` `bool` `string` `void` |
 | Literals | `true` `false` `null` |

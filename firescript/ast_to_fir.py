@@ -2414,7 +2414,7 @@ class ASTToFIRConverter:
             return
         if self._fir_type(symbol[0], symbol[1]).is_owned():
             raise FIRRejection(
-                f"Cannot move out of or drop the owned module-level variable '{name}': it lives for the whole "
+                f"Cannot move out of or drop the module-level variable '{name}': it lives for the whole "
                 f"program (borrow it instead, or assign a new value to it)",
                 node,
             )

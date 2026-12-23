@@ -557,7 +557,7 @@ class StatementsMixin(ExpressionsMixin):
         # Variable Declaration: 'const' or 'name :' starts a declaration
         # ('name' may be IDENTIFIER or a keyword usable as a name, per consume_name()).
         if token_type == "CONST" or (
-            token_type in ("IDENTIFIER", "AS", "OWNED") and next_token and next_token.type == "COLON"
+            token_type in ("IDENTIFIER", "AS") and next_token and next_token.type == "COLON"
         ):
             return self.parse_variable_declaration()
 

@@ -22,7 +22,7 @@ This glossary contains definitions of terms commonly used in the firescript docu
 - **Needs cleanup:** strings, arrays, enums, and classes holding one. These are stored on the heap with a pointer in place. Each value has a single owner unless an explicit sharing container (future `Rc`, `Arc`) is used; copying duplicates the held data.
 - **Move-only:** `unique` classes, generators, and anything holding one. `a = b` on one is `FS-VAL-0001`; use `move`.
 - **Move:** Written `move x` (explicit), or implied when a local or by-value parameter is returned. `a = b` and by-value arguments copy instead. After a move, the source binding cannot be used until it is assigned again (use-after-move error `FS-VAL-0003`).
-- **Borrow:** Lightweight access to a value of any type, read-only with `&` and mutable with `&mut`. Cannot be stored in owned fields or escape its originating scope/call. Does not incur runtime overhead.
+- **Borrow:** Lightweight access to a value of any type, read-only with `&` and mutable with `&mut`. Cannot be stored in fields or escape its originating scope/call. Does not incur runtime overhead.
 - **Copy:** `a = b`, a by-value argument and `x.copy()` create an independent deep copy of a value that is not move-only (implemented). A class may define its own copy with a `copy` hook; the copy always preserves logical independence. (There is no `.clone()`.)
 - **Drop:** Compiler-inserted destructor invocation (never written by user code) ensuring timely resource release (files, sockets, buffers) without tracing GC.
 - **Module:** A single `.fire` file or a collection of files that can be imported. Modules encapsulate code and can expose public APIs.
