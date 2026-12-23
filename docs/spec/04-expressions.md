@@ -333,7 +333,7 @@ r[expr.cond.4]
 #### Static semantics
 
 r[expr.prec.1]
-From highest to lowest, the operators bind in this order: postfix (call, index and slice, `.`, `x++`,
+From highest to lowest, the operators bind in this order: postfix (call, index and slice, `.`, `?`, `x++`,
 `x--`); `**`, which is right-associative and binds tighter than a unary operator on its left, so
 `-2 ** 2` is `-4`, and its exponent may be unary; the prefix operators (`+`, `-`, `!`, `~`, `++`, `--`,
 `move`, `&`, `&mut`); `*`, `/`, `%`; `+`, `-`; `<<`, `>>`; `&`; `^`; `|`; the ordering comparisons;

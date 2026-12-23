@@ -95,7 +95,7 @@ Confirmed by the owner. Design detail is in
 - **No real users yet**: breaking changes need only a changelog Breaking Changes entry.
 - **Deferred past 0.6.0**: borrow-checker holes and diagnostic-cascade cleanup (0.8.0 memory
   rework), the fls/fsc terminology work, the formal specification, fuzzing.
-- **Open owner decisions** (do not decide in a task): a `?`-style propagation operator;
+- **Open owner decisions** (do not decide in a task):
   `Result.unwrap()` throwing; an `Indexable` interface for `list[i]`; naming of the explicit
   arithmetic functions (camelCase vs snake_case); whether `catch` can rethrow; the `std.fs` split
   between `Result` and exceptions.
@@ -1393,6 +1393,7 @@ where a row says otherwise.
 | `Box<T>` and `Shared<T>` | Recursive types, owned polymorphism and dynamic lifetime. Lowest priority in this release; may slip. |
 | Capturing and escaping closures | Depend on exclusivity and `Box`. Lowest priority; may slip. |
 | Exceptions raised by language operations (overflow, division by zero, bounds, invalid casts) as catchable `Exception extends Object` subclasses with `try` / `catch` / `finally`; fallible function calls return `Result`; debug-build stack traces | Python-style error handling consistent with the safety model. See design doc §9. |
+| The propagation operator `expr?` on `Result` and `Option` | Decided 2026-12-23 (Level FS-62). Needs `Result` and `Option` as generic enums. Without it every fallible call needs its own `match`. |
 | Generic enums and `Option<T>` as `enum { Some(T), None }`, matched with `match`; `Some`/`None` infer type arguments from the expected type; `null` and `T?` removed | One way to express absence, explicit and composable (nests, usable as a generic argument). Needs inline storage or a compact representation for small enums so `Option<int32>` does not allocate. See design doc §12. |
 | Improved error messages / diagnostic infrastructure | The firescript compiler should produce rich, helpful diagnostics; implementing this in firescript requires the same. |
 

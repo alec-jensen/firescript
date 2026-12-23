@@ -539,7 +539,13 @@ There is exactly one way to signal each kind of failure:
 - **Ergonomics of `Result` everywhere.** If every fallible call returns a `Result`, propagating an
   error through several calls needs a short form. A propagation operator (a postfix `?` or a
   `try`-expression that returns early with the error) is strongly recommended; without it,
-  every call site needs an explicit match. Open.
+  every call site needs an explicit match. **Decided 2026-12-23** (Level FS-62): a postfix `?` on `Result`
+  and `Option`. It yields the value or returns the error from the enclosing function; an error is boxed
+  when the function returns `Result<T, Box<B>>`, and is otherwise passed on unchanged.
+- **Traps stay catchable** (confirmed by the owner 2026-12-23, Level FS-62, over making them end the
+  program). `try` is never required and signatures do not list exceptions; most code is expected to use
+  `Result` and `Option`, and to catch only where a failure must be survived. The cost question of §9.4
+  is about the implementation, not the language.
 - **`unwrap()` and friends.** `Result.unwrap()` cannot return a value when the result is an error.
   Proposal: it raises an exception (`UnwrapException` carrying the error), as the one explicit,
   named bridge from a `Result` to an exception. Open.
@@ -639,8 +645,8 @@ Decided 2026-11-19.
   maybe-`int32` does not allocate.
 - **Ordering.** Until generic enums land, `T?`, `null` and the null-flow rule stay as shipped in
   0.6.0. Removal is scheduled with the object model in 0.9.0.
-- **Not decided here.** An optional-chaining operator and `?`-style propagation are deferred;
-  they are tied to operator overloading and the error design (§9.2).
+- **Not decided here.** An optional-chaining operator is deferred; it is tied to operator overloading.
+  Propagation with `?` is decided in §9.2.
 
 ## 13. Numeric literals [PLANNED]
 
@@ -788,7 +794,7 @@ Decided 2026-11-20 (spec chapter 4, batch 1).
 - **Evaluation order is strictly left to right**: operands, arguments, and in `place = value` the place's
   subexpressions before the value. `&&` and `||` short-circuit. No order is left unspecified.
 - **Conditional expression**: Python's `a if c else b` (replaces the reserved `ternary ... then ...
-  else`; `?` stays free for possible later propagation operators). The condition is `bool`; both
+  else`; `?` is the propagation operator, §9.2). The condition is `bool`; both
   branches convert to a common type, using the expected type.
 - **Chained comparison** for the ordering operators only: `0 <= i < n` means `0 <= i && i < n` with `i`
   evaluated once. Not for `==` or `!=`.

@@ -227,16 +227,97 @@ A slice with a `step` of zero throws `InvalidArgumentException`.
 #### Static semantics
 
 r[err.res.1]
-`Result` and `Option` are ordinary generic enums of the core library (chapter 11). The language has
-no special syntax for them.
+`Result` and `Option` are ordinary generic enums of the core library (chapter 11). The only special
+syntax for them is the propagation operator `?`.
+
+### Propagation
+
+#### Syntax
+
+r[err.prop.1]
+`expression?` is the propagation operator. It is a postfix operator ([[expr.prec.1]]).
+
+```firescript valid
+fn loadPort(path: &string) -> Result<int32, ParseException> {
+    text: string = readConfig(path)?;
+    return Int32.parse(text);
+}
+```
+
+#### Static semantics
+
+r[err.prop.2]
+`e?`, where `e` has type `Result<T, E>` or `Option<T>`, has type `T`.
+
+r[err.prop.3]
+An error of type `E` is passed on unchanged to a function whose error type is `E`. If the error type of the
+function is `Box<B>` and a `Box<B>` can be made from an `E` ([[lib.box.1]]), the error is boxed.
+
+```firescript valid
+fn load(path: &string) -> Result<int32, Box<Exception>> {
+    return Ok(Int32.parse(readConfig(path)?)?);   // the two errors may be of different classes
+}
+```
+
+#### Legality
+
+r[err.prop.4]
+The operand of `?` MUST be a `Result` or an `Option` (FS-ERR-0008).
+
+```firescript invalid FS-ERR-0008
+n: int32 = 5;
+m: int32 = n?;
+```
+
+r[err.prop.5]
+`?` on a `Result` MUST be used in a function or lambda that returns a `Result` whose error type accepts the
+error ([[err.prop.3]]), and `?` on an `Option` in one that returns an `Option` (FS-ERR-0009).
+
+```firescript invalid FS-ERR-0009
+fn main() -> void {
+    n: int32 = Int32.parse("42")?;
+}
+```
+
+r[err.prop.6]
+`?` MUST NOT be used in a `finally` block (FS-ERR-0010).
+
+```firescript invalid FS-ERR-0010
+fn f() -> Result<int32, ParseException> {
+    try {
+        g();
+    } finally {
+        n: int32 = Int32.parse("1")?;
+    }
+    return Ok(0);
+}
+```
+
+#### Dynamic semantics
+
+r[err.prop.7]
+`e?` evaluates `e`. If the result is `Ok(value)` or `Some(value)`, the [[value]] of `e?` is `value`.
+Otherwise the enclosing function or lambda returns at once, with `Err(error)` or `None`, as a `return`
+statement would: scopes are left as for an early exit, and `finally` blocks run.
+
+r[err.prop.8]
+The rest of the expression that contains `e?` is not evaluated when `e?` returns. Temporaries it has already
+made are [[drop|dropped]].
+
+r[err.prop.9]
+`?` throws nothing, and a `catch` clause does not handle what it returns.
 
 #### Notes
+
+Neither a `try` statement nor `?` is ever required. Most code signals failure with a `Result` or an
+`Option`; `catch` is for the places that must survive a failed operation, such as a server that drops one
+request and serves the next.
 
 By convention, a function that can fail returns `Result<T, E>`, or `Option<T>` when there is no error
 to report, and a function that cannot fail returns a plain value. The error type `E` of a `Result`
 is an ordinary type; the exception hierarchy may be used to classify errors carried in a `Result`,
-but such an error is a value that is returned, not something that is thrown. A propagation operator
-and an optional-chaining operator are not part of this draft. `Option` replaces `null` and `T?`
+but such an error is a value that is returned, not something that is thrown. An optional-chaining
+operator is not part of this draft. `Option` replaces `null` and `T?`
 (chapter 3).
 
 ## 8.5 Fatal errors and uncaught exceptions
