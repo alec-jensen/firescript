@@ -1323,7 +1323,7 @@ writing them twice.
 |---|---|
 | Implicit copy of plain data and `string` only; explicit `x.copy()` and `move x` for the rest; first-party deep-copy hook | Every expensive copy is visible; the Owned/Copyable categories disappear from user code. `x.copy()`, `move` and the hooks have landed; the rest is the Explicit copy slice. |
 | Inline class layout (classes are values, not implicit heap pointers) | Required by value semantics and by the performance goal. |
-| `&T` / `&mut T` as real reference types with exclusive `&mut` | Memory safety without runtime checks. Elided-lifetime returns allowed; no reference fields yet. |
+| `&T` / `&mut T` as real reference types with exclusive `&mut`, returnable (`held` for a reference the object only holds) and storable in classes and collections | Memory safety without runtime checks or lifetime annotations (decided 2026-12-23, Level FS-59; design document §2.2, §2.3). `ArrayList.get` and `list[i]` then give the element itself, not a copy. |
 | `const` enforcement: binding const, transitive const through `&T`, const fields | `const` is currently parsed but not enforced. |
 | `private` / `protected` / `public` on class members | Encapsulation; no member visibility exists today. |
 | Removal of `copyable class`, `CopyableOption`/`CopyableResult`/`CopyablePair`, and the planned `Owned`/`Copyable` generic constraints | One kind of value; no duplicated stdlib types. |

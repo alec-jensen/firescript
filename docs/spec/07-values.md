@@ -442,6 +442,10 @@ borrow would be implicit, and it is the only way to make an inferred generic typ
 g(&d);   // g<T>(x: T): T is inferred as &Doc; without the `&`, T would be Doc and d would be copied
 ```
 
+r[value.ref.20]
+The return type of a method may be preceded by `held`, as in `-> held &Token`. `held` is a word with this
+meaning only in that position.
+
 #### Legality
 
 r[value.ref.11]
@@ -504,15 +508,103 @@ class Holder {
 }
 ```
 
+r[value.ref.23]
+A method whose return type is marked `held` MUST derive what it returns from [[shared reference|shared
+references]] that `this` holds, not from `this` itself or through a [[mutable reference]] (FS-VAL-0028).
+
+```firescript invalid FS-VAL-0028
+class Library {
+    books: ArrayList<Book>;
+    fn first(&this) -> held &Book { return this.books[0]; }
+}
+```
+
+r[value.ref.24]
+`held` MUST be written only on an instance method whose return type is [[reference-carrying]]
+(FS-VAL-0029).
+
+```firescript invalid FS-VAL-0029
+class Counter {
+    n: int32;
+    fn value(&this) -> held int32 { return this.n; }
+}
+```
+
+r[value.ref.25]
+A method that overrides or implements another MUST be marked `held` if the other is, and only then
+(FS-VAL-0030).
+
+```firescript invalid FS-VAL-0030
+interface Source { fn current(&this) -> held &Token; }
+class Parser implements Source {
+    tokens: &ArrayList<Token>;
+    public override fn current(&this) -> &Token { return this.tokens[0]; }
+}
+```
+
+r[value.ref.19]
+A [[reference]] to, or a `Box` of, an instance of a [[reference-carrying]] class MUST NOT be converted to
+one of a base class or an interface that is not itself [[reference-carrying]] (FS-VAL-0027).
+
+```firescript invalid FS-VAL-0027
+interface Task { fn run(&this) -> void; }
+class Greet implements Task {
+    name: &string;
+    public fn Greet(&mut this, name: &string) { this.name = name; }
+    public override fn run(&this) -> void { println(this.name); }
+}
+fn later(name: &string) -> Box<Task> { return Box<Task>(Greet(name)); }
+```
+
 #### Static semantics
 
 r[value.ref.5]
-A [[reference-carrying]] [[value]] returned by a method refers into `this`.
+A [[reference-carrying]] [[value]] returned by a method refers into `this`, except as [[value.ref.21]] and
+[[value.ref.22]] say.
+
+r[value.ref.21]
+A [[value]] returned by a method whose return type is marked `held` does not refer into `this`. It refers to
+everything that the [[reference|references]] held by `this` refer to.
+
+```firescript valid
+class Parser {
+    tokens: &ArrayList<Token>;
+    pos: int32;
+    public fn Parser(&mut this, tokens: &ArrayList<Token>) { this.tokens = tokens; this.pos = 0; }
+    public fn current(&this) -> held &Token { return this.tokens[this.pos]; }
+    public fn advance(&mut this) { this.pos += 1; }
+}
+
+parser: Parser = Parser(tokens);
+name: &Token = parser.current();
+parser.advance();         // name refers into tokens, not into parser
+println(name.text);
+```
+
+r[value.ref.22]
+A [[reference]] that a method returns as, or inside, a [[value]] whose type is a type parameter of the class
+is one that `this` holds: it refers to what it referred to when it was stored, not into `this`.
 
 r[value.ref.13]
 A [[reference-carrying]] [[value]] returned by a function that is not a method refers into all of that
 function's [[reference-carrying]] parameters, and all of them stay borrowed for as long as the
 returned [[value]] is [[live]].
+
+r[value.ref.17]
+A variable that is assigned a [[reference-carrying]] [[value]], or one of whose fields or elements is,
+holds the [[reference|references]] of that [[value]] from then on, in addition to those it held before.
+
+r[value.ref.18]
+After a call that is given a [[mutable reference]] to a [[reference-carrying]] [[value]], that [[value]] is
+taken to hold every [[reference]] among the other arguments, or held by them, that its type can
+hold. The instance that a [[constructor]] initializes counts as such a [[value]]. The body of the called
+function is not considered.
+
+```firescript valid
+names: ArrayList<&string> = ArrayList<&string>();
+s: string = "x";
+names.add(s);         // names now holds a reference to s
+```
 
 r[value.ref.14]
 Applying `&mut` to a [[place]] whose type is `&mut T` reborrows it: it creates a new [[mutable reference]]
@@ -574,6 +666,38 @@ fn f() {
 ```
 
 #### Static semantics
+
+r[value.excl.8]
+Two different fields of one [[place]] are different [[value|values]]: a [[reference]] to `p.a`, or to
+something inside it, does not conflict with a use of `p.b`. It conflicts with a use of `p` as a whole.
+The elements of an array, and of any other type that is indexed, are not told apart.
+
+```firescript valid
+items: &mut ArrayList<int32> = &mut shop.items;
+items.add(shop.count);
+```
+
+```firescript invalid FS-VAL-0007
+a: &mut Doc = &mut docs[0];
+b: &mut Doc = &mut docs[1];
+a.title = b.title;
+```
+
+r[value.excl.9]
+A method call uses the whole [[place]] of its receiver, whatever fields the body of the method uses.
+
+r[value.excl.10]
+A [[mutable reference]] made for the receiver or an argument of a call is a [[shared reference]] until all
+arguments have been evaluated, and becomes mutable when the body starts. An index in its [[place]] is
+evaluated in order with the arguments; the element is looked up when the [[reference]] becomes mutable.
+
+```firescript valid
+list.add(list.length());
+```
+
+```firescript invalid FS-VAL-0007
+list.add(list.removeAt(0));
+```
 
 r[value.excl.2]
 A [[reference]] is [[live]] from its creation until its last use in its block. If it is used inside a

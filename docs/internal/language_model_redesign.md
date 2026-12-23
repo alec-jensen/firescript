@@ -121,6 +121,15 @@ While a `&mut` to a value is live, no other reference to it (shared or mutable) 
 over lexical scope (no full non-lexical-lifetime analysis initially). Today there is no
 exclusivity check at all.
 
+Decided 2026-12-23 (Level FS-59):
+
+- **Fields are separate.** A `&mut this.items` does not conflict with reading `this.count`. Elements of
+  an array or collection are not told apart (`i == j` is not known), and a method call uses its whole
+  receiver, because only the signature is considered.
+- **Arguments may read what the call changes.** `list.add(list.length())` is valid: the mutable borrow
+  of a receiver or argument starts when the body does; until then it is a shared borrow. So
+  `list.add(list.removeAt(0))` is an error.
+
 ### 2.3 Where references may appear
 
 - Allowed as parameters and locals.
@@ -135,6 +144,22 @@ exclusivity check at all.
   Decided 2026-11-19; replaces the earlier blanket "no reference fields". Copying a `&T` copies the
   reference, and `&mut T` cannot be copied. Never returning or storing a reference to a
   local is what makes dangling references impossible.
+- **References may be stored in classes and collections** (`tokens: &ArrayList<Token>` as a field,
+  `ArrayList<&string>`), confirmed by the owner 2026-12-23 over the alternative of allowing them only in
+  a few built-in types. No lifetime annotations: after a call that gets a `&mut` to something that can
+  hold references, it is assumed to hold every fitting reference among the other arguments
+  (`names.add(s)` ties `names` to `s`), whatever the body does. This is conservative but depends only on
+  signatures.
+- A reference-carrying class may not be hidden behind a base class or interface that does not carry
+  references (`Box<Task>` holding a `&string`), since the type would no longer show the borrow.
+- **`held`** (decided 2026-12-23): `fn current(&this) -> held &Token` says that the result refers to what
+  the object's stored references point at, not into the object, so a parser can hand out a `&Token` and
+  still `advance()`. The default stays "tied to `this`". The body is checked against the promise, and only
+  shared references qualify. This is the one common use of Rust's lifetimes without the names: with
+  several stored references the result is tied to all of them. Inferring it from the body was rejected,
+  because editing a body could then break callers; named lifetimes can be added later, compatibly.
+  A reference that comes out as the class's own type argument (`ArrayList<&string>`) is held without the
+  marker.
 
 Returning a value by value is always fine and is a move: the caller receives ownership.
 
