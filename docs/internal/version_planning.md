@@ -979,7 +979,7 @@ Proposed 2026-12-17; **confirmed by the owner 2026-12-17** without edits:
 
 ### Tasks
 
-#### T-CS-01: Tell internal compiler errors apart from diagnostics (S) — `in-progress (task/T-CS-01)`
+#### T-CS-01: Tell internal compiler errors apart from diagnostics (S) — `done (a9effb9)`
 
 Depends on: nothing.
 `_report_conversion_failure` (`main.py`) reports any exception from AST-to-FIR conversion or FLIR
