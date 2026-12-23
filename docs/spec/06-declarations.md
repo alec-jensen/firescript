@@ -604,7 +604,7 @@ A `where` clause after an `implements` clause bounds type parameters of the clas
 ```firescript valid
 class Box<T> implements Equatable where T: Equatable implements Hashable where T: Hashable {
     item: T;
-    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn Box(&mut this, item: T) { this.item = move item; }
     public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
     public override fn hash(&this) -> int64 { return this.item.hash(); }
 }
@@ -625,7 +625,7 @@ is otherwise unaffected.
 ```firescript valid
 class Box<T> {
     item: T;
-    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn Box(&mut this, item: T) { this.item = move item; }
     public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }
 }
 ```
@@ -673,7 +673,7 @@ meet the clause (FS-TBD).
 ```firescript invalid FS-TBD
 class Box<T> implements Hashable where T: Hashable {
     item: T;
-    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn Box(&mut this, item: T) { this.item = move item; }
     public override fn equals(&this, &other: Self) -> bool { return this.item == other.item; }
     public override fn hash(&this) -> int64 { return this.item.hash(); }
 }
@@ -700,7 +700,7 @@ clause (FS-TBD).
 class Plain { public fn Plain(&mut this) { } }
 class Box<T> {
     item: T;
-    public fn Box(&mut this, item: T) { this.item = item; }
+    public fn Box(&mut this, item: T) { this.item = move item; }
     public fn matches(&this, &other: T) -> bool where T: Equatable { return this.item == other; }
 }
 found: bool = Box<Plain>(Plain()).matches(Plain());

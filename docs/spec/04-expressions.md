@@ -452,8 +452,8 @@ is scoped to the comprehension.
 
 r[expr.comp.3]
 A comprehension builds its list eagerly, in order: for each element of the first source, the nested
-clauses run, and each element expression that passes every `if` clause is appended. Each appended
-element is a [[copy]] of the [[value]] of the element expression.
+clauses run, and each element expression that passes every `if` clause is appended. The element
+expression is used as the initializer of a [[binding]] would be ([[value.copy.5]], [[value.copy.19]]).
 
 r[expr.comp.4]
 If evaluating an element throws, the partial list is [[drop|dropped]] and the [[exception]] propagates.
@@ -519,8 +519,8 @@ A lambda captures the variables of enclosing scopes that its body uses.
 r[expr.lam.4]
 A lambda without `move` captures by [[reference]]: a [[shared reference]] to a variable that its body
 only reads, and a [[mutable reference]] to a variable that its body assigns to or borrows mutably. It is
-[[reference-carrying]]. A lambda with `move` owns what it captures: a variable of a type that is not
-[[move-only]] is [[copy|copied]] into it, and one of a [[move-only]] type is [[move|moved]] into it.
+[[reference-carrying]]. A lambda with `move` owns what it captures: a variable of an
+[[implicitly copyable]] type is [[copy|copied]] into it, and any other is [[move|moved]] into it.
 
 r[expr.lam.5]
 A lambda that captures nothing is a function [[value]]. Any lambda may be passed by [[value]] for a

@@ -58,6 +58,12 @@ The contents denoted by a [[binding]], a field, or an array element. Every type 
 d[copy]
 A new [[value]] equal to an existing one and independent of it (no shared storage). Also the operation that creates it.
 
+d[plain data]
+Describes a type whose values own nothing that needs cleanup and are cheap to copy: the numeric types, `bool`, `char`, a [[shared reference]], and a class or enum made only of [[plain data]] that is not [[unique]] and has no hooks ([[value.copy.17]]).
+
+d[implicitly copyable]
+Describes a type whose values are [[copy|copied]] without being asked: [[plain data]] and `string`.
+
 d[copy hook]
 A function a class defines to replace its memberwise [[copy]].
 

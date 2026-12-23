@@ -308,8 +308,13 @@ A slice of a `string` has type `&string`. A slice of an array of `T` has type `&
 and it is [[reference-carrying]].
 
 r[type.slice.3]
-A slice used where a [[value]] is expected is [[copy|copied]], so the result does not share storage with
-`x`.
+A slice of a `string` used where a [[value]] is expected is [[copy|copied]], so the result does not share
+storage with `x`. A slice of an array is copied with `copy()` ([[value.copy.19]]).
+
+```firescript valid
+xs: int32[] = [1, 2, 3, 4];
+middle: int32[] = xs[1:3].copy();
+```
 
 #### Dynamic semantics
 

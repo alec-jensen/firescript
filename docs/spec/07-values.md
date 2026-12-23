@@ -5,8 +5,9 @@
 > [review.json](review.json).
 
 Every type is a value type. There is no division of types into categories that users see or
-declare. What happens on `a = b` is decided by whether the type of `b` is [[move-only]], and that is
-derived from its fields. This chapter says nothing about how values are laid out in memory.
+declare. What happens on `a = b` is decided by whether the type of `b` is [[implicitly copyable]],
+and that is derived from its fields: if it is, `b` is copied; if not, the program says `b.copy()` or
+`move b`. This chapter says nothing about how values are laid out in memory.
 
 ## 7.1 Copying
 
@@ -15,24 +16,70 @@ derived from its fields. This chapter says nothing about how values are laid out
 #### Syntax
 
 r[value.copy.1]
-A [[copy]] is created implicitly; there is no syntax for it.
+`x.copy()` makes a [[copy]] of the [[value]] of `x`, or of the [[value]] that `x` refers to if `x` is a
+[[reference]]. It is available for every type that is not [[move-only]]. A [[copy]] is also made
+implicitly where [[value.copy.5]] says so.
+
+```firescript valid
+xs: ArrayList<int32> = ArrayList<int32>();
+ys: ArrayList<int32> = xs.copy();
+```
 
 r[value.copy.2]
 A class MAY define a [[copy hook]]: a method named `copy` that takes `&this` and returns the class
-itself. It may also be called explicitly, like any other method.
+itself. `x.copy()` on an instance of the class calls it.
 
 r[value.copy.16]
 A [[copy hook]] belongs to the class that defines it: it is not inherited, does not override a base
 class's hook, and is not called virtually.
 
+#### Static semantics
+
+r[value.copy.17]
+A class is [[plain data]] if it is not [[unique]], defines neither a [[copy hook]] nor a [[drop hook]],
+and every field and its base class, if any, is [[plain data]]. An enum is [[plain data]] if every field
+of the payload of each of its variants is. An array is never [[plain data]].
+
+r[value.copy.18]
+In generic code, a type parameter is neither [[plain data]] nor [[implicitly copyable]], whatever types
+it is instantiated with.
+
 #### Legality
 
 r[value.copy.3]
-A [[value]] of a [[move-only]] type MUST NOT be used where a [[copy]] would be made (FS-VAL-0001).
+A [[value]] of a [[move-only]] type MUST NOT be [[copy|copied]], and MUST NOT be used where an
+[[implicitly copyable]] one would be (FS-VAL-0001).
 
 ```firescript invalid FS-VAL-0001
 h: Handle = open("a.txt");
 k: Handle = h;
+```
+
+r[value.copy.19]
+A [[value]] designated by a [[place]], of a type that is neither [[implicitly copyable]] nor
+[[move-only]], MUST NOT be used to initialize a [[binding]], to assign to a [[place]], or as an argument
+passed by [[value]]; the program copies it with `copy()` or hands it over with `move` (FS-VAL-0025).
+
+```firescript invalid FS-VAL-0025
+xs: ArrayList<int32> = ArrayList<int32>();
+ys: ArrayList<int32> = xs;
+```
+
+```firescript invalid FS-VAL-0025
+fn twice<T>(x: T) -> Pair<T, T> { return Pair<T, T>(x, x); }
+```
+
+```firescript valid
+fn twice<T>(x: T) -> Pair<T, T> { return Pair<T, T>(x.copy(), move x); }
+```
+
+r[value.copy.20]
+A [[copy]] of a class instance made through a [[reference]] MUST be written with `copy()`, unless the
+class is `final` (FS-VAL-0026).
+
+```firescript invalid FS-VAL-0026
+class Point { x: int32; y: int32; }
+fn dup(p: &Point) -> Point { return p; }
 ```
 
 r[value.copy.4]
@@ -41,7 +88,7 @@ type that `T` is instantiated with, and MUST be rejected for any [[instantiation
 [[move-only]] (FS-VAL-0002).
 
 ```firescript invalid FS-VAL-0002
-fn dup<T>(x: &T) -> T { return x; }
+fn dup<T>(x: &T) -> T { return x.copy(); }
 h: Handle = open("a.txt");
 k: Handle = dup(h);
 ```
@@ -68,7 +115,7 @@ fn f(m: &mut Doc) {
 #### Dynamic semantics
 
 r[value.copy.5]
-When a [[value]] designated by a [[place]], of a type that is not [[move-only]], is used to initialize a
+When a [[value]] designated by a [[place]], of an [[implicitly copyable]] type, is used to initialize a
 [[binding]], to assign to a [[place]], or as an argument passed by [[value]], a [[copy]] is made and the
 source remains usable.
 
@@ -114,7 +161,7 @@ object referred to, even when that object is an instance of a subclass of `T`; t
 to subclasses are not copied.
 
 ```firescript valid
-fn dup(x: &Shape) -> Shape { return x; }   // if x refers to a Circle, only the Shape part is copied
+fn dup(x: &Shape) -> Shape { return x.copy(); }   // if x refers to a Circle, only the Shape part is copied
 ```
 
 r[value.copy.12]
@@ -123,9 +170,14 @@ part of the object referred to.
 
 #### Notes
 
-Copying is implicit and always deep, so passing a large value by value copies all of it. By
-convention, parameters that are only read take `&T` ([[value.ref.1]]), and a value that is no longer
-needed is handed over with `move`. There is no `copy` keyword.
+A copy is always deep. Only cheap values are copied without being asked, so a program shows every
+place where it copies a list, an array, or a class that owns something. `string` is the exception: a
+string cannot be changed in place, so whether it was copied can never be observed, and an
+implementation may share its storage. By convention, parameters that are only read take `&T`
+([[value.ref.1]]), and a value that is no longer needed is handed over with `move`.
+
+A [[reference]] to an open class may refer to an instance of a subclass, and copying through it leaves
+the subclass's part behind ([[value.copy.11]]). That is why such a copy is always written out.
 
 ## 7.2 Moving
 
@@ -258,7 +310,8 @@ A [[move]] transfers the [[value]] to its destination; the source is not [[drop|
 
 r[value.move.7]
 When the operand of a `return` statement is exactly the name of a local [[binding]] or a by-[[value]]
-parameter, it is a [[move]]. Any other operand is a [[copy]], unless it is written with `move`.
+parameter, it is a [[move]]. Any other operand that is a [[place]] is used as the initializer of a
+[[binding]] would be ([[value.copy.5]], [[value.copy.19]]).
 
 ```firescript valid
 fn makeDoc() -> Doc {
@@ -268,8 +321,8 @@ fn makeDoc() -> Doc {
 ```
 
 r[value.move.10]
-The operand of a `yield` statement is never moved implicitly; it is a [[copy]] unless written with
-`move`.
+The operand of a `yield` statement is never moved implicitly; it is used as the initializer of a
+[[binding]] would be ([[value.copy.5]], [[value.copy.19]]).
 
 ## 7.3 Drop
 

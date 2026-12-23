@@ -9,7 +9,7 @@
 
 firescript's memory model grew from a Python-shaped intuition: two categories of type
 (Copyable and Owned) where the category decides what `a = b` means. Experience with C++ and Rust
-suggests a better foundation: **every type is a value, copying is the default, moving and
+suggests a better foundation: **every type is a value, cheap values copy, and copying anything else, moving and
 borrowing are explicit.** The same pass covers const-correctness, member visibility, and an OOP
 model that reads like Java but compiles to flat, statically dispatched code.
 
@@ -22,10 +22,17 @@ Where this document says "today", it describes the compiler as audited in Novemb
 There is no Owned/Copyable split visible to users. Every type is a value; classes are stored
 inline (like C++ objects), not behind an implicit heap pointer.
 
-- `a = b` and passing an argument by value **copy** the value. A copy is always a **deep copy**:
-  the copy and the original share no storage, so a change to one is never visible through the other.
-  (Decided 2026-11-19: copying is implicit; an explicit `copy` keyword was considered and rejected
-  as too explicit. Cost is controlled by taking `&T` for reads and `move` to transfer.)
+- `a = b` and passing an argument by value **copy** the value only when its type is *implicitly
+  copyable*: plain data (numbers, `bool`, `char`, shared references, and classes and enums made only of
+  those, without hooks) and `string`. For any other type the program writes `b.copy()` or `move b`; the
+  bare name is an error (`FS-VAL-0025`). A copy is always a **deep copy**: the copy and the original
+  share no storage, so a change to one is never visible through the other.
+  **Decided 2026-12-23** (Level FS-60), replacing the 2026-11-19 decision that every copy is implicit:
+  that made an expensive copy look free, against the "Explicitness" and "Performance" principles, and
+  `x.copy()` and `move x` exist now. `string` stays implicit because it cannot be changed in place, so a
+  copy is unobservable and may share storage later. In generic code a `T` is never implicitly copyable.
+  The compiler still copies everything implicitly; the work is the "Explicit copy slice" in
+  [version_planning.md](version_planning.md).
 - A copy of a trivially copyable type (primitives, classes whose fields are all trivially
   copyable) is a bitwise copy and has no cleanup.
 - A class's copy copies each field using that field's own copy. Types that manage a buffer
@@ -51,7 +58,7 @@ class Handle { file: File; }                 // move-only (File has no copy)
 p: Point = Point(1, 2);
 q: Point = p;            // copy
 d: Doc = Doc(...);
-e: Doc = d;              // copy (deep, via string/Vec copy)
+e: Doc = d.copy();       // copy (deep, via string/Vec copy); a bare `d` is an error
 h: Handle = open(...);
 k: Handle = h;           // error: Handle cannot be copied; use move
 k: Handle = move h;      // ok
@@ -64,8 +71,8 @@ compile error, via the existing move-state analysis). The spelling is the prefix
 (no parentheses). The operand must be a whole local binding or by-value parameter (not a global,
 field, array element, or anything reached through a reference), so there are no partial moves in
 1.0. A `const` binding may be moved from. The only implicit move is `return x;` where `x` is
-exactly a local or by-value parameter; `yield x`, ternaries, and other expressions copy unless
-written with `move`. Decided 2026-11-19. Parameters are by value, by `&T`, or by `&mut T`; there is no
+exactly a local or by-value parameter; `yield x`, ternaries, and other expressions follow the rule of
+`a = b` (§1.1). Decided 2026-11-19. Parameters are by value, by `&T`, or by `&mut T`; there is no
 sink (`move T`) parameter mode in 1.0, so callers always choose copy or `move` (candidate for later,
 non-breaking).
 
@@ -94,9 +101,9 @@ destructor*, *copyable*. Diagnostics speak in terms of "cannot be copied; use mo
   `Tuple`.
 - The "cannot borrow a Copyable type" rule is removed.
 - The planned `Owned` / `Copyable` generic constraints are dropped. Generics stay monomorphized;
-  generic code that copies a `T` is checked at instantiation.
-- Passing a large value by value copies it. Convention: take `&T` for read-only parameters. A
-  lint for large implicit copies is a candidate.
+  generic code that copies a `T` writes `x.copy()`, which is checked at instantiation.
+- Convention: take `&T` for read-only parameters. A large value passed by value is copied or moved
+  explicitly (§1.1).
 - Class layout in FLIR lowering changes from heap-pointer to inline.
 
 ## 2. References [PLANNED]
@@ -249,7 +256,9 @@ Java-style, not C++-style.
 - Polymorphism is through references (and later `Box`), never by value, so a variable never holds a subclass instance. Slicing exists only on copy or
   assignment through a reference to an open class: it copies (or overwrites) exactly the static
   type's part, which is well-defined and safe because anything that owns a resource must be
-  `unique` or have a copy hook. fsc may warn when the class has subclasses (decided 2026-11-20).
+  `unique` or have a copy hook. A copy through a reference to a class that is not `final` must be
+  written `x.copy()`, even for plain data (`FS-VAL-0026`, decided 2026-12-23), so a lost subclass part
+  is never silent.
   Consequence: a bare `Shape s = Circle(...)` for an abstract `Shape` is an error; use `&Shape`. The spec says nothing about how values are laid out in memory:
   inline storage is an implementation choice, and the only language-level fact is that a variable
   of a class type holds exactly that class (owned polymorphism is `Box<T>`). Allowing implicit
@@ -690,8 +699,8 @@ Decided 2026-11-20 (spec chapter 3, batch 2).
 - **Slicing**, Python-like, on strings and arrays: `x[a:b]` and `x[a:b:step]`, with omitted bounds
   (`x[2:]`, `x[:-1]`, `x[::-1]`) and negative bounds counted from the end (negative indexing exists:
   `x[-1]`). A slice is a **view**: `&string` or `&T[]` (possibly strided or reversed), not a copy.
-  Used where a value is expected it is copied (the implicit deep copy), so `t: string = s[1:3]` is
-  independent of `s`; passed to a reference parameter it copies nothing. `&mut a[1:3]` is a mutable
+  Used where a value is expected a string slice is copied, so `t: string = s[1:3]` is independent of
+  `s`, and an array slice needs `.copy()` (§1.1); passed to a reference parameter it copies nothing. `&mut a[1:3]` is a mutable
   view. While a view is live the original cannot be changed (the usual exclusivity rules). Bounds
   outside the sequence **throw** (no silent clamping; use `s[2:]` for "the rest"); a zero step
   throws. Slice assignment (`a[1:3] = b`) is out of the draft. Strings are immutable, so their views
@@ -769,7 +778,7 @@ Decided 2026-11-20 (spec chapter 4, batch 1).
 - **A literal with no context** defaults to `int32` (integer) or `float64` (float), with the usual fit
   check (`println(3000000000)` is an error; add a suffix). An implementation may warn.
 - **List comprehensions** `[e for x in xs (for y in ys | if c)*]` (clauses nest left to right) produce an
-  `ArrayList<T>`; the elements are copies; the variable is scoped to the comprehension. The loop
+  `ArrayList<T>`; the element expression follows the rule of `a = b` (§1.1); the variable is scoped to the comprehension. The loop
   variable of a comprehension or a `for-in` has an **optional annotation**: unannotated, it is a
   shared reference to each element (the uniform rule: plain place borrows); `x: T` is a binding of
   type `T` initialized by the implicit conversions (so `s: string` copies, `s: &string` borrows,
@@ -799,7 +808,7 @@ Decided 2026-11-20 (spec chapter 4, batch 1).
   them; `move fn(x) { ... }` owns its captures. Capture model: a non-capturing lambda is a plain
   function value; a borrowing lambda (the default) captures by reference (shared if only read,
   exclusive if it mutates), is reference-carrying, and cannot escape its scope; a `move` lambda
-  copies what it captures (moves it if move-only) and may escape inside a `Box<fn(...)>`.
+  copies what it captures if implicitly copyable, moves it otherwise, and may escape inside a `Box<fn(...)>`.
   `fn(A) -> R` as a *parameter* type is implicitly generic over the concrete closure; as a variable,
   field, or element type it holds only a non-capturing function; `&fn`, `&mut fn`, and `Box<fn>`
   hold any closure. A closure that only reads is callable through `&`; one that mutates needs

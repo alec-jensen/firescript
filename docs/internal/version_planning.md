@@ -1155,6 +1155,95 @@ Update the 0.8.0 section (which still lists landed work as future),
 slice. Re-run T-CS-14 and record the numbers beside the first set.
 **Done:** `python tests/run.py --profile ci` passes; the docs name one owner for each rule.
 
+## Explicit copy slice
+
+**Goal:** a copy that costs something is always written in the program.
+
+```firescript
+ys: ArrayList<int32> = xs;         // error: xs.copy() or move xs
+ys: ArrayList<int32> = xs.copy();
+name2: string = name;              // strings still copy
+```
+
+**Decided by the owner 2026-12-23** (Level FS-60; tasks tracked under FS-85). It replaces the
+2026-11-19 decision that every copy is implicit. Order: after the Consolidation slice, because T-CS-11
+rewrites the same code. T-EC-01 to T-EC-03 change no rule and may run earlier.
+
+**In:** the implicit-copy rule, generic code, `std`, tests, docs.
+**Out:** returning references from `get` (FS-59), sharing string storage, `move` lambdas and slices of
+arrays (not implemented; the specification already has the rule for them).
+
+**Specification:** [07 §7.1](../spec/07-values.md) (`value.copy.1`, `.3` to `.5`, `.17` to `.20`,
+`value.move.7`, `.10`); rationale in [language_model_redesign.md](language_model_redesign.md) §1.1. The
+rules are written but unverified.
+
+**Size of the change**, measured 2026-12-23 at 0345f93: 421 places in `std`, the run tests and the
+owner's 2026 puzzle programs copy a value that owns something. 151 are strings and stay. 155 are of a
+type-parameter type and 115 are arrays, collections, classes or enums; 25 of those 270 are in `std`.
+
+### Slice decisions
+
+1. **Implicit:** numbers, `bool`, `char`, `string`, and a class or enum made only of numbers, `bool`,
+   `char` and other such types, with no hook and not `unique`. A class with a `string` field is not.
+2. **Everything else is an error** when a place is used by value without `copy()` or `move`
+   (`FS-VAL-0025`): initializer, assignment, by-value argument, array element, enum payload, returned
+   or yielded place. `return x;` of a local or by-value parameter stays an implicit move.
+3. **Generic code:** a `T` always needs `copy()` or `move`, checked once at the definition. Whether `T`
+   can be copied at all is still checked per instantiation (`FS-VAL-0002`).
+4. **Through a reference** to a class that is not `final`, even plain data needs `copy()`
+   (`FS-VAL-0026`): the object may be of a subclass, whose part is not copied.
+
+### Tasks
+
+#### T-EC-01: `x.copy()` on a type parameter (S) — `todo`
+
+Depends on: nothing.
+`x.copy()` on a `T` with no bounds is `FS-TYPE-0017` today. Accept it in generic functions and
+classes, on a variable, field and array element; reject a move-only instantiation with `FS-VAL-0002`.
+`copy()` on a place must make one copy, not two (`this.data[i].copy()`).
+**Done:** run tests for primitive, `string`, array and hook-class instantiations with copy counts;
+compile-fail test for a `unique` one, local and imported; changelog and docs.
+
+#### T-EC-02: `std` says what it copies (S) — `todo`
+
+Depends on: T-EC-01.
+The 25 places in `firescript/std`. Constructors (`Pair`, `Option`, `Result`, `Match`) `move` their
+arguments, which saves a copy each; reads out of a buffer use `copy()`.
+**Done:** no implicit copy of anything but a string left in `std`; hook-count tests updated only where
+a copy disappeared, each named in the commit.
+
+#### T-EC-03: Tests and docs say what they copy (M, split by directory) — `todo`
+
+Depends on: T-EC-01.
+About 245 places in `tests/sources`, and the examples under `docs/`. Behaviour and expected output do
+not change. Leave the tests that check implicit copying itself (`memory/implicit_copy_*`,
+`memory/element_read_copies_*` and similar) to T-EC-04.
+**Done:** a script or temporary compiler check lists what is left, and it is only those tests.
+
+#### T-EC-04: Make the implicit copy an error (M) — `todo`
+
+Depends on: T-CS-11, T-EC-02, T-EC-03.
+One predicate in `ownership_kind.py` decides *implicitly copyable*; the ownership pass from T-CS-11
+reports `FS-VAL-0025` with a message that names both fixes. The language server gets it through
+`lint_text`.
+**Done:** compile-fail tests for each position in decision 2 and for generic code, local and imported;
+the remaining tests from T-EC-03 rewritten; changelog (breaking change), `memory_management.md`, the
+other reference pages and the `CLAUDE.md` feature table.
+
+#### T-EC-05: Copying through a reference (S) — `todo`
+
+Depends on: T-EC-04, and `final class`, which fsc does not parse yet (0.9.0). Until it does, every class
+counts as open.
+Report `FS-VAL-0026` for plain-data classes reached through a `&` parameter or `this`.
+**Done:** compile-fail and run tests with a subclass instance; changelog and docs.
+
+#### T-EC-06: Close the slice (S) — `todo`
+
+Depends on: every task above.
+`_implicit_copy` in `ast_to_fir.py` only copies strings; anything else reaching it is an internal error.
+Check whether `FSC-WARN-0001` (temporary copies) needs different advice.
+**Done:** `python tests/run.py --profile ci` passes; this section and the design document say it landed.
+
 ## 0.7.0 — Chimera
 
 **Carried over from 0.6.0** (found during the 0.6.0 close-out, not yet scheduled as tasks):
@@ -1219,8 +1308,9 @@ both targets pass their golden suites on CI.
 
 **Theme: Memory and safety model.**
 
-Replaces the Owned/Copyable model with value semantics: every type is a value, copying is the
-default, moving and borrowing are explicit. Also delivers const enforcement and member
+Replaces the Owned/Copyable model with value semantics: every type is a value, plain data and
+strings copy, and copying anything else, moving and borrowing are explicit (see the Explicit copy
+slice). Also delivers const enforcement and member
 visibility. Full design: [language_model_redesign.md](language_model_redesign.md) §1–§4.
 
 This release deliberately precedes self-hosting. The Python compiler is the only implementation
@@ -1231,7 +1321,7 @@ writing them twice.
 
 | Feature | Rationale |
 |---|---|
-| Memberwise copy by default; explicit move; first-party deep-copy hook | Predictable value semantics like C++; the Owned/Copyable categories disappear from user code. |
+| Implicit copy of plain data and `string` only; explicit `x.copy()` and `move x` for the rest; first-party deep-copy hook | Every expensive copy is visible; the Owned/Copyable categories disappear from user code. `x.copy()`, `move` and the hooks have landed; the rest is the Explicit copy slice. |
 | Inline class layout (classes are values, not implicit heap pointers) | Required by value semantics and by the performance goal. |
 | `&T` / `&mut T` as real reference types with exclusive `&mut` | Memory safety without runtime checks. Elided-lifetime returns allowed; no reference fields yet. |
 | `const` enforcement: binding const, transitive const through `&T`, const fields | `const` is currently parsed but not enforced. |
