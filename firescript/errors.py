@@ -14,6 +14,7 @@ class ErrorCategory(str, Enum):
 
 class CompileTimeError:
     code: str = "FS-COMP-0000"
+    is_warning: bool = False  # reported, but does not stop the compile
     category: ErrorCategory = ErrorCategory.PARSER
     message_template: str = "{message}"
 
@@ -122,6 +123,17 @@ class InternalCompilerError(CompileTimeError):
                 "with the source that triggers it (-d prints a traceback)."
             )
         super().__init__(source_file=source_file, stage=stage, detail=detail)
+
+
+class TemporaryCopyWarning(CompileTimeError):
+    """See temporary_copies.py. Not a language rule, hence the `FSC-` code."""
+    code = "FSC-WARN-0001"
+    category = ErrorCategory.SEMANTIC
+    is_warning = True
+    message_template = (
+        "{change} a temporary copy returned by '{method}', so the change is lost; "
+        "keep the copy in a variable, change it, and store it back"
+    )
 
 
 class ImportNotFoundError(CompileTimeError):

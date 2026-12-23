@@ -1,0 +1,101 @@
+// Changing the copy a method call returned, without keeping it, is a warning (the program still
+// compiles: tests/python/cli/test_warnings.py).
+import @firescript/std.collections.{ArrayList, HashMap};
+
+interface Counter {
+    fn bump(&mut this) -> void;
+}
+
+class Cell implements Counter {
+    public n: int32;
+    public tags: ArrayList<int32>;
+    public fn Cell(&mut this) {
+        this.n = 0;
+        this.tags = ArrayList<int32>();
+    }
+    public override fn bump(&mut this) -> void {
+        this.n = this.n + 1;
+    }
+    public fn count(&this) -> int32 {
+        return this.n;
+    }
+}
+
+unique class Handle {
+    public n: int32;
+    public fn Handle(&mut this) {
+        this.n = 0;
+    }
+    public fn poke(&mut this) -> void {
+        this.n = this.n + 1;
+    }
+}
+
+class Grid {
+    rows: ArrayList<ArrayList<bool>>;
+    public fn Grid(&mut this) {
+        this.rows = ArrayList<ArrayList<bool>>();
+    }
+    public fn mark(&mut this, row: int32) -> void {
+        this.rows.get(row).add(true);  //~ WARNING FSC-WARN-0001 @28
+    }
+    public fn open(&this) -> Handle {
+        return Handle();
+    }
+}
+
+// The same method, inherited: still reported once.
+class BigGrid from Grid {
+    public fn BigGrid(&mut this) {
+        this.super();
+    }
+}
+
+fn bumpFirst<T: Counter>(&cells: ArrayList<T>) -> void {
+    cells.get(0).bump();  //~ WARNING FSC-WARN-0001 @18
+}
+
+fn makeCell() -> Cell {
+    return Cell();
+}
+
+enum Pick { First, None }
+
+rows: ArrayList<ArrayList<bool>> = ArrayList<ArrayList<bool>>();
+rows.add(ArrayList<bool>());
+cells: ArrayList<Cell> = ArrayList<Cell>();
+cells.add(Cell());
+by_key: HashMap<int32, Cell> = HashMap<int32, Cell>();
+by_key.set(1, Cell());
+grid: Grid = Grid();
+pick: Pick = Pick.First;
+
+if (rows.size() == 1) {
+    rows.get(0).add(true);  //~ WARNING FSC-WARN-0001 @17
+}
+rows.get(0).removeLast();  //~ WARNING FSC-WARN-0001 @13
+cells.get(0).bump();  //~ WARNING FSC-WARN-0001 @14
+cells.get(0).tags.add(1);  //~ WARNING FSC-WARN-0001 @19
+cells.get(0).n = 5;  //~ WARNING FSC-WARN-0001 @14
+by_key.get(1).bump();  //~ WARNING FSC-WARN-0001 @15
+match (pick) {
+    Pick.First -> cells.get(0).bump(),  //~ WARNING FSC-WARN-0001 @32
+    Pick.None -> {}
+}
+
+// Not reported: the result is used, nothing is changed, the value is kept, it is not a copy, or
+// the change is made in place.
+last: bool = rows.get(0).removeLast();
+cells.get(0).count();
+row: ArrayList<bool> = rows.get(0);
+row.add(true);
+rows.set(0, move row);
+grid.open().poke();
+match (pick) {
+    Pick.First -> makeCell().bump(),
+    Pick.None -> Cell().bump()
+}
+in_place: Cell[] = [Cell()];
+in_place[0].bump();
+in_place[0].tags.add(1);
+in_place[0].n = 2;

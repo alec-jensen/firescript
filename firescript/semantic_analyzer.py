@@ -18,6 +18,7 @@ from interface_bounds import BoundsMixin
 from match_borrows import MatchBorrowMixin
 from merged_checks import MergedChecksMixin, TEXT_CONVERSION_NODES, VOID_OPERAND_NODES
 from ownership_hooks import OwnershipHooksMixin
+from temporary_copies import TemporaryCopyMixin
 from errors import InvalidMoveOperandError, UseAfterMoveError
 from errors import CompileTimeError, SemanticError, TypeError as FsTypeError, InvalidTypeError, InvalidExpressionError, MissingReturnError, MethodNotFoundError
 from utils.type_utils import is_owned, substitute_type
@@ -67,7 +68,8 @@ class BorrowInfo:
         self.scope_depth = scope_depth
 
 
-class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, OwnershipHooksMixin, MatchBorrowMixin, MergedChecksMixin):
+class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, OwnershipHooksMixin, MatchBorrowMixin, MergedChecksMixin,
+                       TemporaryCopyMixin):
     """
     Performs semantic analysis for ownership and borrowing.
     
@@ -102,6 +104,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         self.interface_defs: Dict[str, ASTNode] = {}
         self.method_defs: Dict[Tuple[str, str], ASTNode] = {}
         self.errors: List[CompileTimeError] = []
+        self.warnings: List[CompileTimeError] = []
         
         # Stack of scopes; each scope maps variable name -> BindingInfo
         self.scope_stack: List[Dict[str, BindingInfo]] = [{}]
@@ -142,6 +145,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
         self._bounds_fn_stack: List[Optional[ASTNode]] = []
 
         self._init_visibility()
+        self._init_temporary_copies()
 
     def report_error(self, err: CompileTimeError, node: Optional[ASTNode] = None) -> None:
         """Record a semantic error object with source location, mirroring Parser.report_error()."""
@@ -166,6 +170,12 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 err.source_file = self.source_file
             logging.error(err)
             self.errors.append(err)
+
+    def report_warning(self, warning: CompileTimeError, index: int, source_file: Optional[str]) -> None:
+        """Record a warning at `index` of `source_file`. It does not fail the analysis."""
+        self._conf_locate(warning, index, source_file)
+        logging.warning(warning)
+        self.warnings.append(warning)
 
     def error(self, text: str, node: Optional[ASTNode] = None) -> None:
         self.report_error(SemanticError(message=text, source_file=self.source_file), node=node)
@@ -1470,6 +1480,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
             self._check_mut_borrow_reassignment(node)
         if nt in (NodeTypes.ROOT, NodeTypes.SCOPE):
             self._check_stored_generators(node.children)
+            self._note_statements(node.children)
         if nt in (NodeTypes.BREAK_STATEMENT, NodeTypes.CONTINUE_STATEMENT) and self._loop_exits:
             breaks, continues = self._loop_exits[-1]
             target = breaks if nt == NodeTypes.BREAK_STATEMENT else continues
@@ -1679,6 +1690,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
 
             args = node.children[1:]
             self._analyze_call_args_with_signature(args, method_sig, node)
+            self._check_call_on_temporary_copy(node)
 
         # Type-level method call (constructor/static-like): Type.method(args)
         elif nt == NodeTypes.TYPE_METHOD_CALL:
@@ -1993,6 +2005,7 @@ class SemanticAnalyzer(VisibilityMixin, ConformanceMixin, BoundsMixin, Ownership
                 self._analyze_node(child)
             if len(node.children) > 1:
                 self._check_implicit_copy(node.children[1])
+            self._check_assignment_to_temporary_copy(node)
 
         # `==` / `!=`: operands are only read; the operand type must be Equatable
         elif nt == NodeTypes.EQUALITY_EXPRESSION:

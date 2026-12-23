@@ -137,7 +137,7 @@ def update_expect(text: str, actual_norm: str) -> str:
 # ---------------------------------------------------------------------------
 
 _DIAG_RE = re.compile(
-    r'^(?P<carets>\^*)\s*(?P<severity>ERROR|WARNING)\s+(?P<code>FS-[A-Z0-9]+-\d+)'
+    r'^(?P<carets>\^*)\s*(?P<severity>ERROR|WARNING)\s+(?P<code>FSC?-[A-Z0-9]+-\d+)'
     r'(?:\s*@(?P<column>\d+))?'
     r'(?:\s*"(?P<message>[^"]*)")?\s*$'
 )

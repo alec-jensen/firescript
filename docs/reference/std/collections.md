@@ -84,6 +84,8 @@ Reading an element by value **copies it** [IMPLEMENTED]: `get(i)` (and `enumerat
 hook). `add(v)` and `set(i, v)` take their argument with `move`; `set` drops the element it replaces;
 `removeLast()` copies the last element out and drops the original. Changing a value read out of a list
 changes only the copy: `row: ArrayList<bool> = grid.get(0); row.set(0, false); grid.set(0, row);`.
+Changing the copy without keeping it (`grid.get(0).set(0, false);`) has no effect on the list, and the
+compiler warns about it (`FSC-WARN-0001`) [IMPLEMENTED].
 A move-only `T` (a `unique` class) cannot be read out by value, so `ArrayList<T>` is rejected at the
 instantiation with `FS-VAL-0002`. A temporary copy (`grid.get(0).size()`) is not dropped yet.
 

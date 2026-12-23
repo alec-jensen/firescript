@@ -78,8 +78,14 @@ class ConformanceMixin:
     # -- reporting ----------------------------------------------------------------
 
     def _conf_report(self, err: CompileTimeError, index: Optional[int], source_file: Optional[str]) -> None:
-        """Record `err` at `index` of `source_file` (a node of another module is located in that
-        module's own source, not the entry file's)."""
+        """Record `err` at `index` of `source_file`."""
+        self._conf_locate(err, index, source_file)
+        logging.error(err)
+        self.errors.append(err)
+
+    def _conf_locate(self, err: CompileTimeError, index: Optional[int], source_file: Optional[str]) -> None:
+        """Set the location of `err` (a node of another module is located in that module's own
+        source, not the entry file's)."""
         text = self.source_code
         foreign = bool(
             source_file and self.source_file
@@ -98,8 +104,6 @@ class ConformanceMixin:
                 err.snippet = get_line(text, line_num)
             except (IndexError, ValueError):
                 pass
-        logging.error(err)
-        self.errors.append(err)
 
     def _conf_is_foreign(self, node) -> bool:
         sf = getattr(node, "source_file", None)

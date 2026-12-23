@@ -165,7 +165,7 @@ def _publish_diagnostics(ls: LanguageServer, uri: str, text: str, version: Optio
             Diagnostic(
                 range=Range(start=start, end=end),
                 message=message,
-                severity=DiagnosticSeverity.Error,
+                severity=DiagnosticSeverity.Warning if err.is_warning else DiagnosticSeverity.Error,
                 source="firescript",
             )
         )

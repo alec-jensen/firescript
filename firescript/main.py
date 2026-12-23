@@ -520,7 +520,7 @@ def lint_text(source_text: str, file_path: str = "<stdin>"):
 
     Runs the full compiler front-end (lex → parse → import-merge → preprocess →
     semantic-analysis) against the given in-memory text and returns all collected
-    diagnostics as a list of CompileTimeError objects. Line and column are
+    diagnostics as a list of CompileTimeError objects (`is_warning` tells the warnings apart). Line and column are
     1-based when available, otherwise 0.
 
     This function never writes to disk and never writes to logging — errors are
@@ -574,6 +574,7 @@ def lint_text(source_text: str, file_path: str = "<stdin>"):
         try:
             analyzer = pipeline.analyze_semantics()
             errors.extend(analyzer.errors)
+            errors.extend(analyzer.warnings)
         except Exception as e:  # noqa: BLE001
             errors.append(InternalCompilerError("semantic analysis", e, source_file=file_path))
 
