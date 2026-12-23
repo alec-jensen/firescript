@@ -91,7 +91,7 @@ r[lex.name.2]
 A name that consists of a single underscore is not a name but the discard marker ([[stmt.expr.1]]).
 
 r[lex.key.1]
-The keywords are `abstract`, `as`, `break`, `catch`, `class`, `const`, `continue`, `else`, `enum`, `export`,
+The keywords are `abstract`, `as`, `break`, `catch`, `class`, `const`, `continue`, `do`, `else`, `enum`, `export`,
 `false`, `final`, `finally`, `fn`, `for`, `from`, `if`, `implements`, `import`, `in`, `interface`, `internal`,
 `match`, `move`, `mut`, `override`, `private`, `protected`, `public`, `return`, `static`, `super`, `this`,
 `throw`, `true`, `try`, `unique`, `where`, `while`, and `yield`.

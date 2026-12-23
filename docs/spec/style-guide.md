@@ -32,7 +32,8 @@ fn countOf(text: &string, letter: char) -> int32
 **Indentation** *(proposed)*. Four spaces per level. No tabs.
 
 **Line length** *(proposed)*. At most 100 characters. Break a longer parameter or argument list after the
-opening parenthesis, with one item per line and the closing parenthesis on its own line:
+opening parenthesis, with one item per line, a comma after the last one, and the closing parenthesis on its
+own line:
 
 ```firescript
 report: Result<Report, Box<Exception>> = buildReport(

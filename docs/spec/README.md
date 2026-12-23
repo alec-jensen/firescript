@@ -76,6 +76,7 @@ python docs/spec/check.py --unreviewed    # list rules awaiting review
 python docs/spec/check.py --term move     # every rule that mentions a term, side by side
 python docs/spec/check.py --tbd           # every open TBD
 python docs/spec/check.py --verify ID...  # record owner verification (owner-directed only)
+python docs/spec/check_grammar.py         # parse every example with the grammar of chapter 2
 ```
 
 ## Scope
@@ -91,7 +92,7 @@ Out of the draft (deferred past 1.0): async, macros.
 | # | Chapter | Main source material | State |
 |---|---|---|---|
 | 1 | Lexical structure | reference/overview, variables | drafted, unverified |
-| 2 | Grammar (EBNF) | the hand-written parser | not started |
+| 2 | Grammar (EBNF) | the Syntax sections of the other chapters | drafted, unverified |
 | 3 | Types | reference/type_system, arrays; redesign §14–§17 | drafted, unverified |
 | 4 | Expressions, operators, conversions, traps | reference/operators; redesign §14–§18 | drafted, unverified |
 | 5 | Statements and control flow | reference/control_flow, match, scoping; redesign §19 | drafted, unverified |
