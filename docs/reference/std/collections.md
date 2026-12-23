@@ -59,6 +59,9 @@ println(v.size());   // 2
   `[-size(), size())` (a negative index counts from the end, as for core arrays); anything
   else, including an index inside the spare capacity, traps with
   `firescript runtime error: IndexOutOfBounds: index N, length L` [IMPLEMENTED].
+- `reverse()`: Reverses the elements in place, in time proportional to the size [IMPLEMENTED]. Works
+  for every element type. Each swapped element is copied and its original dropped, so a class's
+  `copy` and `drop` hooks run; the middle element of an odd-sized list is not touched.
 - `contains(value)`: Whether some element equals `value` [IMPLEMENTED]. It exists only when `T` is
   `Equatable`: an `ArrayList<T>` of any other type is an ordinary list, and calling `contains` on it
   is `FS-TYPE-0012`. The elements are compared in place, so nothing is copied or dropped.

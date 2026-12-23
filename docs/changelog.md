@@ -11,6 +11,7 @@ firescript follows [Semantic Versioning](https://semver.org/). This makes it eas
 
 ### New Language Features
 - A method of a generic class can have its own `where` clause (`public fn matches(&this, &other: T) -> bool where T: Equatable`). The method exists only for type arguments that meet it, its body has those bounds, and calling it elsewhere is `FS-TYPE-0012`; the class itself works with any type. Constructors and the `copy` / `drop` hooks cannot have one. See `docs/reference/interfaces.md`.
+- `ArrayList<T>` gained `reverse()`, which reverses the elements in place, for any element type.
 - `ArrayList<T>` gained `contains(value)`, and `a == b` / `a != b` compare two lists element by element in order. Both exist only when `T` is `Equatable`; lists of other types work as before. See `docs/reference/std/collections.md`.
 - Conditional conformance: `class Box<T> implements Equatable where T: Equatable implements Hashable where T: Hashable` implements each list of interfaces only for the type arguments that meet its `where` clause (several `implements` clauses may be written, one per condition). Methods of a conditional interface exist only there, and calling one elsewhere is `FS-TYPE-0012`. A class-level `where` without an `implements` list is an error. See `docs/reference/interfaces.md`.
 - `Pair<T, U>` is `Equatable` when `T` and `U` are and `Hashable` when both are, and `Set<T>` is `Equatable`: `a == b` is true when two sets have the same elements in any order. `Set<Pair<int32, int32>> == Set<Pair<int32, int32>>` works.

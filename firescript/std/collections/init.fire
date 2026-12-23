@@ -76,6 +76,23 @@ class ArrayList<T> implements Equatable where T: Equatable {
         this.data[i] = move value;
     }
 
+    // Reverses the elements in place. Each swapped element is copied out, dropped and stored back
+    // (there is no way to move an element out of its slot), so its hooks run.
+    public fn reverse(&mut this) -> void {
+        low: int32 = 0;
+        high: int32 = this._len - 1;
+        while (low < high) {
+            first: T = this.data[low];
+            last: T = this.data[high];
+            __drop(this.data[low]);
+            __drop(this.data[high]);
+            this.data[low] = move last;
+            this.data[high] = move first;
+            low = low + 1;
+            high = high - 1;
+        }
+    }
+
     // Whether an element equal to `value` is present. The elements are compared where they
     // are: reading one out by value would copy it.
     public fn contains(&this, &value: T) -> bool where T: Equatable {
