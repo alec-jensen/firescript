@@ -1223,7 +1223,7 @@ not change. Leave the tests that check implicit copying itself (`memory/implicit
 #### T-EC-04: Make the implicit copy an error (M) — `todo`
 
 Depends on: T-CS-11, T-EC-02, T-EC-03.
-One predicate in `ownership_kind.py` decides *implicitly copyable*; the ownership pass from T-CS-11
+One predicate in `ownership_kind.py` decides whether a type is *simple*; the ownership pass from T-CS-11
 reports `FS-VAL-0025` with a message that names both fixes. The language server gets it through
 `lint_text`.
 **Done:** compile-fail tests for each position in decision 2 and for generic code, local and imported;
@@ -1328,6 +1328,7 @@ writing them twice.
 | Constant expressions evaluated at compile time, for module-level constants, static fields and array sizes | Decided 2026-12-23 (Level FS-61, work in FS-86). Today a module-level `const` takes only a literal (a `string` one runs at startup), and `int32[N]` does not parse. |
 | Module-level variables and static fields must be `const` | No mutable global state, no initialization order (design document §5.8). Comes after `main` becomes mandatory: nearly every test and example is a script whose variables are module-level today. |
 | `private` / `protected` / `public` on class members | Encapsulation; no member visibility exists today. |
+| Removal of `owned` parameters and of every other trace of the Owned / Copyable categories (Level FS-91) | A bad idea the language should not carry. |
 | Removal of `copyable class`, `CopyableOption`/`CopyableResult`/`CopyablePair`, and the planned `Owned`/`Copyable` generic constraints | One kind of value; no duplicated stdlib types. |
 
 ### Compiler improvements

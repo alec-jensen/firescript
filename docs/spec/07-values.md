@@ -5,7 +5,7 @@
 > [review.json](review.json).
 
 Every type is a value type. There is no division of types into categories that users see or
-declare. What happens on `a = b` is decided by whether the type of `b` is [[implicitly copyable]],
+declare. What happens on `a = b` is decided by whether the type of `b` is [[simple]],
 and that is derived from its fields: if it is, `b` is copied; if not, the program says `b.copy()` or
 `move b`. This chapter says nothing about how values are laid out in memory.
 
@@ -41,14 +41,14 @@ and every field and its base class, if any, is [[plain data]]. An enum is [[plai
 of the payload of each of its variants is. An array is never [[plain data]].
 
 r[value.copy.18]
-In generic code, a type parameter is neither [[plain data]] nor [[implicitly copyable]], whatever types
+In generic code, a type parameter is neither [[plain data]] nor [[simple]], whatever types
 it is instantiated with.
 
 #### Legality
 
 r[value.copy.3]
 A [[value]] of a [[move-only]] type MUST NOT be [[copy|copied]], and MUST NOT be used where an
-[[implicitly copyable]] one would be (FS-VAL-0001).
+[[simple]] one would be (FS-VAL-0001).
 
 ```firescript invalid FS-VAL-0001
 h: Handle = open("a.txt");
@@ -56,7 +56,7 @@ k: Handle = h;
 ```
 
 r[value.copy.19]
-A [[value]] designated by a [[place]], of a type that is neither [[implicitly copyable]] nor
+A [[value]] designated by a [[place]], of a type that is neither [[simple]] nor
 [[move-only]], MUST NOT be used to initialize a [[binding]], to assign to a [[place]], or as an argument
 passed by [[value]]; the program copies it with `copy()` or hands it over with `move` (FS-VAL-0025).
 
@@ -115,7 +115,7 @@ fn f(m: &mut Doc) {
 #### Dynamic semantics
 
 r[value.copy.5]
-When a [[value]] designated by a [[place]], of an [[implicitly copyable]] type, is used to initialize a
+When a [[value]] designated by a [[place]], of a [[simple]] type, is used to initialize a
 [[binding]], to assign to a [[place]], or as an argument passed by [[value]], a [[copy]] is made and the
 source remains usable.
 
@@ -203,8 +203,8 @@ r[value.builtin.1]
 An array is [[move-only]] if its element type is [[move-only]].
 
 r[value.builtin.2]
-`generator<T>` is [[move-only]]. The type does not name the state it holds, so copyability cannot
-be derived from it.
+`generator<T>` is [[move-only]]. The type does not name the state it holds, so nothing shows whether
+that state could be copied.
 
 r[value.builtin.4]
 A `Box<T>` is [[move-only]].

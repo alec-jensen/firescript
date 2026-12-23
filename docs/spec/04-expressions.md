@@ -523,7 +523,7 @@ r[expr.lam.4]
 A lambda without `move` captures by [[reference]]: a [[shared reference]] to a variable that its body
 only reads, and a [[mutable reference]] to a variable that its body assigns to or borrows mutably. It is
 [[reference-carrying]]. A lambda with `move` owns what it captures: a variable of an
-[[implicitly copyable]] type is [[copy|copied]] into it, and any other is [[move|moved]] into it.
+[[simple]] type is [[copy|copied]] into it, and any other is [[move|moved]] into it.
 
 r[expr.lam.5]
 A lambda that captures nothing is a function [[value]]. Any lambda may be passed by [[value]] for a

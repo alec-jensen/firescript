@@ -22,15 +22,15 @@ Where this document says "today", it describes the compiler as audited in Novemb
 There is no Owned/Copyable split visible to users. Every type is a value; classes are stored
 inline (like C++ objects), not behind an implicit heap pointer.
 
-- `a = b` and passing an argument by value **copy** the value only when its type is *implicitly
-  copyable*: plain data (numbers, `bool`, `char`, shared references, and classes and enums made only of
+- `a = b` and passing an argument by value **copy** the value only when its type is *simple*:
+  plain data (numbers, `bool`, `char`, shared references, and classes and enums made only of
   those, without hooks) and `string`. For any other type the program writes `b.copy()` or `move b`; the
   bare name is an error (`FS-VAL-0025`). A copy is always a **deep copy**: the copy and the original
   share no storage, so a change to one is never visible through the other.
   **Decided 2026-12-23** (Level FS-60), replacing the 2026-11-19 decision that every copy is implicit:
   that made an expensive copy look free, against the "Explicitness" and "Performance" principles, and
   `x.copy()` and `move x` exist now. `string` stays implicit because it cannot be changed in place, so a
-  copy is unobservable and may share storage later. In generic code a `T` is never implicitly copyable.
+  copy is unobservable and may share storage later. In generic code a `T` is never simple.
   The compiler still copies everything implicitly; the work is the "Explicit copy slice" in
   [version_planning.md](version_planning.md).
 - A copy of a trivially copyable type (primitives, classes whose fields are all trivially
@@ -100,7 +100,10 @@ destructor*, *copyable*. Diagnostics speak in terms of "cannot be copied; use mo
 - `CopyableOption` / `CopyableResult` / `CopyableTuple` collapse into `Option` / `Result` /
   `Tuple`.
 - The "cannot borrow a Copyable type" rule is removed.
-- The planned `Owned` / `Copyable` generic constraints are dropped. Generics stay monomorphized;
+- The planned `Owned` / `Copyable` generic constraints are dropped, for good: a `T: Copyable` bound was raised
+  again and rejected by the owner on 2026-12-23, together with every other trace of the two categories. The
+  accepted cost is that a library which starts to copy a `T` in a generic body breaks users of that function
+  with a move-only type. Generics stay monomorphized;
   generic code that copies a `T` writes `x.copy()`, which is checked at instantiation.
 - Convention: take `&T` for read-only parameters. A large value passed by value is copied or moved
   explicitly (§1.1).
@@ -852,7 +855,7 @@ Decided 2026-11-20 (spec chapter 4, batch 1).
   them; `move fn(x) { ... }` owns its captures. Capture model: a non-capturing lambda is a plain
   function value; a borrowing lambda (the default) captures by reference (shared if only read,
   exclusive if it mutates), is reference-carrying, and cannot escape its scope; a `move` lambda
-  copies what it captures if implicitly copyable, moves it otherwise, and may escape inside a `Box<fn(...)>`.
+  copies what it captures if its type is simple, moves it otherwise, and may escape inside a `Box<fn(...)>`.
   `fn(A) -> R` as a *parameter* type is implicitly generic over the concrete closure; as a variable,
   field, or element type it holds only a non-capturing function; `&fn`, `&mut fn`, and `Box<fn>`
   hold any closure. A closure that only reads is callable through `&`; one that mutates needs

@@ -175,6 +175,25 @@ Each type named in an `implements` clause MUST be an interface (FS-DECL-0008).
 class Doc implements Person { }
 ```
 
+r[decl.class.7]
+A class or an enum MUST NOT contain a [[value]] of its own type: in a field, in its base class, in the payload of
+a variant, or in anything that one of these contains (FS-DECL-0053). What an `ArrayList` or a `Box` holds, and
+what a [[reference]] refers to, is not contained.
+
+```firescript invalid FS-DECL-0053
+class Node {
+    value: int32;
+    next: Option<Node>;
+}
+```
+
+```firescript valid
+class Node {
+    value: int32;
+    next: Option<Box<Node>>;
+}
+```
+
 ### Fields
 
 #### Syntax
@@ -619,8 +638,8 @@ imply.
 
 r[decl.iface.13]
 A method of a generic class may have a `where` clause between its return type and its body, bounding
-type parameters of the class. The method exists only in the instantiations that meet the clause, in
-its body the type parameters have the bounds of the clause, and an instantiation that does not meet it
+type parameters of the class. The method exists only in the [[instantiation|instantiations]] that meet the
+clause, in its body the type parameters have the bounds of the clause, and an [[instantiation]] that does not meet it
 is otherwise unaffected.
 
 ```firescript valid
@@ -669,9 +688,9 @@ fn compareTo(a: &Comparable, b: &Comparable) -> int32 { return 0; }
 
 r[decl.iface.11]
 A method that exists only under a `where` clause MUST NOT be called on an [[instantiation]] that does not
-meet the clause (FS-TBD).
+meet the clause (FS-DECL-0057).
 
-```firescript invalid FS-TBD
+```firescript invalid FS-DECL-0057
 class Box<T> implements Hashable where T: Hashable {
     item: T;
     public fn Box(&mut this, item: T) { this.item = move item; }
@@ -683,9 +702,9 @@ h: int64 = Box<float64>(1.0).hash();
 
 r[decl.iface.12]
 If several `where` clauses require one method, one of them MUST be implied by all the others
-(FS-TBD).
+(FS-DECL-0058).
 
-```firescript invalid FS-TBD
+```firescript invalid FS-DECL-0058
 interface Left { fn pick(&this) -> int32; }
 interface Right { fn pick(&this) -> int32; }
 class Both<T, U> implements Left where T: Equatable implements Right where U: Equatable {
@@ -695,9 +714,9 @@ class Both<T, U> implements Left where T: Equatable implements Right where U: Eq
 
 r[decl.iface.14]
 A method that has a `where` clause MUST NOT be called on an [[instantiation]] that does not meet the
-clause (FS-TBD).
+clause (FS-DECL-0059).
 
-```firescript invalid FS-TBD
+```firescript invalid FS-DECL-0059
 class Plain { public fn Plain(&mut this) { } }
 class Box<T> {
     item: T;
@@ -709,11 +728,24 @@ found: bool = Box<Plain>(Plain()).matches(Plain());
 
 r[decl.iface.15]
 The `where` clause of a method that implements a prototype MUST be implied by every `implements`
-clause that requires the method, together with the bounds of the class's type parameters (FS-TBD).
+clause that requires the method, together with the bounds of the class's type parameters (FS-DECL-0060).
+
+```firescript invalid FS-DECL-0060
+interface Sized { fn size(&this) -> int64; }
+class Box<T> implements Sized {
+    item: T;
+    public fn Box(&mut this, item: T) { this.item = move item; }
+    public override fn size(&this) -> int64 where T: Hashable { return this.item.hash(); }
+}
+```
 
 r[decl.iface.16]
 A [[constructor]], a [[copy hook]], a [[drop hook]], and a function that is not a method MUST NOT have
-a `where` clause (FS-TBD).
+a `where` clause (FS-DECL-0061).
+
+```firescript invalid FS-DECL-0061
+fn same<T>(a: &T, b: &T) -> bool where T: Equatable { return a == b; }
+```
 
 ## 6.5 Enums
 

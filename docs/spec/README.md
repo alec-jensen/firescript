@@ -24,7 +24,7 @@ it is never bent to what fsc does today, and where they differ, fsc is changed. 
   table generated from the feature registry.
 - **No undefined behavior.** Every program is either rejected at compile time, has a defined
   meaning, or traps. The words "undefined" and "unspecified" MUST NOT appear in rules. Behavior an
-  implementation may choose is marked `IMPL-DEFINED` and listed in an annex.
+  implementation may choose is marked `IMPL-DEFINED` and listed in chapter 10.
 
 ### Structure
 Each feature section is split into fixed subsections, so a reader always knows what kind of rule
@@ -100,7 +100,7 @@ Out of the draft (deferred past 1.0): async, macros.
 | 7 | Values, copy, move, borrow, const | redesign §1–§3 | drafted, unverified |
 | 8 | Errors: traps, exceptions, `Result`, `Option` | redesign §9, §12 | drafted, unverified |
 | 9 | Modules, imports, exports | reference/modules, imports | drafted, unverified |
-| 10 | Compilation model and diagnostics | — | not started |
+| 10 | Compilation model and diagnostics | spec_and_versioning, philosophy | drafted, unverified |
 | 11 | Core library contract | redesign §5–§7, §20 | drafted, unverified |
 
 Each chapter lives in its own file, `NN-name.md`. [Annex A](style-guide.md) is the recommended style; it is not
